@@ -17,10 +17,11 @@ export function Hud() {
   const hud = useStore((s) => s.hud)
   const feed = useStore((s) => s.feed)
   const muted = useStore((s) => s.settings.muted)
+  const practice = useStore((s) => s.practice)
   if (!hud) return null
   const { health, ammo, alive, playersLeft, countdown } = hud
   return (
-    <div className="hud">
+    <div className={`hud ${practice ? 'beside-panel' : ''}`}>
       <div className="hud-left">
         {alive ? (
           <>
@@ -43,7 +44,7 @@ export function Hud() {
         ))}
       </ul>
       <div className="hud-right">
-        <span className="left-count"><b>{playersLeft}</b> left</span>
+        {!practice && <span className="left-count"><b>{playersLeft}</b> left</span>}
         <button type="button" className="small" aria-pressed={muted} onClick={press(toggleMute)}>{muted ? 'Unmute' : 'Mute'}</button>
         <button type="button" className="small" onClick={press(() => setPaused(true))}>Pause</button>
       </div>

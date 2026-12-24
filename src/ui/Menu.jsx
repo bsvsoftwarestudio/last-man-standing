@@ -1,4 +1,4 @@
-import { changeSettings, play } from './actions.js'
+import { changeSettings, play, practise } from './actions.js'
 import { Controls, SoundSettings } from './Settings.jsx'
 import { useStore } from './store.js'
 
@@ -35,7 +35,10 @@ export function Menu() {
           </fieldset>
           <SoundSettings />
           {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary">Play</button>
+          <div className="buttons">
+            <button type="submit" className="primary">Play</button>
+            <button type="button" onClick={practise}>Practice alone</button>
+          </div>
         </form>
         <section className="panel" aria-label="Controls">
           <Controls />

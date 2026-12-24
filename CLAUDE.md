@@ -23,6 +23,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - All rule values go in `src/config.js`. Units are pixels and steps.
 - The game talks to the referee only through the transport interface (`src/net/transport.js`). `Host` is the referee and is reusable by a remote one.
 
+- Practice mode (one player, no ending) changes `CONFIG.player` live through `src/game/tuning.js`. That is the only place allowed to alter config; it resets before every real round.
+
 ## Levels
 - Plain JSON, never code. Block types, properties and ranges are in `src/level/schema.js`.
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.

@@ -114,6 +114,13 @@ describe('winning', () => {
     expect(events.filter((e) => e.type === 'shot' && e.playerId === 'b')).toHaveLength(0)
   })
 
+  it('never ends for somebody practising alone', () => {
+    const s = makeState([200])
+    run(s, 3000, { a: press('shoot') })
+    expect(s.phase).toBe('playing')
+    expect(s.players[0].alive).toBe(true)
+  })
+
   it('counts leaving as elimination', () => {
     const s = makeState([200, 500])
     removePlayer(s, 'a')

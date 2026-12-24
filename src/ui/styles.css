@@ -15,6 +15,17 @@ body { background: var(--ink); color: var(--text); overflow: hidden; }
 #arena { position: fixed; inset: 0; }
 .hidden { visibility: hidden; }
 
+.practice {
+  position: fixed; inset: 0 0 0 auto; width: 260px; padding: 16px; overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; background: var(--panel); border-left: 1px solid var(--line);
+}
+.practice h2 { font-size: 1.2rem; }
+.practice p { margin: 0; font-size: 0.85rem; color: var(--quiet); }
+.practice hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px; font-size: 0.9rem; }
+.slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
+
 .screen {
   position: fixed; inset: 0; overflow: auto; padding: 24px;
   display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 28px;
@@ -89,3 +100,4 @@ tr.you { background: #ffffff17; }
 @keyframes pop { from { transform: scale(1.5); opacity: 0.4; } 20% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .countdown { animation: none; } }
 @media (max-width: 800px) { .feed { display: none; } .hud { grid-template-columns: auto auto; } }
+#arena.beside-panel, .hud.beside-panel { right: 260px; }

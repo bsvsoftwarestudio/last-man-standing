@@ -71,6 +71,12 @@ export function setPaused(paused) {
   if (session) session.paused = paused
 }
 
+// Practice only. A referee elsewhere would never accept this.
+export function setPracticeHealth(health) {
+  const { state, playerId } = session.transport
+  if (state.players.length === 1) state.players.find((p) => p.id === playerId).health = health
+}
+
 export function stopRound() {
   if (!session) return
   game.scene.stop('arena')

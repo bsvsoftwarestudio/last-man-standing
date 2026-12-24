@@ -36,6 +36,9 @@ Open the address it prints. The "Network" address works from other devices on th
 
 You start with 8 bullets and 100 health. Each hit takes 20, and slows you down. Green boxes hold ammo.
 
+## Practice alone
+"Practice alone" on the menu starts a round with no bots and no ending. Sliders change speed, jumping and gravity as you play. They affect practice only: to keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.
+
 ## Changing the game
 - Rules and tuning: `src/config.js`
 - The arena: `src/level/levels/foundry.json`. `npm test` reports what is wrong with a broken level.

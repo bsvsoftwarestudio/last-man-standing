@@ -1,6 +1,7 @@
 // What the buttons do: the link between the interface and the game.
 import { PLAYER_COLORS } from '../config.js'
 import { setSound, unlockSound } from '../game/sounds.js'
+import { applyTuning, loadTuning, resetTuning } from '../game/tuning.js'
 import { loadBuiltInLevel } from '../level/levels/index.js'
 import { enterMenu, updateBeforeRound } from '../pwa/update.js'
 import { getStore, setHud, setSettings, setStore } from './store.js'
@@ -11,28 +12,35 @@ const PLAYER_ID = 'you'
 let game = null // loaded with the first round
 let feedId = 0
 
-export async function play() {
+export const play = () => start(false)
+export const practise = () => start(true)
+
+async function start(practice) {
   if (getStore().screen === 'loading') return
   unlockSound()
   setSound(getStore().settings)
   if (updateBeforeRound()) return
-  setStore({ screen: 'loading', error: null, paused: false, hud: null, feed: [], results: null })
+  resetTuning()
+  setStore({ screen: 'loading', practice, error: null, paused: false, hud: null, feed: [], results: null })
   try {
     game ??= await import('../game/index.js')
     const { name, bots, difficulty } = getStore().settings
     await game.startRound(document.getElementById('arena'), {
       playerId: PLAYER_ID,
       level: loadBuiltInLevel(),
+      countdown: practice ? 0 : undefined,
       seed: Math.floor(Math.random() * 2 ** 31),
       players: [
         { id: PLAYER_ID, name: name.trim() || 'You', color: PLAYER_COLORS[0] },
-        ...BOT_NAMES.slice(0, bots).map((bot, i) => ({ id: `bot${i + 1}`, name: bot, color: PLAYER_COLORS[i + 1], bot: difficulty })),
+        ...BOT_NAMES.slice(0, practice ? 0 : bots).map((bot, i) => ({ id: `bot${i + 1}`, name: bot, color: PLAYER_COLORS[i + 1], bot: difficulty })),
       ],
     }, {
       onHud: setHud,
       onFeed: addToFeed,
       onOver: (results) => setStore({ screen: 'results', results }),
     })
+    // After the level has been checked against the real values.
+    if (practice) applyTuning(loadTuning())
     setStore({ screen: 'playing' })
   } catch (error) {
     console.error(error)
@@ -51,9 +59,12 @@ export function setPaused(paused) {
   setStore({ paused })
 }
 
+export const setPracticeHealth = (health) => game.setPracticeHealth(health)
+
 export function backToMenu() {
   game?.stopRound()
-  setStore({ screen: 'menu', paused: false })
+  resetTuning()
+  setStore({ screen: 'menu', practice: false, paused: false })
   enterMenu()
 }
 

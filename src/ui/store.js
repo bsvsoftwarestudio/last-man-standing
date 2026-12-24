@@ -22,6 +22,7 @@ function loadSettings() {
 
 let state = {
   screen: 'menu', // menu | loading | playing | results
+  practice: false, // alone, with no ending
   paused: false,
   error: null,
   hud: null,

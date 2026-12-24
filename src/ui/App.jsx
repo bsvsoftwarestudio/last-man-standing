@@ -4,6 +4,7 @@ import { setPaused, toggleMute } from './actions.js'
 import { Hud } from './Hud.jsx'
 import { Menu } from './Menu.jsx'
 import { PauseMenu } from './PauseMenu.jsx'
+import { Practice } from './Practice.jsx'
 import { Results } from './Results.jsx'
 import { getStore, useStore } from './store.js'
 
@@ -17,6 +18,7 @@ function onKeyDown(e) {
 export function App() {
   const screen = useStore((s) => s.screen)
   const paused = useStore((s) => s.paused)
+  const practice = useStore((s) => s.practice)
 
   useEffect(() => {
     const onBlur = () => setPaused(true)
@@ -30,10 +32,11 @@ export function App() {
 
   return (
     <>
-      <div id="arena" className={screen === 'menu' ? 'hidden' : ''} />
+      <div id="arena" className={screen === 'menu' ? 'hidden' : practice ? 'beside-panel' : ''} />
       {screen === 'menu' && <Menu />}
       {screen === 'loading' && <p className="loading" role="status">Loading arena…</p>}
       {screen === 'playing' && <Hud />}
+      {screen === 'playing' && practice && <Practice />}
       {screen === 'playing' && paused && <PauseMenu />}
       {screen === 'results' && <Results />}
     </>
