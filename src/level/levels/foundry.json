@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "id": "foundry",
+  "name": "The Foundry",
+  "author": "Last Man Standing",
+  "blocks": [
+    { "type": "platform", "x": 0, "y": 1030, "w": 1920, "h": 50 },
+
+    { "type": "platform", "x": 0, "y": 850, "w": 430, "h": 20 },
+    { "type": "platform", "x": 540, "y": 850, "w": 380, "h": 20 },
+    { "type": "platform", "x": 1000, "y": 850, "w": 380, "h": 20 },
+    { "type": "platform", "x": 1490, "y": 850, "w": 430, "h": 20 },
+
+    { "type": "platform", "x": 0, "y": 670, "w": 160, "h": 20 },
+    { "type": "platform", "x": 270, "y": 670, "w": 650, "h": 20 },
+    { "type": "platform", "x": 1000, "y": 670, "w": 690, "h": 20 },
+    { "type": "platform", "x": 1800, "y": 670, "w": 120, "h": 20 },
+
+    { "type": "platform", "x": 0, "y": 490, "w": 480, "h": 20 },
+    { "type": "platform", "x": 560, "y": 490, "w": 120, "h": 20 },
+    { "type": "platform", "x": 750, "y": 580, "w": 80, "h": 20 },
+    { "type": "platform", "x": 900, "y": 490, "w": 330, "h": 20 },
+    { "type": "platform", "x": 1340, "y": 490, "w": 580, "h": 20 },
+
+    { "type": "platform", "x": 0, "y": 310, "w": 100, "h": 20 },
+    { "type": "platform", "x": 210, "y": 310, "w": 270, "h": 20 },
+    { "type": "platform", "x": 560, "y": 310, "w": 500, "h": 20 },
+    { "type": "platform", "x": 1110, "y": 400, "w": 80, "h": 20 },
+    { "type": "platform", "x": 1240, "y": 310, "w": 370, "h": 20 },
+    { "type": "platform", "x": 1720, "y": 310, "w": 200, "h": 20 },
+    { "type": "platform", "x": 700, "y": 220, "w": 200, "h": 20 },
+
+    { "type": "stairs", "x": 300, "y": 850, "w": 240, "h": 180, "direction": "right" },
+    { "type": "stairs", "x": 160, "y": 670, "w": 240, "h": 180, "direction": "left" },
+    { "type": "stairs", "x": 1100, "y": 490, "w": 240, "h": 180, "direction": "right" },
+    { "type": "stairs", "x": 100, "y": 310, "w": 240, "h": 180, "direction": "left" },
+
+    { "type": "escalator", "x": 1380, "y": 850, "w": 240, "h": 180, "direction": "left", "travel": "up", "speed": 1 },
+    { "type": "escalator", "x": 1560, "y": 670, "w": 240, "h": 180, "direction": "right", "travel": "down", "speed": 1 },
+    { "type": "escalator", "x": 1480, "y": 310, "w": 240, "h": 180, "direction": "right", "travel": "up", "speed": 1 },
+
+    { "type": "lift", "x": 920, "y": 670, "w": 80, "travel": 360, "speed": 1.5, "pause": 90, "direction": "up" },
+    { "type": "lift", "x": 480, "y": 310, "w": 80, "travel": 360, "speed": 1.5, "pause": 90, "direction": "down" },
+
+    { "type": "door", "x": 820, "y": 870, "h": 160, "open": false },
+    { "type": "door", "x": 1260, "y": 870, "h": 160, "open": false },
+    { "type": "door", "x": 740, "y": 690, "h": 160, "open": false },
+    { "type": "door", "x": 640, "y": 510, "h": 160, "open": false },
+    { "type": "door", "x": 1450, "y": 510, "h": 160, "open": false },
+    { "type": "door", "x": 420, "y": 330, "h": 160, "open": false },
+
+    { "type": "box", "x": 150, "y": 980, "w": 50, "h": 50 },
+    { "type": "box", "x": 680, "y": 980, "w": 50, "h": 50 },
+    { "type": "box", "x": 1120, "y": 990, "w": 60, "h": 40 },
+    { "type": "box", "x": 1740, "y": 980, "w": 50, "h": 50 },
+    { "type": "box", "x": 620, "y": 810, "w": 40, "h": 40 },
+    { "type": "box", "x": 1160, "y": 800, "w": 50, "h": 50 },
+    { "type": "box", "x": 400, "y": 630, "w": 40, "h": 40 },
+    { "type": "box", "x": 1350, "y": 620, "w": 50, "h": 50 },
+    { "type": "box", "x": 1000, "y": 450, "w": 40, "h": 40 },
+    { "type": "box", "x": 1830, "y": 440, "w": 50, "h": 50 },
+    { "type": "box", "x": 330, "y": 270, "w": 40, "h": 40 },
+    { "type": "box", "x": 960, "y": 260, "w": 50, "h": 50 },
+    { "type": "box", "x": 1380, "y": 270, "w": 40, "h": 40 },
+
+    { "type": "spawn", "x": 60, "y": 1030 },
+    { "type": "spawn", "x": 1860, "y": 1030 },
+    { "type": "spawn", "x": 60, "y": 850 },
+    { "type": "spawn", "x": 1300, "y": 850 },
+    { "type": "spawn", "x": 560, "y": 670 },
+    { "type": "spawn", "x": 1240, "y": 670 },
+    { "type": "spawn", "x": 60, "y": 490 },
+    { "type": "spawn", "x": 1780, "y": 490 },
+    { "type": "spawn", "x": 260, "y": 310 },
+    { "type": "spawn", "x": 1560, "y": 310 },
+
+    { "type": "ammo", "x": 600, "y": 1030 },
+    { "type": "ammo", "x": 1220, "y": 1030 },
+    { "type": "ammo", "x": 800, "y": 850 },
+    { "type": "ammo", "x": 1860, "y": 850 },
+    { "type": "ammo", "x": 60, "y": 670 },
+    { "type": "ammo", "x": 1060, "y": 670 },
+    { "type": "ammo", "x": 790, "y": 580 },
+    { "type": "ammo", "x": 1700, "y": 490 },
+    { "type": "ammo", "x": 800, "y": 220 },
+    { "type": "ammo", "x": 1860, "y": 310 }
+  ]
+}

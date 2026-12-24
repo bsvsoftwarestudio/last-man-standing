@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest'
+import { CONFIG } from '../src/config.js'
+import { jumpHeight, moveSpeed, SUPPORT } from '../src/sim/movement.js'
+import { FLOOR, makeState, press, run, typesOf } from './helpers.js'
+
+const HALF = CONFIG.player.width / 2
+const highest = (state, inputs, steps = 90) => {
+  let top = Infinity
+  run(state, steps, inputs, (s) => { top = Math.min(top, s.players[0].y) })
+  return top
+}
+
+describe('walking', () => {
+  it('reaches full speed, faces the way it walks and stops', () => {
+    const s = makeState([200, 1800])
+    run(s, 30, { a: press('left') })
+    expect(s.players[0].vx).toBeCloseTo(-CONFIG.player.speed)
+    expect(s.players[0].facing).toBe(-1)
+    run(s, 30)
+    expect(s.players[0].vx).toBe(0)
+  })
+
+  it('stays inside the arena', () => {
+    const s = makeState([50, 1800])
+    run(s, 120, { a: press('left') })
+    expect(s.players[0].x).toBe(HALF)
+  })
+
+  it('is stopped by a box', () => {
+    const s = makeState([200, 1800], [{ type: 'box', x: 300, y: FLOOR - 50, w: 50, h: 50 }])
+    run(s, 120, { a: press('right') })
+    expect(s.players[0].x).toBe(300 - HALF)
+    expect(s.players[0].y).toBe(FLOOR)
+  })
+
+  it('steps over a small ledge', () => {
+    const s = makeState([200, 1800], [{ type: 'platform', x: 300, y: FLOOR - 10, w: 200, h: 20 }])
+    run(s, 40, { a: press('right') })
+    expect(s.players[0].y).toBe(FLOOR - 10)
+  })
+})
+
+describe('jumping', () => {
+  it('reaches the configured height and lands again', () => {
+    const s = makeState([200, 1800])
+    expect(highest(s, { a: press('jump') })).toBeCloseTo(FLOOR - CONFIG.player.jumpHeight, 0)
+    expect(s.players[0].grounded).toBe(true)
+  })
+
+  it('jumps once per key press', () => {
+    const s = makeState([200, 1800])
+    expect(typesOf(run(s, 200, { a: press('jump') })).filter((t) => t === 'jump')).toHaveLength(1)
+  })
+
+  it('bumps its head on a platform', () => {
+    const s = makeState([200, 1800], [{ type: 'platform', x: 100, y: FLOOR - 100, w: 200, h: 20 }])
+    expect(highest(s, { a: press('jump') })).toBe(FLOOR - 80 + CONFIG.player.height)
+  })
+
+  it('lands on a platform within reach', () => {
+    const s = makeState([200, 1800], [{ type: 'platform', x: 230, y: FLOOR - 90, w: 200, h: 20 }])
+    run(s, 60, { a: press('jump', 'right') })
+    expect(s.players[0].y).toBe(FLOOR - 90)
+  })
+})
+
+describe('health effects', () => {
+  it('falls to 60% speed and 75% jump height by the last hit', () => {
+    const { speed, jumpHeight: full } = CONFIG.player
+    expect(moveSpeed(100)).toBeCloseTo(speed)
+    expect(moveSpeed(20)).toBeCloseTo(speed * 0.6)
+    expect(jumpHeight(100)).toBeCloseTo(full)
+    expect(jumpHeight(20)).toBeCloseTo(full * 0.75)
+    for (let h = 20; h < 100; h += 20) {
+      expect(moveSpeed(h)).toBeLessThan(moveSpeed(h + 20))
+      expect(jumpHeight(h)).toBeLessThan(jumpHeight(h + 20))
+    }
+  })
+
+  it('shows in real movement', () => {
+    const s = makeState([200, 1800])
+    s.players[0].health = 20
+    expect(highest(s, { a: press('jump') })).toBeCloseTo(FLOOR - CONFIG.player.jumpHeight * 0.75, 0)
+    run(s, 30, { a: press('right') })
+    expect(s.players[0].vx).toBeCloseTo(CONFIG.player.speed * 0.6)
+  })
+})
+
+describe('stairs and escalators', () => {
+  const stairs = { type: 'stairs', x: 300, y: FLOOR - 180, w: 240, h: 180, direction: 'right' }
+  const upper = { type: 'platform', x: 540, y: FLOOR - 180, w: 400, h: 20 }
+
+  it('are climbed onto the floor above and walked back down', () => {
+    const s = makeState([250, 1800], [stairs, upper])
+    run(s, 110, { a: press('right') })
+    expect(s.players[0].y).toBe(FLOOR - 180)
+    const events = run(s, 110, { a: press('left') })
+    expect(s.players[0].y).toBe(FLOOR)
+    expect(typesOf(events)).not.toContain('land') // feet never left the steps
+  })
+
+  it('are walked past, or dropped through, with down held', () => {
+    const s = makeState([250, 1800], [stairs, upper])
+    run(s, 110, { a: press('right', 'down') })
+    expect(s.players[0].x).toBeGreaterThan(540)
+    expect(s.players[0].y).toBe(FLOOR)
+
+    const t = makeState([250, 1800], [stairs, upper])
+    run(t, 50, { a: press('right') })
+    expect(t.players[0].support).toBe(SUPPORT.SLOPE)
+    run(t, 40, { a: press('down') })
+    expect(t.players[0].y).toBe(FLOOR)
+  })
+
+  it('an escalator carries a player who stands still', () => {
+    const s = makeState([250, 1800], [{ ...stairs, type: 'escalator', travel: 'up', speed: 1 }, upper])
+    run(s, 25, { a: press('right') })
+    const { x, y } = s.players[0]
+    run(s, 60)
+    expect(s.players[0].x).toBeGreaterThan(x + 50)
+    expect(s.players[0].y).toBeLessThan(y - 35)
+    run(s, 300)
+    expect(s.players[0].y).toBe(FLOOR - 180)
+  })
+})

@@ -1,0 +1,92 @@
+// The game's referee. Plain data in, plain data out: no Phaser, React or browser code.
+import { CONFIG } from '../config.js'
+import { updateAmmo } from './ammo.js'
+import { activeSolids, getGeometry } from './collision.js'
+import { checkWinner, eliminate, moveBullets, shoot } from './combat.js'
+import { emptyInput } from './input.js'
+import { createBody, moveBody } from './movement.js'
+import { interactWithDoor } from './movers.js'
+import { shuffled } from './rng.js'
+
+const NO_INPUT = Object.freeze(emptyInput())
+
+// players: [{ id, name, color }]. The level must already have passed the validator.
+export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown }) {
+  const geom = getGeometry(level)
+  const state = {
+    tick: 0,
+    startTick: countdown,
+    phase: 'playing',
+    winnerId: null,
+    rng: seed | 0,
+    nextId: 1,
+    level,
+    doors: geom.doors.map((d) => d.open),
+    players: [],
+    bullets: [],
+    pickups: [],
+    ammoTimer: CONFIG.ammo.interval,
+  }
+  const spawns = shuffled(state, geom.spawns)
+  state.players = players.map((p, i) => {
+    const spawn = spawns[i % spawns.length]
+    return {
+      ...createBody(spawn.x, spawn.y),
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      facing: spawn.x < CONFIG.world.width / 2 ? 1 : -1,
+      alive: true,
+      ammo: CONFIG.gun.startAmmo,
+      cooldown: 0,
+      shootHeld: false,
+      interactHeld: false,
+      kills: 0,
+      shots: 0,
+      hits: 0,
+      place: 0,
+      eliminatedBy: null,
+    }
+  })
+  return state
+}
+
+// Advances the state by 1/60 s, in place, and returns what happened as a list of events.
+export function step(state, inputsByPlayerId) {
+  const events = []
+  const geom = getGeometry(state.level)
+  state.tick++
+  const active = state.phase === 'playing' && state.tick > state.startTick
+
+  for (const p of state.players) {
+    if (!p.alive) continue
+    const input = (active && inputsByPlayerId[p.id]) || NO_INPUT
+    if (p.cooldown > 0) p.cooldown--
+
+    if (input.interact && !p.interactHeld) interactWithDoor(state, geom, p, events)
+    p.interactHeld = !!input.interact
+
+    const move = moveBody(p, input, geom, activeSolids(geom, state.doors), state.tick)
+    if (move) events.push({ type: move, playerId: p.id, x: p.x, y: p.y })
+
+    if (input.shoot) shoot(state, p, !p.shootHeld, events)
+    p.shootHeld = !!input.shoot
+  }
+
+  if (active) {
+    moveBullets(state, activeSolids(geom, state.doors), events)
+    if (state.phase === 'playing') updateAmmo(state, geom, events)
+  }
+  return events
+}
+
+// For somebody who leaves mid-round.
+export function removePlayer(state, playerId) {
+  const events = []
+  const player = state.players.find((p) => p.id === playerId)
+  if (player?.alive && state.phase === 'playing') {
+    eliminate(state, player, null, events)
+    checkWinner(state, events)
+  }
+  return events
+}

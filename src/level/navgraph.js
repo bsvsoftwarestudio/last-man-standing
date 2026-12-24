@@ -1,0 +1,300 @@
+// Works out how characters can get around any level. Jumps and falls are found by running
+// the game's own movement code, so a route in the graph is one a character can really take.
+import { CONFIG } from '../config.js'
+import { activeSolids, bodyIsClear, bodyOverlaps, getGeometry, slopeY } from '../sim/collision.js'
+import { emptyInput } from '../sim/input.js'
+import { createBody, moveBody, moveSpeed, SUPPORT } from '../sim/movement.js'
+import { liftPeriod } from '../sim/movers.js'
+
+const P = CONFIG.player
+const HALF = P.width / 2
+const LAUNCH_SPACING = 20
+const JOIN_GAP = 16 // gaps this small are walked straight across
+const MAX_FLIGHT = 240
+const SLOWEST = CONFIG.health.hitDamage // the lowest health anybody plays on with
+const WALK = moveSpeed(SLOWEST)
+
+const cache = new WeakMap()
+
+// Air control: which way to press to come to rest at targetX. Bots fly with this too.
+export function steer(body, targetX) {
+  const stopping = (body.vx * Math.abs(body.vx)) / (2 * P.airAccel)
+  const miss = targetX - (body.x + stopping)
+  return Math.abs(miss) < 5 ? 0 : Math.sign(miss)
+}
+
+export function getNavGraph(level) {
+  let graph = cache.get(level)
+  if (!graph) {
+    graph = buildNavGraph(level)
+    cache.set(level, graph)
+  }
+  return graph
+}
+
+// Nodes are places to stand: { id, kind: 'floor' | 'slope' | 'lift', index, x0, x1, y }.
+// Links say how to get from one to another; `x` is where to leave and `toX` where you arrive.
+export function buildNavGraph(level) {
+  const geom = getGeometry(level)
+  const solids = activeSolids(geom, geom.doors.map(() => true))
+  const geomWithoutLifts = { ...geom, lifts: [] }
+  const problems = []
+  const nodes = []
+  const add = (node) => nodes.push({ id: nodes.length, ...node })
+
+  geom.solids.forEach((s, index) => {
+    for (const [x0, x1] of standingRanges(s, geom.solids)) {
+      add({ kind: 'floor', index, block: s.type, x0, x1, y: s.y })
+    }
+  })
+  geom.slopes.forEach((s, index) => {
+    if (slopeIsClear(s, solids)) add({ kind: 'slope', index, block: s.type, x0: s.x, x1: s.x + s.w, y: s.y })
+    else problems.push({ block: s, message: `The ${s.type} at x ${s.x}, y ${s.y} is blocked. Leave ${P.height} px of headroom all the way up.` })
+  })
+  geom.lifts.forEach((l, index) => {
+    const centre = l.x + l.w / 2
+    const shaft = { x: centre - HALF, y: l.y - P.height, w: P.width, h: l.travel + P.height }
+    const blocked = solids.some((s) => s.x < shaft.x + shaft.w && s.x + s.w > shaft.x && s.y < shaft.y + shaft.h && s.y + s.h > shaft.y)
+    if (blocked) problems.push({ block: l, message: `The lift at x ${l.x}, y ${l.y} is blocked. Clear its path, plus ${P.height} px above its highest stop.` })
+    else add({ kind: 'lift', index, block: 'lift', x0: l.x, x1: l.x + l.w, y: l.y })
+  })
+
+  const links = nodes.map(() => [])
+  const link = (from, to, data) => links[from.id].push({ from: from.id, to: to.id, ...data })
+
+  linkNeighbours(nodes, geom, link)
+  linkLifts(nodes, geom, link)
+  linkFlights(nodes, geomWithoutLifts, solids, link)
+
+  return { nodes, links, problems }
+}
+
+// Stretches of a solid's top where a character fits, as ranges for the character's centre.
+function standingRanges(solid, solids) {
+  if (solid.y < P.height) return []
+  let ranges = [[Math.max(solid.x, HALF), Math.min(solid.x + solid.w, CONFIG.world.width - HALF)]]
+  for (const other of solids) {
+    if (other === solid || other.y >= solid.y || other.y + other.h <= solid.y - P.height) continue
+    const a = other.x - HALF
+    const b = other.x + other.w + HALF
+    ranges = ranges.flatMap(([x0, x1]) => [[x0, Math.min(x1, a)], [Math.max(x0, b), x1]])
+      .filter(([x0, x1]) => x1 > x0)
+  }
+  return ranges.filter(([x0, x1]) => x1 - x0 >= 4)
+}
+
+function slopeIsClear(slope, solids) {
+  for (let x = Math.max(slope.x, HALF); x <= Math.min(slope.x + slope.w, CONFIG.world.width - HALF); x += 5) {
+    const y = slopeY(slope, x)
+    for (const s of solids) {
+      if (bodyOverlaps(s, x, y) && y - s.y > P.stepUp) return false
+    }
+  }
+  return true
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const inside = (node, x, margin = 6) => {
+  const m = Math.min(margin, (node.x1 - node.x0) / 2)
+  return clamp(x, node.x0 + m, node.x1 - m)
+}
+
+function linkNeighbours(nodes, geom, link) {
+  const walk = (a, b, xa, xb) => {
+    link(a, b, { type: 'walk', x: xa, toX: xb, cost: 1 + Math.abs(xb - xa) / WALK })
+  }
+  const floors = nodes.filter((n) => n.kind === 'floor')
+  for (const a of floors) {
+    for (const b of floors) {
+      if (a === b || Math.abs(a.y - b.y) > P.stepUp) continue
+      if (b.x0 >= a.x1 - 1 && b.x0 - a.x1 <= JOIN_GAP) walk(a, b, a.x1, inside(b, b.x0))
+      if (a.x0 >= b.x1 - 1 && a.x0 - b.x1 <= JOIN_GAP) walk(a, b, a.x0, inside(b, b.x1))
+    }
+  }
+  for (const s of nodes.filter((n) => n.kind === 'slope')) {
+    const slope = geom.slopes[s.index]
+    const ends = [
+      { x: slope.x, out: -1 },
+      { x: slope.x + slope.w, out: 1 },
+    ]
+    for (const end of ends) {
+      const y = slopeY(slope, end.x)
+      const high = y === slope.y
+      for (const f of floors) {
+        if (Math.abs(f.y - y) > P.slopeCatch) continue
+        if (f.x0 > end.x + JOIN_GAP || f.x1 < end.x - JOIN_GAP) continue
+        // The floor has to carry on past the end of the slope, or lie beneath its foot.
+        const beyond = inside(f, end.x + end.out * 12)
+        if (high && (beyond - end.x) * end.out <= 0) continue
+        walk(s, f, end.x, beyond)
+        walk(f, s, clamp(end.x, f.x0, f.x1), end.x - end.out * 12)
+      }
+    }
+  }
+}
+
+function linkLifts(nodes, geom, link) {
+  for (const l of nodes.filter((n) => n.kind === 'lift')) {
+    const lift = geom.lifts[l.index]
+    const centre = lift.x + lift.w / 2
+    const bottom = lift.y + lift.travel
+    const cost = liftPeriod(lift) / 2
+    for (const f of nodes) {
+      if (f.kind !== 'floor') continue
+      if (f.y < lift.y - P.stepUp || f.y > bottom + P.stepUp) continue
+      const atStop = Math.abs(f.y - lift.y) <= P.stepUp || Math.abs(f.y - bottom) <= P.stepUp
+      // A fast lift passes the floors in between too quickly to rely on.
+      if (!atStop && lift.speed > 1.5) continue
+      if (f.x0 < centre && f.x1 > centre) {
+        // The floor runs underneath: only possible at the lowest stop.
+        link(f, l, { type: 'board', x: centre, toX: centre, cost })
+        link(l, f, { type: 'alight', x: centre, toX: centre, y: f.y, under: true, cost: cost / 2 })
+        continue
+      }
+      const left = f.x1 <= centre
+      const gap = left ? lift.x - f.x1 : f.x0 - (lift.x + lift.w)
+      if (gap > JOIN_GAP) continue
+      const edge = left ? inside(f, f.x1, 12) : inside(f, f.x0, 12)
+      link(f, l, { type: 'board', x: edge, toX: centre, cost })
+      link(l, f, { type: 'alight', x: centre, toX: edge, y: f.y, under: false, cost: cost / 2 })
+    }
+  }
+}
+
+export function nodeUnder(nodes, support, index, x) {
+  const kind = support === SUPPORT.SLOPE ? 'slope' : support === SUPPORT.LIFT ? 'lift' : 'floor'
+  let best = null
+  let bestGap = Infinity
+  for (const n of nodes) {
+    if (n.kind !== kind || n.index !== index) continue
+    const gap = Math.max(n.x0 - x, x - n.x1, 0)
+    if (gap < bestGap) {
+      best = n
+      bestGap = gap
+    }
+  }
+  return best
+}
+
+function linkFlights(nodes, geom, solids, link) {
+  // Leaves `start` and reports where it lands. Without a target it holds `dir` all the way.
+  const fly = (start, x, y, kind, dir, down, health, targetX = null) => {
+    const body = createBody(x, y, health)
+    body.support = start.kind === 'slope' ? SUPPORT.SLOPE : SUPPORT.SOLID
+    body.supportIndex = start.index
+    const input = { ...emptyInput(), left: dir < 0, right: dir > 0, down, jump: kind === 'jump' }
+    let flown = false
+    for (let t = 1; t <= MAX_FLIGHT; t++) {
+      if (targetX !== null && (flown || kind === 'jump')) {
+        const way = steer(body, targetX)
+        input.left = way < 0
+        input.right = way > 0
+      }
+      moveBody(body, input, geom, solids, 0)
+      if (!body.grounded) flown = true
+      else if (flown) {
+        const node = nodeUnder(nodes, body.support, body.supportIndex, body.x)
+        return node && node !== start ? { node, x: body.x, time: t } : null
+      } else if (t > 30) return null
+    }
+    return null
+  }
+
+  const attempt = (start, height, x, kind, dir, found) => {
+    const y = height(x)
+    for (const down of kind === 'fall' ? [true] : [false, true]) {
+      const weak = fly(start, x, y, kind, dir, down, SLOWEST)
+      if (!weak) continue
+      const key = `${weak.node.id}:${kind}:${dir}:${Math.round(x / 80)}`
+      if (found.has(key)) continue
+      // It must also work when steered, badly hurt or at full strength, and from slightly off the mark.
+      const works = (from, health) => fly(start, from, height(from), kind, dir, down, health, weak.x)?.node === weak.node
+      const marks = [x - 4, x + 4].filter((m) => m > start.x0 && m < start.x1 && bodyIsClear(solids, m, height(m)))
+      if (!marks.length) marks.push(x)
+      if (!marks.every((m) => works(m, SLOWEST) && works(m, CONFIG.health.start))) continue
+      found.add(key)
+      link(start, weak.node, { type: kind, x, dir, down, toX: weak.x, cost: weak.time + (kind === 'jump' ? 15 : 0) })
+    }
+  }
+
+  for (const start of nodes) {
+    if (start.kind === 'lift') continue
+    const found = new Set()
+    const slope = start.kind === 'slope' ? geom.slopes[start.index] : null
+    const height = (x) => (slope ? slopeY(slope, x) : start.y)
+    const xs = []
+    for (let x = start.x0 + 2; x < start.x1 - 2; x += LAUNCH_SPACING) xs.push(x)
+    xs.push(start.x1 - 2)
+    for (const x of xs) {
+      if (!bodyIsClear(solids, x, height(x))) continue
+      for (const dir of [-1, 0, 1]) attempt(start, height, x, 'jump', dir, found)
+      if (slope) attempt(start, height, x, 'fall', 0, found)
+    }
+    for (const [x, dir] of [[start.x0 + 2, -1], [start.x1 - 2, 1]]) {
+      if (bodyIsClear(solids, x, height(x))) attempt(start, height, x, 'fall', dir, found)
+    }
+  }
+}
+
+export function reachableFrom(graph, startId, reverse = false) {
+  let links = graph.links
+  if (reverse) {
+    links = graph.nodes.map(() => [])
+    for (const l of graph.links.flat()) links[l.to].push({ to: l.from })
+  }
+  const seen = new Set([startId])
+  const queue = [startId]
+  while (queue.length) {
+    for (const l of links[queue.pop()]) {
+      if (seen.has(l.to)) continue
+      seen.add(l.to)
+      queue.push(l.to)
+    }
+  }
+  return seen
+}
+
+// The place to stand exactly at (x, y), if there is one.
+export function floorAt(graph, x, y) {
+  return graph.nodes.find((n) => n.kind === 'floor' && Math.abs(n.y - y) <= 1 && x >= n.x0 && x <= n.x1) ?? null
+}
+
+// Cheapest route between two positions: { cost, links } or null.
+export function findRoute(graph, fromId, fromX, toId, toX, avoid = []) {
+  const best = new Map() // per link: cheapest cost of having taken it
+  const previous = new Map()
+  const open = []
+  const push = (l, cost, before) => {
+    if (avoid.includes(linkKey(l)) || (best.get(l) ?? Infinity) <= cost) return
+    best.set(l, cost)
+    previous.set(l, before)
+    let i = open.length
+    open.push({ l, cost })
+    while (i > 0 && open[i - 1].cost < cost) {
+      open[i] = open[i - 1]
+      i--
+    }
+    open[i] = { l, cost }
+  }
+
+  let finish = fromId === toId ? { cost: Math.abs(toX - fromX) / WALK, link: null } : null
+  for (const l of graph.links[fromId]) push(l, Math.abs(l.x - fromX) / WALK + l.cost, null)
+  while (open.length) {
+    const { l, cost } = open.pop()
+    if (finish && finish.cost <= cost) break
+    if (cost > best.get(l)) continue
+    if (l.to === toId) {
+      const total = cost + Math.abs(toX - l.toX) / WALK
+      if (!finish || total < finish.cost) finish = { cost: total, link: l }
+    }
+    for (const n of graph.links[l.to]) push(n, cost + Math.abs(n.x - l.toX) / WALK + n.cost, l)
+  }
+  if (!finish) return null
+  const links = []
+  for (let l = finish.link; l; l = previous.get(l)) links.unshift(l)
+  return { cost: finish.cost, links }
+}
+
+export function linkKey(l) {
+  return `${l.from}>${l.to}:${l.type}:${Math.round(l.x)}`
+}

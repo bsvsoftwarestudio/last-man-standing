@@ -1,0 +1,26 @@
+import { expect, it } from 'vitest'
+import { CONFIG } from '../src/config.js'
+import { loadBuiltInLevel } from '../src/level/levels/index.js'
+import { Host } from '../src/net/host.js'
+import { bodyOverlaps, getGeometry } from '../src/sim/collision.js'
+
+// Plays whole rounds between bots. One test file per difficulty, so they run in parallel.
+export function testRounds(difficulty) {
+  const level = loadBuiltInLevel()
+  const { solids } = getGeometry(level)
+  it.each([2, 2, 2, 5, 5, 10, 10, 10, 10].map((n, i) => [n, i + 1]))(`${difficulty}: %i bots, seed %i, finish within five minutes`, (n, seed) => {
+    const players = Array.from({ length: n }, (_, i) => ({ id: `b${i}`, name: `B${i}`, bot: difficulty }))
+    const host = new Host({ level, players, seed })
+    let bad = null
+    while (host.state.phase === 'playing' && host.state.tick < 60 * 300) {
+      host.step()
+      for (const p of host.state.players) {
+        const { width, height } = CONFIG.world
+        if (!(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) || solids.some((s) => bodyOverlaps(s, p.x, p.y))) bad ??= { ...p }
+      }
+    }
+    expect(bad, 'nobody leaves the arena or ends up inside something').toBeNull()
+    expect(host.state.phase).toBe('over')
+    expect(host.state.players.filter((p) => p.alive)).toHaveLength(1)
+  })
+}

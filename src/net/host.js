@@ -1,0 +1,31 @@
+// The authority for one round: owns the state, runs the bots and collects everybody's inputs.
+// It runs in this browser now, in the room creator's browser in Iteration 2, or on a server.
+import { botInput, createBot } from '../bots/bot.js'
+import { createState, removePlayer, step } from '../sim/index.js'
+
+export class Host {
+  // players: [{ id, name, color, bot?: 'easy' | 'normal' | 'hard' }]
+  constructor({ level, players, seed, countdown }) {
+    this.state = createState({ level, players, seed, countdown })
+    this.bots = players.filter((p) => p.bot).map((p, i) => createBot(p.id, p.bot, seed + (i + 1) * 7919))
+    this.inputs = {}
+    this.pending = []
+  }
+
+  setInput(playerId, input) {
+    this.inputs[playerId] = input
+  }
+
+  leave(playerId) {
+    delete this.inputs[playerId]
+    this.pending.push(...removePlayer(this.state, playerId))
+  }
+
+  step() {
+    const inputs = { ...this.inputs }
+    for (const bot of this.bots) inputs[bot.id] = botInput(bot, this.state)
+    const events = [...this.pending, ...step(this.state, inputs)]
+    this.pending = []
+    return events
+  }
+}
