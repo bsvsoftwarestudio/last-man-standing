@@ -1,0 +1,53 @@
+import { CONFIG } from '../config.js'
+import { backToMenu, playerInfo, setPaused, toggleMute } from './actions.js'
+import { useStore } from './store.js'
+
+function Name({ id }) {
+  const { name, color } = playerInfo(id)
+  return <b style={{ color }}>{name}</b>
+}
+
+// Buttons give up focus so that Space goes on jumping instead of pressing them again.
+const press = (action) => (e) => {
+  e.currentTarget.blur()
+  action()
+}
+
+export function Hud() {
+  const hud = useStore((s) => s.hud)
+  const feed = useStore((s) => s.feed)
+  const muted = useStore((s) => s.settings.muted)
+  if (!hud) return null
+  const { health, ammo, alive, playersLeft, countdown } = hud
+  return (
+    <div className="hud">
+      <div className="hud-left">
+        {alive ? (
+          <>
+            <div className={`health ${health <= 30 ? 'low' : ''}`} role="meter" aria-label="Health" aria-valuenow={health} aria-valuemin={0} aria-valuemax={CONFIG.health.start}>
+              <i style={{ width: `${(health / CONFIG.health.start) * 100}%` }} />
+              <span>{health}</span>
+            </div>
+            <div className={`ammo ${ammo === 0 ? 'low' : ''}`}>{ammo === 0 ? 'No ammo: find a green box' : <><b>{ammo}</b> bullets</>}</div>
+          </>
+        ) : (
+          <div className="spectating">
+            You are out. Watching the rest of the round.
+            <button type="button" className="small" onClick={backToMenu}>Leave round</button>
+          </div>
+        )}
+      </div>
+      <ul className="feed" aria-live="polite">
+        {feed.map((e) => (
+          <li key={e.id}>{e.by ? <><Name id={e.by} /> took out <Name id={e.playerId} /></> : <><Name id={e.playerId} /> left</>}</li>
+        ))}
+      </ul>
+      <div className="hud-right">
+        <span className="left-count"><b>{playersLeft}</b> left</span>
+        <button type="button" className="small" aria-pressed={muted} onClick={press(toggleMute)}>{muted ? 'Unmute' : 'Mute'}</button>
+        <button type="button" className="small" onClick={press(() => setPaused(true))}>Pause</button>
+      </div>
+      {countdown > 0 && <div className="countdown" key={countdown}>{countdown}</div>}
+    </div>
+  )
+}
