@@ -63,7 +63,7 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 1. Create a free account there. Its dashboard shows a server address, a username and a password.
 2. Make a file called `.env.local` in this folder, with your own values:
    ```
-   VITE_TURN_URLS=turn:free.expressturn.com:3478,turn:free.expressturn.com:3478?transport=tcp
+   VITE_TURN_URLS=free.expressturn.com:3478
    VITE_TURN_USERNAME=your-username
    VITE_TURN_PASSWORD=your-password
    ```
