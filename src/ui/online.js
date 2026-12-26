@@ -14,6 +14,7 @@ const PROBLEMS = {
   missing: 'There is no room with that code. Check the code, and that the room is still open.',
   silent: 'The room exists, but the device that opened it is not answering. The game must be open on its screen: ask them to go back to it, then try again.',
   blocked: 'The room was found, but there is no route between the two networks.',
+  settings: 'This version of the game was built with wrong relay settings, so nobody can connect. See "The relay" in the README.',
   unsupported: 'This browser cannot connect to other players. Try a current version of Chrome, Edge, Firefox or Safari.',
   full: 'That room is full.',
   level: 'The room\'s arena could not be used by this version of the game.',

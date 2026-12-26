@@ -16,8 +16,8 @@ export const isCode = (code) => code.length === CODE_LENGTH
 
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (n) => LETTERS[n % LETTERS.length]).join('')
 
-// Errors carry a `reason` for the interface: 'service' | 'missing' | 'silent' | 'blocked' | 'unsupported',
-// and sometimes `details` for finding out why.
+// Errors carry a `reason` for the interface: 'service' | 'missing' | 'silent' | 'blocked' | 'unsupported' |
+// 'settings', and sometimes `details` for finding out why.
 function problem(reason, details = '') {
   return Object.assign(new Error(`Could not connect: ${reason}`), { reason, details })
 }
@@ -42,6 +42,15 @@ const loadPeer = async () => {
     return (await import('peerjs')).Peer
   } catch {
     throw problem('service')
+  }
+}
+
+// The browser refuses wrong server settings only when a connection is made, where PeerJS hides the reason.
+function checkSettings() {
+  try {
+    new RTCPeerConnection(connection).close()
+  } catch (error) {
+    throw typeof RTCPeerConnection === 'undefined' ? problem('unsupported') : problem('settings', error.message)
   }
 }
 
@@ -98,6 +107,7 @@ function createLink(conn, onGone = () => {}) {
 // Opens a room that others can find by its code. onLink is called for each new connection.
 export async function openRoom(onLink) {
   const Peer = await loadPeer()
+  checkSettings()
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newCode()
     const peer = new Peer(PREFIX + code, { debug: 0, config: connection })
@@ -132,6 +142,7 @@ export async function openRoom(onLink) {
 // signal: an AbortSignal, for giving up early.
 export async function joinRoom(code, signal) {
   const Peer = await loadPeer()
+  checkSettings()
   const peer = new Peer({ debug: 0, config: connection })
   try {
     const conn = await new Promise((resolve, reject) => {
