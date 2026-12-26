@@ -3,7 +3,7 @@ import Phaser from 'phaser'
 import { CONFIG } from '../config.js'
 import { bodyHeight, getGeometry, muzzleHeight, slopeY } from '../sim/collision.js'
 import { weapon } from '../sim/combat.js'
-import { escalatorDx, liftY } from '../sim/movers.js'
+import { escalatorDx, liftMove, liftY } from '../sim/movers.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
 import { CRAWL_FRAMES, createCharacterTexture, FRAME, limpLevel, RUN_FRAMES } from './characterArt.js'
 import { playSound } from './sounds.js'
@@ -179,7 +179,10 @@ export class ArenaScene extends Phaser.Scene {
     const time = state.tick - 1 + alpha
 
     for (const { lift, image } of this.lifts) {
-      image.y = lerp(liftY(lift, state.tick - 1), liftY(lift, state.tick), alpha) - LIFT_TOP
+      const y = liftY(lift, state.tick) - liftMove(lift, state.tick) * (1 - alpha)
+      image.y = y - LIFT_TOP
+      // Those of a one-way lift appear at one end and vanish at the other.
+      if (lift.loop) image.alpha = Math.max(0, Math.min(1, (y - lift.y) / 16, (lift.y + lift.travel - y) / 8))
     }
     for (const { slope, offset, image } of this.steps) {
       const along = (((offset + time * escalatorDx(slope)) % slope.w) + slope.w) % slope.w

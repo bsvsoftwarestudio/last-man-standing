@@ -111,6 +111,7 @@ describe('broken or hostile data', () => {
     ['NaN', withBlock({ type: 'box', x: NaN, y: 900, w: 50, h: 50 })],
     ['a fraction', withBlock({ type: 'box', x: 1.5, y: 900, w: 50, h: 50 })],
     ['a negative size', withBlock({ type: 'box', x: 500, y: 900, w: -50, h: 50 })],
+    ['platforms of a lift too close together', withBlock({ type: 'lift', x: 500, y: 700, w: 80, travel: 300, cars: 6 })],
     ['a zero lift speed', withBlock({ type: 'lift', x: 500, y: 700, w: 80, travel: 300, speed: 0 })],
     ['a bad direction', withBlock({ type: 'stairs', x: 500, y: 700, w: 300, h: 300, direction: 'up' })],
     ['a block outside the arena', withBlock({ type: 'platform', x: 1900, y: 500, w: 100, h: 20 })],

@@ -51,10 +51,12 @@ Choose the arena on the menu, or in the room if you opened one:
 | Arena | What is special |
 |---|---|
 | The Foundry | Doors, stairs and escalators |
-| Galleria Mall | Escalators everywhere, and two glass lifts from the ground to the top |
-| Funfair Park | A drop tower from the ground to the very top, a roller coaster of stairs, two pairs of portals |
-| Crystal Cave | No lifts, but three pairs of portals |
-| High Rise | Girders with gaps, and a hoist up each side of the building |
+| Galleria Mall | Escalators, stairs and short lifts around two one-way lifts, one up and one down |
+| Funfair Park | A one-way lift up one side and down the other, a roller coaster of stairs, two pairs of portals |
+| Crystal Cave | Ledges at many heights, short lifts, three pairs of portals |
+| High Rise | Girders with gaps, a one-way hoist up on the left and one down on the right |
+
+Long lifts go one way only, shown by the arrows in the shaft. Several platforms follow each other, and each one starts again from the other end. Short lifts go up and down.
 
 Walk into a portal and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 

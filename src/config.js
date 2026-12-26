@@ -135,6 +135,7 @@ export const CONFIG = {
     maxBlocks: 200,
     maxSlopes: 30, // stairs and escalators; these limits keep route finding quick
     maxLifts: 20,
+    carSpacing: 80, // least distance between the platforms of a one-way lift
     minSpawns: 10,
   },
 }

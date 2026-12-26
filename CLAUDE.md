@@ -33,6 +33,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Guns: `GUNS` in `src/sim/combat.js`. `player.gun` is the chosen one, `weapon(player)` the one in hand. A new gun needs a config section with the pistol's damage fields, rounds on the player, an item kind, art, a sound and a place in `writeSnapshot`.
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They stand at the very end of a floor. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
+- One-way lifts: a `lift` block with `cars` above 1. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
@@ -42,6 +43,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.
 - `navgraph.js` finds routes by running the real movement code at several fitness levels; a link's `needs` is the least fitness that manages it, and bots only plan links they are fit for. The validator and bots share it. Never hard-code paths.
 - Levels need only be fully reachable by a healthy player. A badly hurt one jumps about 24 px (over a half-height box, 22, not a full one, 44), is slower than an escalator, and may have to go round. The built-in arenas keep a way round to every platform, so no round gets stuck: put a half-height box on both sides of each full one.
+- Keep the floors beside a lift clear of stair tops, or people cannot step on and off. Platforms of a one-way lift need `CONFIG.level.carSpacing` between them.
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 

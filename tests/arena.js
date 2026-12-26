@@ -37,12 +37,12 @@ export function testArena(id) {
       state.pickups = []
       for (const kind of Object.keys(state.itemTimers)) state.itemTimers[kind] = Infinity
       const bot = createBot('a', 'easy', 5)
-      bot.wanderUntil = Infinity // go where the test says, not hunting
       const missed = []
       for (const floor of floors) {
         const x = (floor.x0 + floor.x1) / 2
         bot.goal = { kind: 'wander', nodeId: floor.id, x }
         bot.route = []
+        bot.wanderUntil = Infinity // go where the test says, not hunting
         const deadline = state.tick + 60 * 90
         let there = false
         while (!there && state.tick < deadline) {
@@ -51,6 +51,7 @@ export function testArena(id) {
             bot.goal = { kind: 'wander', nodeId: floor.id, x }
             bot.route = findRoute(graph, bot.nodeId, me.x, floor.id, x, [], health)?.links ?? []
           }
+          if (bot.wanderUntil !== Infinity) Object.assign(bot, { wanderUntil: Infinity, route: [] }) // gave up on something: try again
           step(state, { a: input })
           there = me.grounded && bot.nodeId === floor.id && Math.abs(me.y - floor.y) < 1
         }

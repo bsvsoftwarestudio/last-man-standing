@@ -11,6 +11,7 @@ const HALF = P.width / 2
 const LAUNCH_SPACING = 20
 const JOIN_GAP = 16 // gaps this small are walked straight across
 const MAX_FLIGHT = 240
+export const LEAVE_ABOVE = 30 // how far above a floor somebody may still step off a lift onto it
 const FULL = CONFIG.health.start
 const SLOWEST = CONFIG.health.crippled // nobody ever moves worse than this
 const WALK = moveSpeed(SLOWEST)
@@ -58,13 +59,16 @@ export function buildNavGraph(level) {
     if (slopeIsClear(s, solids)) add({ kind: 'slope', index, block: s.type, x0: s.x, x1: s.x + s.w, y: s.y, drift: escalatorDx(s) })
     else problems.push({ block: s, message: `The ${s.type} at x ${s.x}, y ${s.y} is blocked. Leave ${P.height} px of headroom all the way up.` })
   })
-  geom.lifts.forEach((l, index) => {
+  const floors = nodes.filter((n) => n.kind === 'floor')
+  for (const l of geom.shafts) {
+    const [index] = l.cars
     const centre = l.x + l.w / 2
     const shaft = { x: centre - HALF, y: l.y - P.height, w: P.width, h: l.travel + P.height }
     const blocked = solids.some((s) => s.x < shaft.x + shaft.w && s.x + s.w > shaft.x && s.y < shaft.y + shaft.h && s.y + s.h > shaft.y)
-    if (blocked) problems.push({ block: l, message: `The lift at x ${l.x}, y ${l.y} is blocked. Clear its path, plus ${P.height} px above its highest stop.` })
-    else add({ kind: 'lift', index, block: 'lift', x0: l.x, x1: l.x + l.w, y: l.y })
-  })
+    if (blocked) problems.push({ block: l.block, message: `The lift at x ${l.x}, y ${l.y} is blocked. Clear its path, plus ${P.height} px above its highest stop.` })
+    else if (!l.loop) add({ kind: 'lift', index, cars: l.cars, block: 'lift', x0: l.x, x1: l.x + l.w, y: l.y })
+    else for (const part of partsOf(l, floors)) add({ kind: 'lift', index, cars: l.cars, block: 'lift', x0: l.x, x1: l.x + l.w, ...part })
+  }
 
   const links = nodes.map(() => [])
   const link = (from, to, data) => links[from.id].push({ from: from.id, to: to.id, ...data })
@@ -75,6 +79,25 @@ export function buildNavGraph(level) {
   linkFlights(nodes, geomWithoutLifts, solids, link)
 
   return { nodes, links, problems }
+}
+
+const besideLift = (f, l) => f.y >= l.y - P.stepUp && f.y <= l.y + l.travel + P.stepUp &&
+  f.x1 >= l.x - JOIN_GAP && f.x0 <= l.x + l.w + JOIN_GAP
+
+// A one-way lift only leads onwards. So it is one place to stand for every floor it passes, each
+// lasting from just before that floor to just before the next: from `top` to `bottom`.
+function partsOf(l, floors) {
+  const up = l.direction === 'up'
+  const levels = []
+  for (const y of floors.filter((f) => besideLift(f, l)).map((f) => f.y).sort((a, b) => (up ? b - a : a - b))) {
+    if (!levels.length || Math.abs(levels[levels.length - 1] - y) > 40) levels.push(y)
+  }
+  const starts = levels.map((y) => (up ? y + P.stepUp : y - LEAVE_ABOVE - 2))
+  return levels.map((y, k) => {
+    const from = k ? starts[k] : up ? CONFIG.world.height : 0
+    const to = starts[k + 1] ?? (up ? 0 : CONFIG.world.height)
+    return { y, part: k, top: Math.min(from, to), bottom: Math.max(from, to) }
+  })
 }
 
 // Stretches of a solid's top where a character fits, as ranges for the character's centre.
@@ -155,14 +178,27 @@ function linkLifts(nodes, geom, link) {
     const lift = geom.lifts[l.index]
     const centre = lift.x + lift.w / 2
     const bottom = lift.y + lift.travel
-    const cost = liftPeriod(lift) / 2
+    const cost = lift.loop ? liftPeriod(lift) / l.cars.length / 2 : liftPeriod(lift) / 2
+    const onward = nodes.find((n) => lift.loop && n.kind === 'lift' && n.index === l.index && n.part === l.part + 1)
+    if (onward) link(l, onward, { type: 'ride', x: centre, toX: centre, cost: Math.abs(onward.y - l.y) / lift.speed })
     for (const f of nodes) {
       if (f.kind !== 'floor') continue
       if (f.y < lift.y - P.stepUp || f.y > bottom + P.stepUp) continue
-      const atStop = Math.abs(f.y - lift.y) <= P.stepUp || Math.abs(f.y - bottom) <= P.stepUp
+      if (lift.loop && (f.y >= l.bottom || f.y < l.top)) continue
+      const atStop = !lift.loop && (Math.abs(f.y - lift.y) <= P.stepUp || Math.abs(f.y - bottom) <= P.stepUp)
       // A fast lift passes the floors in between too quickly to rely on.
       if (!atStop && lift.speed > 1.5) continue
       if (f.x0 < centre && f.x1 > centre) {
+        if (lift.loop) {
+          // Going up, it lifts whoever stands there, who can walk off again on either side.
+          // Going down, it leaves them there.
+          if (lift.direction === 'up') link(f, l, { type: 'board', x: centre, toX: centre, cost })
+          const sides = lift.direction === 'up' ? [lift.x - HALF - 6, lift.x + lift.w + HALF + 6] : [centre]
+          for (const toX of sides) {
+            if (toX > f.x0 && toX < f.x1) link(l, f, { type: 'alight', x: centre, toX, y: f.y, under: toX === centre, drop: toX !== centre, cost: cost / 2 })
+          }
+          continue
+        }
         // The floor runs underneath: only possible at the lowest stop.
         link(f, l, { type: 'board', x: centre, toX: centre, cost })
         link(l, f, { type: 'alight', x: centre, toX: centre, y: f.y, under: true, cost: cost / 2 })
@@ -196,12 +232,14 @@ function linkPortals(nodes, geom, link, problems) {
   })
 }
 
-export function nodeUnder(nodes, support, index, x) {
+// The place somebody at (x, y) is standing on.
+export function nodeUnder(nodes, support, index, x, y) {
   const kind = support === SUPPORT.SLOPE ? 'slope' : support === SUPPORT.LIFT ? 'lift' : 'floor'
   let best = null
   let bestGap = Infinity
   for (const n of nodes) {
-    if (n.kind !== kind || n.index !== index) continue
+    if (n.kind !== kind || (n.cars ? !n.cars.includes(index) : n.index !== index)) continue
+    if (n.part !== undefined && (y > n.bottom || y <= n.top)) continue
     const gap = Math.max(n.x0 - x, x - n.x1, 0)
     if (gap < bestGap) {
       best = n
@@ -210,6 +248,9 @@ export function nodeUnder(nodes, support, index, x) {
   }
   return best
 }
+
+// The platforms of a one-way lift come by all the time and catch whoever flies through.
+const inShaft = (geom, { x, y }) => geom.shafts.some((l) => l.loop && x + HALF > l.x && x - HALF < l.x + l.w && y > l.y && y - P.height < l.y + l.travel)
 
 function linkFlights(nodes, geom, solids, link) {
   // Leaves `start` and reports where it lands. Without a target it holds `dir` all the way.
@@ -227,10 +268,10 @@ function linkFlights(nodes, geom, solids, link) {
         input.left = way < 0
         input.right = way > 0
       }
-      if (moveBody(body, input, geom, solids, 0) === 'portal') return null
+      if (moveBody(body, input, geom, solids, 0) === 'portal' || inShaft(geom, body)) return null
       if (!body.grounded) flown = true
       else if (flown) {
-        const node = nodeUnder(nodes, body.support, body.supportIndex, body.x)
+        const node = nodeUnder(nodes, body.support, body.supportIndex, body.x, body.y)
         return node && node !== start ? { node, x: body.x, time: t } : null
       } else if (t > 30) return null
     }
@@ -338,7 +379,9 @@ export function findRoute(graph, fromId, fromX, toId, toX, avoid = [], fitness =
       const total = cost + walkCost(graph.nodes[toId], l.toX, toX, walk)
       if (!finish || total < finish.cost) finish = { cost: total, link: l }
     }
-    for (const n of graph.links[l.to]) push(n, cost + walkCost(graph.nodes[l.to], l.toX, n.x, walk) + n.cost, l)
+    // Straight off again on the other side: there is no time for that while it moves.
+    const passing = l.type === 'board' && graph.nodes[l.to].part !== undefined
+    for (const n of graph.links[l.to]) if (!passing || n.type !== 'alight') push(n, cost + walkCost(graph.nodes[l.to], l.toX, n.x, walk) + n.cost, l)
   }
   if (!finish) return null
   const links = []

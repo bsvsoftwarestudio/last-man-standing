@@ -1,12 +1,12 @@
 // A bot looks at the state and returns an input object, exactly like a human's keyboard does.
 // Its memory is plain data. Difficulty only changes how fast and how well it reacts.
 import { CONFIG } from '../config.js'
-import { findRoute, floorAt, getNavGraph, linkKey, nodeUnder, steer } from '../level/navgraph.js'
+import { findRoute, floorAt, getNavGraph, LEAVE_ABOVE, linkKey, nodeUnder, steer } from '../level/navgraph.js'
 import { activeSolids, bodyHeight, bodyOverlaps, getGeometry, lineDistance, muzzleHeight, reachHalf, slopeY } from '../sim/collision.js'
 import { canShoot, loadedGuns, weapon } from '../sim/combat.js'
 import { emptyInput } from '../sim/input.js'
 import { canUse } from '../sim/items.js'
-import { jumpHeight, mobility } from '../sim/movement.js'
+import { jumpHeight, mobility, SUPPORT } from '../sim/movement.js'
 import { liftPeriod, liftY } from '../sim/movers.js'
 import { random, randomInt } from '../sim/rng.js'
 
@@ -50,7 +50,7 @@ export function botInput(bot, state) {
   const skill = B[bot.difficulty]
 
   if (me.grounded) {
-    const node = nodeUnder(graph.nodes, me.support, me.supportIndex, me.x)
+    const node = nodeUnder(graph.nodes, me.support, me.supportIndex, me.x, me.y)
     if (node) arrive(bot, node.id)
     // Landed back where it started: that jump did not work out.
     if (bot.leaving && bot.flying) giveUp(bot, state)
@@ -114,7 +114,8 @@ function noticeStuck(bot, state, me, geom) {
   const lift = geom.lifts[[link && nodes[link.to], nodes[bot.nodeId]].find((n) => n?.kind === 'lift')?.index]
   const atLockedDoor = geom.doors.some((door, i) => state.doorLocks[i] > 0 &&
     Math.abs(door.x + door.w / 2 - me.x) < 34 && bodyOverlaps(door, door.x, me.y))
-  const patience = lift ? liftPeriod(lift) + 300 : atLockedDoor ? CONFIG.door.lockFor + 60 : STUCK_AFTER
+  if (atLockedDoor) bot.still.since = state.tick
+  const patience = lift ? liftPeriod(lift) + 300 : STUCK_AFTER
   if (state.tick - still.since < patience) return
   giveUp(bot, state)
   bot.wanderUntil = state.tick + 180
@@ -154,7 +155,7 @@ function plan(bot, state, me, graph) {
     if (canShoot(me)) {
       for (const p of state.players) {
         if (p.id === bot.id || !p.alive || !p.grounded) continue
-        const node = nodeUnder(graph.nodes, p.support, p.supportIndex, p.x)
+        const node = nodeUnder(graph.nodes, p.support, p.supportIndex, p.x, p.y)
         // Sticking with the current target avoids dithering between two.
         const bias = bot.goal?.targetId === p.id ? -80 : 0
         if (node) consider(routeTo(node.id, p.x), { kind: 'hunt', nodeId: node.id, x: p.x, targetId: p.id }, bias)
@@ -226,6 +227,25 @@ function keepDistance(bot, state, me, geom, graph, solids, input) {
   return 'back'
 }
 
+// Going down without stopping, there is only time to step off the edge and land on it just below.
+function canBoard(lift, y, tick) {
+  const below = liftY(lift, tick) - y
+  return lift.loop && lift.direction === 'down' ? below > -4 && below < 45 : Math.abs(below) <= P.stepUp - 2
+}
+
+// Of the platforms in this lift, the one nearest to somebody's height.
+function nearestCar(geom, node, y, tick) {
+  const away = (i) => Math.abs(liftY(geom.lifts[i], tick) - y)
+  return geom.lifts[node.cars.reduce((best, i) => (away(i) < away(best) ? i : best))]
+}
+
+// Where on a lift to wait for the floor this link leads to.
+function besideFloor(lift, link) {
+  const side = P.width / 2 + 3
+  if (link.under) return link.x
+  return link.toX < link.x ? lift.x + side : lift.x + lift.w - side
+}
+
 function travel(bot, state, me, geom, graph, input) {
   const link = bot.route[0]
   const here = graph.nodes[bot.nodeId]
@@ -257,7 +277,7 @@ function travel(bot, state, me, geom, graph, input) {
     return
   }
 
-  const lift = next.kind === 'lift' ? geom.lifts[next.index] : here.kind === 'lift' ? geom.lifts[here.index] : null
+  const lift = me.support === SUPPORT.LIFT ? geom.lifts[me.supportIndex] : next.kind === 'lift' ? nearestCar(geom, next, me.y, state.tick) : null
   const liftNow = lift && liftY(lift, state.tick)
 
   if (link.type === 'walk') {
@@ -266,7 +286,7 @@ function travel(bot, state, me, geom, graph, input) {
     // Having just come out of it, step away first: only then does it work again.
     walkTo(me, me.portal === link.portal ? (here.x0 + here.x1) / 2 : link.x, input, 1)
   } else if (link.type === 'board') {
-    const near = Math.abs(liftNow - me.y) <= P.stepUp - 2
+    const near = next.cars.some((i) => canBoard(geom.lifts[i], me.y, state.tick))
     if (bot.leaving || walkTo(me, link.x, input)) {
       if (near) bot.leaving = true
       if (bot.leaving) {
@@ -275,17 +295,20 @@ function travel(bot, state, me, geom, graph, input) {
         else walkTo(me, link.toX, input, 2)
       }
     }
+  } else if (link.type === 'ride') {
+    // Already on the side to get off at, when that comes next.
+    const off = bot.route.find((l) => l.type !== 'ride')
+    walkTo(me, off?.type === 'alight' ? besideFloor(lift, off) : link.x, input, 2)
   } else if (link.type === 'alight') {
     const offset = liftNow - link.y // positive while the lift is below the floor
-    if (link.under) {
+    if (link.drop) walkTo(me, link.toX, input, 1)
+    else if (link.under) {
       if (offset > -6) input.down = true
       else walkTo(me, link.x, input, 10)
-    } else if (offset <= P.stepUp - 2 && offset >= -30) walkTo(me, link.toX, input, 1)
+    } else if (offset <= P.stepUp - 2 && offset >= -LEAVE_ABOVE) walkTo(me, link.toX, input, 1)
     else {
       // Wait at the side to get off at: a hurt bot has little time to step across.
-      const l = geom.lifts[here.index]
-      const side = P.width / 2 + 3
-      walkTo(me, link.toX < link.x ? l.x + side : l.x + l.w - side, input, 2)
+      walkTo(me, besideFloor(lift, link), input, 2)
     }
   } else if (bot.leaving || walkTo(me, link.x, input)) {
     // Jump or fall.
@@ -407,7 +430,7 @@ function attack(bot, state, me, enemy, skill, input) {
 // Getting on or off a lift should not be interrupted to turn round and shoot.
 function usingLift(bot) {
   const type = bot.route[0]?.type
-  return type === 'board' || type === 'alight'
+  return type === 'board' || type === 'alight' || type === 'ride'
 }
 
 function dodge(bot, state, me, skill, input) {

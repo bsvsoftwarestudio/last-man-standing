@@ -102,6 +102,7 @@ function checkBlock(block, i, error) {
   const height = clean.h ?? clean.travel ?? 0
   if (clean.x + width > world.width || clean.y + height > world.height) bad('it sticks out of the arena.')
   if ((block.type === 'stairs' || block.type === 'escalator') && clean.h > clean.w) bad('it is too steep. Make it at least as wide as it is high.')
+  if (block.type === 'lift' && clean.cars > 1 && clean.travel / clean.cars < LIMITS.carSpacing) bad(`leave ${LIMITS.carSpacing} px between its platforms.`)
   if (block.type === 'lift' && clean.y < player.height) bad(`leave ${player.height} px above its highest stop.`)
   return clean
 }

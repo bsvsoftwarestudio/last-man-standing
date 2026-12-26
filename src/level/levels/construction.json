@@ -24,7 +24,7 @@
     { "type": "platform", "x": 1200, "y": 310, "w": 530, "h": 20 },
     { "type": "platform", "x": 1820, "y": 310, "w": 100, "h": 20 },
     { "type": "platform", "x": 190, "y": 130, "w": 810, "h": 20 },
-    { "type": "platform", "x": 1300, "y": 130, "w": 430, "h": 20 },
+    { "type": "platform", "x": 1570, "y": 130, "w": 160, "h": 20 },
 
     { "type": "stairs", "x": 520, "y": 850, "w": 240, "h": 180, "direction": "right" },
     { "type": "stairs", "x": 1160, "y": 850, "w": 240, "h": 180, "direction": "left" },
@@ -35,9 +35,10 @@
     { "type": "stairs", "x": 320, "y": 310, "w": 240, "h": 180, "direction": "right" },
     { "type": "stairs", "x": 1060, "y": 310, "w": 240, "h": 180, "direction": "left" },
     { "type": "stairs", "x": 1000, "y": 130, "w": 240, "h": 180, "direction": "left" },
+    { "type": "stairs", "x": 1330, "y": 130, "w": 240, "h": 180, "direction": "right" },
 
-    { "type": "lift", "x": 100, "y": 130, "w": 90, "travel": 900, "speed": 1.5, "pause": 90, "direction": "up" },
-    { "type": "lift", "x": 1730, "y": 130, "w": 90, "travel": 900, "speed": 1.5, "pause": 90, "direction": "down" },
+    { "type": "lift", "x": 100, "y": 100, "w": 90, "travel": 930, "cars": 5, "speed": 1, "direction": "up" },
+    { "type": "lift", "x": 1730, "y": 100, "w": 90, "travel": 930, "cars": 5, "speed": 1, "direction": "down" },
 
     { "type": "door", "x": 250, "y": 870, "h": 160, "open": false },
     { "type": "door", "x": 1560, "y": 870, "h": 160, "open": false },
@@ -65,11 +66,11 @@
     { "type": "box", "x": 1080, "y": 468, "w": 50, "h": 22 },
     { "type": "box", "x": 720, "y": 288, "w": 50, "h": 22 },
     { "type": "box", "x": 960, "y": 288, "w": 40, "h": 22 },
-    { "type": "box", "x": 1360, "y": 288, "w": 40, "h": 22 },
-    { "type": "box", "x": 1400, "y": 266, "w": 50, "h": 44 },
-    { "type": "box", "x": 1450, "y": 288, "w": 40, "h": 22 },
+    { "type": "box", "x": 1560, "y": 288, "w": 40, "h": 22 },
+    { "type": "box", "x": 1600, "y": 266, "w": 50, "h": 44 },
+    { "type": "box", "x": 1650, "y": 288, "w": 40, "h": 22 },
     { "type": "box", "x": 500, "y": 108, "w": 50, "h": 22 },
-    { "type": "box", "x": 1500, "y": 108, "w": 50, "h": 22 },
+    { "type": "box", "x": 1630, "y": 108, "w": 40, "h": 22 },
 
     { "type": "spawn", "x": 50, "y": 1030 },
     { "type": "spawn", "x": 1870, "y": 1030 },
@@ -102,10 +103,10 @@
     { "type": "ammo", "x": 50, "y": 310 },
     { "type": "ammo", "x": 300, "y": 310 },
     { "type": "ammo", "x": 860, "y": 310 },
-    { "type": "ammo", "x": 1660, "y": 310 },
+    { "type": "ammo", "x": 1500, "y": 310 },
     { "type": "ammo", "x": 1870, "y": 310 },
     { "type": "ammo", "x": 300, "y": 130 },
     { "type": "ammo", "x": 860, "y": 130 },
-    { "type": "ammo", "x": 1620, "y": 130 }
+    { "type": "ammo", "x": 1700, "y": 130 }
   ]
 }

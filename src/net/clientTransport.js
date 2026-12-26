@@ -232,7 +232,10 @@ export function createClientTransport({ playerId, players, level, round, countdo
         alive: shown.alive && !gone.has(p.id), x: lerp(shown.x, to.x, t) + shown.vx * beyond, y: lerp(shown.y, to.y, t),
       })
       // Lifts are drawn ahead, so whoever stands on one goes with it.
-      if (lift >= 0 && shown.grounded) p.y = liftY(geom.lifts[lift], state.tick)
+      if (lift >= 0 && shown.grounded) {
+        const y = liftY(geom.lifts[lift], state.tick)
+        if (Math.abs(y - p.y) < SNAP) p.y = y // unless it has gone back to its start since
+      }
     })
     const others = a.grenades.filter((g) => !exploded.has(g.id) && !thrown.some((own) => own.id === g.id)).map((g) => {
       const to = b.grenades.find((later) => later.id === g.id) ?? g
