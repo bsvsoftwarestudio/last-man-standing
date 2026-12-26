@@ -1,11 +1,33 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// The number from package.json, and the commit it was built from, so every release can be told apart.
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)))
+let commit = 'local'
+try {
+  commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+} catch {
+  // Built from a copy without git.
+}
+
+// The menu compares its own version with this file on the server. It is never cached for offline use.
+const versionFile = {
+  name: 'version-file',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, commit }) })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit) },
   plugins: [
     react(),
+    versionFile,
     VitePWA({
       // src/pwa/update.js registers the service worker and decides when to switch versions.
       registerType: 'prompt',

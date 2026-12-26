@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false }
 
 function loadSettings() {
   try {
@@ -14,6 +14,7 @@ function loadSettings() {
     if (['easy', 'normal', 'hard'].includes(saved.difficulty)) s.difficulty = saved.difficulty
     if (saved.volume >= 0 && saved.volume <= 1) s.volume = saved.volume
     s.muted = saved.muted === true
+    s.wide = saved.wide === true
     return s
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -24,6 +25,7 @@ let state = {
   screen: 'menu', // menu | loading | playing | results
   practice: false, // alone, with no ending
   paused: false,
+  tuning: false, // practice settings shown, on a touch screen
   error: null,
   hud: null,
   feed: [],

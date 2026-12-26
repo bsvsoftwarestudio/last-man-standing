@@ -1,6 +1,7 @@
 import { changeSettings, play, practise } from './actions.js'
 import { Controls, SoundSettings } from './Settings.jsx'
 import { useStore } from './store.js'
+import { Version } from './Version.jsx'
 
 const LEVELS = ['easy', 'normal', 'hard']
 
@@ -44,6 +45,7 @@ export function Menu() {
           <Controls />
         </section>
       </div>
+      <Version />
     </main>
   )
 }

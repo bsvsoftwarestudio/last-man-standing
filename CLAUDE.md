@@ -32,6 +32,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
+- Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
+
 ## Levels
 - Plain JSON, never code. Block types, properties and ranges are in `src/level/schema.js`.
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.
@@ -41,10 +43,11 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 
 ## Updates
+Raise `version` in `package.json` in every pull request that changes the game. The build writes it, with the commit, to the menu and to `version.json`.
 `src/pwa/update.js` applies new versions only on the menu or on the way into a rematch, never during a round, even if another tab updates first. Keep `index.html`, `sw.js` and the manifest `no-cache` in `firebase.json`.
 
 ## Iteration 1 (built)
-One human against 1 to 9 bots (easy, normal, hard), keyboard only, installable, offline, one built-in arena. Decided: no round time limit.
+One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, one built-in arena. Decided: no round time limit.
 
 ## Iteration 2 (not built): online multiplayer
 - 2 to 10 players on separate computers, joining with a room code.

@@ -1,6 +1,7 @@
 // What the buttons do: the link between the interface and the game.
 import { PLAYER_COLORS } from '../config.js'
 import { setSound, unlockSound } from '../game/sounds.js'
+import { enterFullscreen, view } from '../game/view.js'
 import { applyTuning, loadTuning, resetTuning } from '../game/tuning.js'
 import { loadBuiltInLevel } from '../level/levels/index.js'
 import { enterMenu, updateBeforeRound } from '../pwa/update.js'
@@ -18,10 +19,12 @@ export const practise = () => start(true)
 async function start(practice) {
   if (getStore().screen === 'loading') return
   unlockSound()
+  enterFullscreen()
+  view.wide = getStore().settings.wide
   setSound(getStore().settings)
   if (updateBeforeRound()) return
   resetTuning()
-  setStore({ screen: 'loading', practice, error: null, paused: false, hud: null, feed: [], results: null })
+  setStore({ screen: 'loading', practice, error: null, paused: false, tuning: false, hud: null, feed: [], results: null })
   try {
     game ??= await import('../game/index.js')
     const { name, bots, difficulty } = getStore().settings
@@ -57,6 +60,16 @@ export function setPaused(paused) {
   if (getStore().screen !== 'playing') return
   game.setPaused(paused)
   setStore({ paused })
+}
+
+export function resume() {
+  enterFullscreen()
+  setPaused(false)
+}
+
+export function toggleView() {
+  view.wide = !view.wide
+  setSettings({ wide: view.wide })
 }
 
 export const setPracticeCondition = (changes) => game.setPracticeCondition(changes)
