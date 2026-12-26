@@ -30,13 +30,10 @@ export function frameArena(screenW, screenH, x, y, wide) {
 export const MARGIN = { below: BELOW, beside: BESIDE }
 
 // The movement stick: how far the thumb is from where it went down, in screen pixels.
-// Up jumps, once each time it is pushed up. It lets go a little lower than it takes hold,
-// so a thumb resting right on the line does not jump over and over.
-export function readStick(dx, dy, jumping = false) {
+export function readStick(dx, dy) {
   return {
     left: dx < -12,
     right: dx > 12,
-    jump: -dy > (jumping ? 14 : 24) && -dy > Math.abs(dx) * 0.5,
     down: dy > 24 && dy > Math.abs(dx) * 0.5,
   }
 }

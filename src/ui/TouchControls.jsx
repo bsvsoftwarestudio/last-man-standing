@@ -4,7 +4,6 @@ import { readStick } from '../game/view.js'
 import { useStore } from './store.js'
 
 const REACH = 46 // how far the knob travels
-const STICK = ['left', 'right', 'down', 'jump']
 
 // Follows one finger from the moment it lands, wherever it slides afterwards.
 function follow(e, onMove, onEnd) {
@@ -35,7 +34,6 @@ function Stick() {
     busy.current = true
     const area = e.currentTarget.getBoundingClientRect()
     let [x0, y0] = [e.clientX, e.clientY]
-    let jumping = false
     const place = () => {
       base.current.style.left = `${x0 - area.left}px`
       base.current.style.top = `${y0 - area.top}px`
@@ -55,12 +53,11 @@ function Stick() {
         place()
       }
       knob.current.style.transform = `translate(${dx}px, ${dy}px)`
-      const stick = readStick(dx, dy, jumping)
-      jumping = stick.jump
-      for (const action of STICK) holdTouch(action, stick[action])
+      const stick = readStick(dx, dy)
+      for (const action of ['left', 'right', 'down']) holdTouch(action, stick[action])
     }, () => {
       busy.current = false
-      for (const action of STICK) holdTouch(action, false)
+      for (const action of ['left', 'right', 'down']) holdTouch(action, false)
       if (!base.current) return
       base.current.classList.remove('held')
       base.current.style.left = base.current.style.top = ''
@@ -71,7 +68,7 @@ function Stick() {
   return (
     <div className="stick-area" onPointerDown={start}>
       <div className="stick" ref={base}>
-        <span className="hint-left">◀</span><span className="hint-right">▶</span><span className="hint-up">jump</span><span className="hint-down">crawl</span>
+        <span className="hint-left">◀</span><span className="hint-right">▶</span><span className="hint-down">crawl</span>
         <i ref={knob} />
       </div>
     </div>
@@ -107,6 +104,7 @@ export function TouchControls() {
       <div className="touch-buttons">
         <Hold action="interact" className={door} label={door === 'locked' ? 'Door, locked' : 'Door'}>{door === 'locked' ? 'Locked' : 'Door'}</Hold>
         {grenades > 0 && <Hold action="throw" label="Throw grenade">Grenade<b>{grenades}</b></Hold>}
+        <Hold action="jump" label="Jump">Jump</Hold>
         <Hold action="shoot" label="Fire">Fire</Hold>
       </div>
     </div>

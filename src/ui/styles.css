@@ -121,20 +121,19 @@ tr.you { background: #ffffff17; }
 .stick span { position: absolute; }
 .stick .hint-left { left: 8px; top: 50%; translate: 0 -50%; }
 .stick .hint-right { right: 8px; top: 50%; translate: 0 -50%; }
-.stick .hint-up, .stick .hint-down { left: 50%; translate: -50% 0; font-weight: 700; font-size: 0.7rem; }
-.stick .hint-up { top: 5px; }
-.stick .hint-down { bottom: 5px; }
+.stick .hint-down { bottom: 5px; left: 50%; translate: -50% 0; font-weight: 700; font-size: 0.7rem; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: #ffffff59; }
 .touch-buttons { position: absolute; right: var(--edge-r); bottom: var(--edge-b); width: 226px; height: 190px; }
 .touch-button {
   position: absolute; display: grid; place-content: center; justify-items: center; border-radius: 50%;
-  width: 72px; height: 72px; font-weight: 800; font-size: 0.8rem; line-height: 1.2; color: #fff;
+  width: 62px; height: 62px; font-weight: 800; font-size: 0.72rem; line-height: 1.2; color: #fff;
   background: #0b102080; border: 2px solid #ffffff66; pointer-events: auto; touch-action: none;
 }
 .touch-button.held { background: #ffffff66; }
-.touch-button.shoot { right: 0; bottom: 0; width: 108px; height: 108px; font-size: 1.1rem; background: #d6454599; }
-.touch-button.interact { right: 16px; bottom: 120px; }
-.touch-button.throw { right: 120px; bottom: 6px; background: #5f7a3599; }
+.touch-button.shoot { right: 0; bottom: 0; width: 98px; height: 98px; font-size: 1.05rem; background: #d6454599; }
+.touch-button.jump { right: 110px; bottom: 0; width: 82px; height: 82px; font-size: 0.95rem; }
+.touch-button.interact { right: 22px; bottom: 110px; }
+.touch-button.throw { right: 98px; bottom: 96px; background: #5f7a3599; }
 .touch-button.shoot.held, .touch-button.throw.held { background: #ffb648b3; }
 .touch-button.none { opacity: 0.4; }
 .touch-button.ready { background: var(--accent); border-color: #fff; color: #221500; }

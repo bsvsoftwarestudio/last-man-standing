@@ -30,18 +30,10 @@ describe('the camera on a touch screen', () => {
 
 describe('on-screen controls', () => {
   it('read the stick', () => {
-    expect(readStick(0, 0)).toEqual({ left: false, right: false, jump: false, down: false })
-    expect(readStick(40, 5)).toEqual({ left: false, right: true, jump: false, down: false })
-    expect(readStick(-32, 32)).toEqual({ left: true, right: false, jump: false, down: true })
-    expect(readStick(3, 45)).toEqual({ left: false, right: false, jump: false, down: true })
-    expect(readStick(3, -45)).toEqual({ left: false, right: false, jump: true, down: false })
-    expect(readStick(32, -32)).toEqual({ left: false, right: true, jump: true, down: false })
-  })
-
-  it('do not jump again and again for a thumb resting on the line', () => {
-    expect(readStick(0, -20, false).jump).toBe(false)
-    expect(readStick(0, -20, true).jump).toBe(true)
-    expect(readStick(0, -10, true).jump).toBe(false)
+    expect(readStick(0, 0)).toEqual({ left: false, right: false, down: false })
+    expect(readStick(40, 5)).toEqual({ left: false, right: true, down: false })
+    expect(readStick(-32, 32)).toEqual({ left: true, right: false, down: true })
+    expect(readStick(3, 45)).toEqual({ left: false, right: false, down: true })
   })
 
   it('count a quick tap once, even if it ended before the game looked', () => {
