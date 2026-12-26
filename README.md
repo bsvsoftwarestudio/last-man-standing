@@ -54,7 +54,22 @@ Good to know:
 - The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.
 - There is no pausing online. "Menu" only opens a menu over the round.
 - Browsers connect directly to each other, so players in a room can technically find out each other's internet address. Only share codes with people you know.
-- Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available. Some strict networks, such as at offices or schools, block direct connections. Trying another network, such as a phone hotspot, usually helps.
+- Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available.
+- Many networks, mobile data above all, do not allow direct connections. Those players need the relay below.
+
+### The relay
+A relay (a "TURN server") passes the game along when two networks cannot connect directly. PeerJS's own relays no longer exist, so the game needs one of its own. [ExpressTURN](https://www.expressturn.com) has a free plan of 1000 GB a month.
+
+1. Create a free account there. Its dashboard shows a server address, a username and a password.
+2. Make a file called `.env.local` in this folder, with your own values:
+   ```
+   VITE_TURN_URLS=turn:free.expressturn.com:3478,turn:free.expressturn.com:3478?transport=tcp
+   VITE_TURN_USERNAME=your-username
+   VITE_TURN_PASSWORD=your-password
+   ```
+3. Build and deploy again. Every computer you deploy from needs this file.
+
+Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
 
 ## Practice alone
 "Practice alone" on the menu starts a round with no bots and no ending. Sliders change speed, jumping and gravity as you play. They affect practice only: to keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.

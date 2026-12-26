@@ -53,6 +53,7 @@ One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installab
 ## Iteration 2 (built): online multiplayer
 - `src/net/room.js`: members, versions, starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.
 - `src/online/peer.js` is the only file that knows PeerJS. It gives out Links (`transport.js`), so another service or transport replaces just that file. `src/ui/online.js` ties it to the screens.
+- `src/online/servers.js` holds the STUN servers and the TURN relay, whose values come from `.env.local`. PeerJS's built-in relays are dead. Test changes to connecting with `VITE_TURN_ONLY=1` as well: two browsers on one computer always connect directly and prove nothing about real networks.
 - The room creator's browser is host and referee, also while its page is hidden (`src/online/awake.js`). Clients send only inputs, each marked with the step it is for. Late or missing ones repeat the last, and count as let go after 15 steps.
 - Snapshots go out every 3 steps on a channel that may lose them. Events, joins and starts go on the reliable one.
 - `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` keeps it there. Own movement, bullets, grenades and lifts are shown at that time; other players about 100 ms behind the newest snapshot.
