@@ -30,7 +30,7 @@ function bounceUp(g, y) {
   g.vx *= G.grip
 }
 
-function fly(g, geom, solids, tick) {
+export function fly(g, geom, solids, tick) {
   if (solidAt(solids, g.x, g.y)) return // a door closed on it
   const x = g.x + g.vx
   if (x < 1 || x > CONFIG.world.width - 1 || solidAt(solids, x, g.y)) g.vx *= -G.bounce

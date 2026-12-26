@@ -1,7 +1,7 @@
 // Starts and stops rounds. Loaded only when the first round starts, because Phaser is large.
 import Phaser from 'phaser'
 import { CONFIG } from '../config.js'
-import { createLocalTransport } from '../net/localTransport.js'
+import { whileHidden } from '../online/awake.js'
 import { ArenaScene } from './ArenaScene.js'
 import { createKeyboard } from './keyboard.js'
 import { getGeometry } from '../sim/collision.js'
@@ -18,6 +18,7 @@ const PIXELS = Math.min(2, window.devicePixelRatio || 1)
 
 let game = null
 let session = null
+let stopTicking = null
 
 function getGame(parent) {
   if (game) return Promise.resolve(game)
@@ -62,18 +63,28 @@ function doorNearby(state, player) {
   return door < 0 ? 'none' : state.doorLocks[door] > 0 ? 'locked' : 'ready'
 }
 
-// round: what the transport needs. onHud gets a small summary whenever a step changes it;
-// onOver gets the final standings.
-export async function startRound(parent, round, { onHud, onFeed, onOver }) {
+// Call and wait for this before startRound. With a level, it also draws that arena ahead of time.
+export async function prepare(parent, level) {
   const g = await getGame(parent)
+  if (session) return
+  g.loop.wake()
+  if (level) g.scene.getScene('arena').drawAhead(level)
+  g.loop.sleep()
+}
+
+// online: keep going while the page is hidden. onHud gets a small summary whenever a step
+// changes it; onOver gets the final standings. Resolves once the arena has been drawn.
+export function startRound(transport, { online, onHud, onFeed, onOver }) {
+  const g = game
   stopRound()
-  const transport = createLocalTransport(round)
+  const scene = g.scene.getScene('arena')
+  let drawn = false
   let overFor = 0
   const current = createSession({
     transport,
     keyboard: createControls(),
     onEvents(events) {
-      g.scene.getScene('arena').onEvents(events)
+      if (drawn) scene.onEvents(events)
       for (const e of events) if (e.type === 'eliminated') onFeed(e)
     },
     onStep(state) {
@@ -85,6 +96,7 @@ export async function startRound(parent, round, { onHud, onFeed, onOver }) {
       onHud({
         health: me.health, legWounds: me.legWounds, ammo: me.ammo, machineGunRounds: me.machineGunRounds, grenades: me.grenades, alive: me.alive, countdown,
         door: view.touch ? doorNearby(state, me) : 'none',
+        stalled: !!transport.stalled,
         playersLeft: state.players.filter((p) => p.alive).length,
       })
       if (state.phase === 'over' && ++overFor === OUTRO_STEPS) {
@@ -97,8 +109,15 @@ export async function startRound(parent, round, { onHud, onFeed, onOver }) {
     },
   })
   session = current
+  if (online) stopTicking = whileHidden((ms) => current.update(ms))
   g.loop.wake()
-  g.scene.start('arena', { session: current })
+  return new Promise((resolve) => {
+    scene.events.once(Phaser.Scenes.Events.CREATE, () => {
+      drawn = true
+      resolve()
+    })
+    g.scene.start('arena', { session: current })
+  })
 }
 
 export function setPaused(paused) {
@@ -114,6 +133,8 @@ export function setPracticeCondition(changes) {
 
 export function stopRound() {
   if (!session) return
+  stopTicking?.()
+  stopTicking = null
   game.scene.stop('arena')
   session.destroy()
   session = null

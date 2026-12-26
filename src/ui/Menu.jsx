@@ -1,16 +1,20 @@
+import { useState } from 'react'
 import { changeSettings, play, practise } from './actions.js'
-import { Controls, SoundSettings } from './Settings.jsx'
+import { createRoom, invitedTo, joinRoom } from './online.js'
+import { Controls, Difficulty, SoundSettings } from './Settings.jsx'
 import { useStore } from './store.js'
 import { Version } from './Version.jsx'
 
-const LEVELS = ['easy', 'normal', 'hard']
+const invitation = invitedTo()
 
 export function Menu() {
   const { name, bots, difficulty } = useStore((s) => s.settings)
   const error = useStore((s) => s.error)
+  const [code, setCode] = useState(invitation)
   return (
     <main className="screen">
       <h1>Last Man <span>Standing</span></h1>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="panels">
         <form className="panel" onSubmit={(e) => { e.preventDefault(); play() }}>
           <div className="row">
@@ -24,22 +28,23 @@ export function Menu() {
               onChange={(e) => changeSettings({ bots: Number(e.target.value) })} />
             <output htmlFor="bots">{bots}</output>
           </div>
-          <fieldset className="row">
-            <legend>Difficulty</legend>
-            {LEVELS.map((level) => (
-              <label key={level} className="choice">
-                <input type="radio" name="difficulty" checked={difficulty === level}
-                  onChange={() => changeSettings({ difficulty: level })} />
-                <span>{level[0].toUpperCase() + level.slice(1)}</span>
-              </label>
-            ))}
-          </fieldset>
+          <Difficulty value={difficulty} />
           <SoundSettings />
-          {error && <p className="error" role="alert">{error}</p>}
           <div className="buttons">
-            <button type="submit" className="primary">Play</button>
+            <button type="submit" className={invitation ? '' : 'primary'}>Play</button>
             <button type="button" onClick={practise}>Practice alone</button>
           </div>
+        </form>
+        <form className="panel" onSubmit={(e) => { e.preventDefault(); joinRoom(code) }}>
+          <h2>Play online</h2>
+          <p className="quiet">{invitation ? 'You have been invited. Choose your name, then join.' : 'Open a room and invite up to 9 others, or join theirs with its code.'}</p>
+          <div className="row">
+            <label htmlFor="code">Code</label>
+            <input id="code" type="text" className="code" maxLength={8} value={code} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+              onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <button type="submit" className={invitation ? 'primary' : ''} disabled={!code.trim()}>Join</button>
+          </div>
+          <div className="buttons"><button type="button" onClick={createRoom}>Create a room</button></div>
         </form>
         <section className="panel" aria-label="Controls">
           <Controls />

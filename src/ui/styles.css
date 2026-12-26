@@ -39,7 +39,7 @@ h2 { margin: 0; font-size: 1.6rem; }
 
 .panels { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
 .panel {
-  display: flex; flex-direction: column; gap: 18px; width: min(400px, 90vw); padding: 24px;
+  display: flex; flex-direction: column; gap: 18px; width: min(380px, 90vw); padding: 24px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
 }
 .results { width: min(480px, 90vw); }
@@ -68,7 +68,23 @@ button.small { padding: 5px 11px; font-size: 0.85rem; }
 .buttons { display: flex; gap: 12px; }
 .buttons button { flex: 1; }
 .error { margin: 0; color: #ff9d92; }
-.loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font-size: 1.3rem; }
+.quiet { margin: 0; color: var(--quiet); font-size: 0.9rem; }
+.code { color: var(--accent); font-weight: 800; letter-spacing: 0.14em; }
+.panel h2 .code { user-select: all; -webkit-user-select: all; }
+.invite { display: flex; align-items: center; gap: 12px; }
+.note { font-size: 0.9rem; }
+.members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+button:disabled { opacity: 0.45; cursor: default; }
+.stalled { position: fixed; left: 50%; top: 40%; translate: -50% 0; margin: 0; padding: 10px 18px; background: #0b1020e6; border-radius: 8px; }
+.loading {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  margin: 0; font-size: 1.3rem; background: linear-gradient(#24365c, var(--ink));
+}
+.loading::after {
+  content: ''; width: 34px; height: 34px; border-radius: 50%;
+  border: 4px solid var(--line); border-top-color: var(--accent); animation: turn 0.9s linear infinite;
+}
+@keyframes turn { to { rotate: 1turn; } }
 
 .version { margin: 0; color: var(--quiet); font-size: 0.85rem; }
 .controls { margin: 0; display: grid; gap: 10px; }
@@ -158,8 +174,10 @@ tr.you { background: #ffffff17; }
   .screen { gap: 12px; }
   h1 { font-size: 2rem; }
   h1 span { display: inline; }
-  .panels { flex-wrap: nowrap; width: 100%; max-width: 860px; gap: 12px; }
-  .panels .panel { flex: 1; min-width: 0; }
+  .panels { width: 100%; max-width: 860px; gap: 12px; }
+  .panels .panel { flex: 1 1 290px; min-width: 0; }
+  fieldset.row { gap: 6px; flex-wrap: wrap; }
+  .choice span { padding: 9px 11px; }
   .panel { gap: 10px; padding: 14px 16px; }
   .row > label:first-child, legend { width: 70px; }
   .controls { gap: 6px; font-size: 0.9rem; }

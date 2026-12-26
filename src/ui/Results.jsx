@@ -1,13 +1,15 @@
 import { backToMenu, isYou, play } from './actions.js'
+import { RoomButtons } from './Room.jsx'
 import { useStore } from './store.js'
 
 export function Results() {
   const { winnerId, standings } = useStore((s) => s.results)
+  const room = useStore((s) => s.room)
   const winner = standings.find((p) => p.id === winnerId)
   return (
     <div className="screen overlay" role="dialog" aria-modal="true" aria-label="Results">
       <div className="panel results">
-        <h2 style={{ color: winner.color }}>{isYou(winnerId) ? 'You are the last one standing!' : `${winner.name} wins`}</h2>
+        <h2 style={{ color: winner?.color }}>{isYou(winnerId) ? 'You are the last one standing!' : winner ? `${winner.name} wins` : 'Nobody wins'}</h2>
         <table>
           <thead><tr><th>Place</th><th>Player</th><th>Knockouts</th><th>Accuracy</th></tr></thead>
           <tbody>
@@ -21,10 +23,12 @@ export function Results() {
             ))}
           </tbody>
         </table>
-        <div className="buttons">
-          <button type="button" className="primary" onClick={play}>Rematch</button>
-          <button type="button" onClick={backToMenu}>Menu</button>
-        </div>
+        {room ? <RoomButtons /> : (
+          <div className="buttons">
+            <button type="button" className="primary" onClick={play}>Rematch</button>
+            <button type="button" onClick={backToMenu}>Menu</button>
+          </div>
+        )}
       </div>
     </div>
   )

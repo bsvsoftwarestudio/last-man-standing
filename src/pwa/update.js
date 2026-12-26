@@ -3,7 +3,7 @@
 // menu, or when the player leaves the results screen. If another tab switches versions while a
 // round is running here, this tab carries on with the code it already has and reloads afterwards.
 const CHECK_EVERY = 30 * 60 * 1000
-const RESUME_KEY = 'lms-start-round'
+const RESUME_KEY = 'lms-resume'
 
 let registration = null
 let menu = true // whether it is safe to reload at any moment
@@ -62,11 +62,11 @@ export function enterMenu() {
 }
 
 // Call before a round. Returns true if the page is about to reload into a new version,
-// in which case the round starts by itself afterwards.
-export function updateBeforeRound() {
+// in which case it carries on by itself afterwards: `resume` says with what ('play', 'create' or 'join:CODE').
+export function updateBeforeRound(resume) {
   if (applyWaiting()) {
     menu = true
-    sessionStorage.setItem(RESUME_KEY, '1')
+    sessionStorage.setItem(RESUME_KEY, resume)
     setTimeout(reload, 4000) // in case the new version is slow to take over
     return true
   }
@@ -74,8 +74,8 @@ export function updateBeforeRound() {
   return false
 }
 
-export function shouldResumeRound() {
-  const resume = sessionStorage.getItem(RESUME_KEY) === '1'
+export function whatToResume() {
+  const resume = sessionStorage.getItem(RESUME_KEY) ?? ''
   sessionStorage.removeItem(RESUME_KEY)
   return resume
 }

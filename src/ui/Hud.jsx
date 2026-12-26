@@ -20,8 +20,9 @@ export function Hud() {
   const muted = useStore((s) => s.settings.muted)
   const practice = useStore((s) => s.practice)
   const wide = useStore((s) => s.settings.wide)
+  const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, ammo, machineGunRounds, grenades, alive, playersLeft, countdown } = hud
+  const { health, ammo, machineGunRounds, grenades, alive, playersLeft, countdown, stalled } = hud
   return (
     <div className={`hud ${practice && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -38,7 +39,7 @@ export function Hud() {
         ) : (
           <div className="spectating">
             You are out. Watching the rest of the round.
-            <button type="button" className="small" onClick={backToMenu}>Leave round</button>
+            {!room && <button type="button" className="small" onClick={backToMenu}>Leave round</button>}
           </div>
         )}
       </div>
@@ -55,8 +56,9 @@ export function Hud() {
             <button type="button" className="small" onClick={press(toggleView)}>{wide ? 'Close up' : 'Wide view'}</button>
           </>
         ) : <button type="button" className="small" aria-pressed={muted} onClick={press(toggleMute)}>{muted ? 'Unmute' : 'Mute'}</button>}
-        <button type="button" className="small" onClick={press(() => setPaused(true))}>Pause</button>
+        <button type="button" className="small" onClick={press(() => setPaused(true))}>{room ? 'Menu' : 'Pause'}</button>
       </div>
+      {stalled && <p className="stalled" role="status">Connection lost. Trying to get it back…</p>}
       {countdown > 0 && <div className="countdown" key={countdown}>{countdown}</div>}
     </div>
   )
