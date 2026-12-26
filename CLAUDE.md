@@ -1,7 +1,7 @@
 # Last Man Standing
 
 2D arena shooter PWA: JavaScript, React, Vite, Phaser. Everything must stay free: no paid services, assets or accounts.
-**Iteration 1 is built. Iterations 2 and 3 are designed for, not built.** Do not start one unless asked.
+**Iterations 1 and 2 are built. Iteration 3 is designed for, not built.** Do not start it unless asked.
 
 ## Commands
 npm only (never yarn, pnpm or bun); commit `package-lock.json`.
@@ -21,7 +21,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - State is plain JSON. Randomness comes from the seeded generator in the state (bots keep their own seed). Lifts and escalators depend only on `state.tick`.
 - Must give identical results everywhere: only `+ - * /`, `Math.sqrt`, `Math.imul`, rounding and min/max. No `Math.sin`, `Math.random` or `Date`.
 - All rule values go in `src/config.js`. Units are pixels and steps.
-- The game talks to the referee only through the transport interface (`src/net/transport.js`). `Host` is the referee and is reusable by a remote one.
+- The game talks to the referee only through the transport interface (`src/net/transport.js`). `Host` is the referee, wherever it runs.
+- Get levels in the interface from `src/game/levels.js`: it checks them on another thread (seconds of work on a phone) and keeps the result. Show the loading screen before anything slow.
 
 - Practice mode (one player, no ending) changes `CONFIG.player` live through `src/game/tuning.js`. That is the only place allowed to alter config; it resets before every real round.
 
@@ -49,15 +50,15 @@ Raise `version` in `package.json` in every pull request that changes the game. T
 ## Iteration 1 (built)
 One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, one built-in arena. Decided: no round time limit.
 
-## Iteration 2 (not built): online multiplayer
-- 2 to 10 players on separate computers, joining with a room code.
-- WebRTC data channels, with PeerJS's free service for introductions. The room creator's browser is host and referee.
-- Clients send only inputs. The host decides movement, hits, health, ammo and pickups.
-- Compact binary snapshots about 20 times a second over unordered, unreliable channels; a reliable channel for joins, level data, eliminations and results.
-- The host sends the level on joining (validate it). Players on another game version are told to update.
-- A bullet is sent once, when fired; each computer simulates its flight.
-- Clients predict their own movement and correct from the host. Others are drawn about 100 ms behind, interpolated.
-- The introduction service and transport must each be replaceable (Firebase, WebSocket).
+## Iteration 2 (built): online multiplayer
+- `src/net/room.js`: members, versions, starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.
+- `src/online/peer.js` is the only file that knows PeerJS. It gives out Links (`transport.js`), so another service or transport replaces just that file. `src/ui/online.js` ties it to the screens.
+- The room creator's browser is host and referee, also while its page is hidden (`src/online/awake.js`). Clients send only inputs, each marked with the step it is for. Late or missing ones repeat the last, and count as let go after 15 steps.
+- Snapshots go out every 3 steps on a channel that may lose them. Events, joins and starts go on the reliable one.
+- `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` keeps it there. Own movement, bullets, grenades and lifts are shown at that time; other players about 100 ms behind the newest snapshot.
+- After every snapshot a client replays its own inputs through `moveBody` and `shoot`. New state that affects a player's own movement or shooting must go into `writeSnapshot`, and new events into `EVENTS` in `wire.js`.
+- Players must have the same `version`, because both sides run the same rules.
+- No pausing online, and no updates while in a room.
 
 ## Iteration 3 (not built): level editor
 - Drag and drop the existing blocks, snapped to a grid, with undo and adjustable properties.

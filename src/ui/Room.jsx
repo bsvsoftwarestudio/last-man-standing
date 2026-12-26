@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import { CONFIG, PLAYER_COLORS } from '../config.js'
+import { changeSettings, showRoom } from './actions.js'
+import { Difficulty } from './Settings.jsx'
+import { invite, leaveRoom, startOnline } from './online.js'
+import { useStore } from './store.js'
+
+const { maxPlayers, minPlayers } = CONFIG.match
+
+function InviteButton({ code }) {
+  const [note, setNote] = useState('')
+  const press = async () => {
+    const result = await invite(code)
+    setNote({ copied: 'Link copied', failed: 'Could not copy. Give them the code instead.' }[result] ?? '')
+  }
+  return (
+    <>
+      <button type="button" onClick={press}>Invite with a link</button>
+      <span className="note" role="status">{note}</span>
+    </>
+  )
+}
+
+export function Connecting() {
+  const text = useStore((s) => s.connecting)
+  return (
+    <main className="screen">
+      <p role="status">{text}</p>
+      <button type="button" onClick={leaveRoom}>Cancel</button>
+    </main>
+  )
+}
+
+export function Room() {
+  const { code, host, playerId, members } = useStore((s) => s.room)
+  const { onlineBots, difficulty } = useStore((s) => s.settings)
+  const space = maxPlayers - members.length
+  const bots = Math.min(onlineBots, space)
+  const total = members.length + bots
+  return (
+    <main className="screen">
+      <div className="panels">
+        <section className="panel" aria-label="Room">
+          <h2>Room <span className="code">{code}</span></h2>
+          <p className="quiet">Others join by typing this code on their menu, or with a link.</p>
+          <div className="invite"><InviteButton code={code} /></div>
+          {host ? (
+            <>
+              <div className="row">
+                <label htmlFor="online-bots">Bots</label>
+                <input id="online-bots" type="range" min="0" max={Math.max(space, 1)} value={bots} disabled={!space}
+                  onChange={(e) => changeSettings({ onlineBots: Number(e.target.value) })} />
+                <output htmlFor="online-bots">{bots}</output>
+              </div>
+              {bots > 0 && <Difficulty value={difficulty} />}
+              <p className="quiet">The game runs on this device, so keep this page open. If you leave, the room closes.</p>
+            </>
+          ) : <p role="status">Waiting for {members[0].name} to start the round.</p>}
+          <div className="buttons">
+            {host && <button type="button" className="primary" disabled={total < minPlayers} onClick={startOnline}>Start round</button>}
+            <button type="button" onClick={leaveRoom}>{host ? 'Close room' : 'Leave room'}</button>
+          </div>
+        </section>
+        <section className="panel" aria-label="Players">
+          <h2>{members.length} of {maxPlayers} players</h2>
+          <ul className="members">
+            {members.map((m, i) => (
+              <li key={m.id}><b style={{ color: PLAYER_COLORS[m.color] }}>{m.name}</b>{m.id === playerId ? ' (you)' : i === 0 ? ' (host)' : ''}</li>
+            ))}
+          </ul>
+          {total < minPlayers && <p className="quiet">Waiting for at least one more player.</p>}
+        </section>
+      </div>
+    </main>
+  )
+}
+
+// Under the results of an online round.
+export function RoomButtons() {
+  const host = useStore((s) => s.room.host)
+  const enough = useStore((s) => s.room.members.length + s.settings.onlineBots >= minPlayers)
+  return (
+    <>
+      {!host && <p className="quiet" role="status">The next round starts when the host is ready.</p>}
+      <div className="buttons">
+        {host && <button type="button" className="primary" disabled={!enough} onClick={startOnline}>Next round</button>}
+        <button type="button" onClick={showRoom}>Room</button>
+        <button type="button" onClick={leaveRoom}>{host ? 'Close room' : 'Leave'}</button>
+      </div>
+    </>
+  )
+}

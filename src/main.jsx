@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { shouldResumeRound, startUpdates } from './pwa/update.js'
+import { loadBuiltIn } from './game/levels.js'
+import { startUpdates, whatToResume } from './pwa/update.js'
 import { play } from './ui/actions.js'
 import { App } from './ui/App.jsx'
+import { createRoom, joinRoom } from './ui/online.js'
 import './ui/styles.css'
 
 const root = createRoot(document.getElementById('root'))
@@ -12,6 +14,10 @@ root.render(
   </StrictMode>,
 )
 
-// After an update taken on the way into a rematch, carry straight on into it.
-if (shouldResumeRound()) setTimeout(play)
+// After an update taken on the way into a round or a room, carry straight on into it.
+const resume = whatToResume()
+if (resume === 'play') setTimeout(play)
+else if (resume === 'create') setTimeout(createRoom)
+else if (resume.startsWith('join:')) setTimeout(() => joinRoom(resume.slice(5)))
 startUpdates()
+loadBuiltIn() // gets the arena ready while the menu is open

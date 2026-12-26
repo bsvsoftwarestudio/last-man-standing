@@ -1,0 +1,223 @@
+// What travels between computers, and the checks on what arrives. Nothing received is trusted:
+// the read functions return a clean copy, or null.
+import { CONFIG } from '../config.js'
+import { SUPPORT } from '../sim/movement.js'
+import { ITEM_KINDS } from '../sim/items.js'
+
+export const INPUTS_PER_MESSAGE = 12 // each message repeats recent inputs, in case one is lost
+export const NO_LEAD = -128
+const SNAPSHOT = 1
+const INPUTS = 2
+const NONE = 255
+const MAX_GRENADES = 40 // 10 players carrying 4 each
+const buffer = new DataView(new ArrayBuffer(2048))
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, Math.round(v)))
+
+function writer() {
+  let at = 0
+  const put = (method, size) => (v) => {
+    buffer[method](at, v)
+    at += size
+  }
+  return {
+    u8: put('setUint8', 1), i8: put('setInt8', 1), u16: put('setUint16', 2), u32: put('setUint32', 4),
+    f32: put('setFloat32', 4), f64: put('setFloat64', 8),
+    bits(list) {
+      for (let i = 0; i < list.length; i += 8) {
+        this.u8(list.slice(i, i + 8).reduce((byte, on, k) => byte | (on ? 1 << k : 0), 0))
+      }
+    },
+    done: () => new Uint8Array(buffer.buffer.slice(0, at)),
+  }
+}
+
+// Reading past the end throws, which the read functions below turn into null.
+function reader(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let at = 0
+  const get = (method, size) => () => {
+    const v = view[method](at)
+    at += size
+    if (!Number.isFinite(v)) throw new RangeError('not a number')
+    return v
+  }
+  return {
+    u8: get('getUint8', 1), i8: get('getInt8', 1), u16: get('getUint16', 2), u32: get('getUint32', 4),
+    f32: get('getFloat32', 4), f64: get('getFloat64', 8),
+    bits(count) {
+      const list = []
+      for (let i = 0; i < count; i += 8) {
+        const byte = this.u8()
+        for (let k = 0; k < 8 && i + k < count; k++) list.push((byte & (1 << k)) !== 0)
+      }
+      return list
+    },
+    atEnd: () => at === view.byteLength,
+  }
+}
+
+function attempt(read) {
+  try {
+    return read()
+  } catch {
+    return null
+  }
+}
+
+// inputs: packed bytes, the last one being for step `tick`.
+export function writeInputs(round, tick, inputs) {
+  const w = writer()
+  w.u8(INPUTS)
+  w.u8(round)
+  w.u32(tick)
+  w.u8(inputs.length)
+  for (const bits of inputs) w.u8(bits)
+  return w.done()
+}
+
+export function readInputs(bytes) {
+  return attempt(() => {
+    const r = reader(bytes)
+    if (r.u8() !== INPUTS) return null
+    const message = { round: r.u8(), tick: r.u32(), inputs: [] }
+    const count = r.u8()
+    if (count > INPUTS_PER_MESSAGE) return null
+    for (let i = 0; i < count; i++) message.inputs.push(r.u8() & 127)
+    return r.atEnd() ? message : null
+  })
+}
+
+// Everything needed to draw the round, plus the exact movement state of the player it is for.
+// lead: how many steps early that player's newest input arrived.
+export function writeSnapshot(round, state, playerId, lead) {
+  const w = writer()
+  w.u8(SNAPSHOT)
+  w.u8(round)
+  w.u32(state.tick)
+  w.i8(lead === NO_LEAD ? NO_LEAD : clamp(lead, -127, 127))
+  w.u8(state.players.length)
+  for (const p of state.players) {
+    w.bits([p.alive, p.prone, p.grounded, p.facing > 0])
+    w.u16(clamp(p.x * 16, 0, 65535))
+    w.u16(clamp(p.y * 16, 0, 65535))
+    w.i8(clamp(p.vx * 16, -127, 127))
+    w.i8(clamp(p.vy * 8, -127, 127))
+    w.u8(clamp(p.health, 0, 255))
+    w.u8(clamp(p.legWounds * 2, 0, 255))
+    w.u8(clamp(p.machineGunRounds, 0, 255))
+    w.u8(p.support === SUPPORT.LIFT ? p.supportIndex : NONE)
+  }
+  w.bits(state.doors)
+  w.bits(state.doorLocks.map((left) => left > 0))
+  w.u8(state.pickups.length)
+  for (const p of state.pickups) {
+    w.u32(p.id)
+    w.u8(ITEM_KINDS.indexOf(p.kind))
+    w.u8(p.point)
+  }
+  const grenades = state.grenades.slice(0, MAX_GRENADES)
+  w.u8(grenades.length)
+  for (const g of grenades) {
+    w.u32(g.id)
+    for (const key of ['x', 'y', 'vx', 'vy']) w.f32(g[key])
+    w.u8(g.fuse)
+  }
+  const me = state.players.find((p) => p.id === playerId)
+  for (const key of ['x', 'y', 'vx', 'vy']) w.f64(me[key])
+  w.bits([me.jumpHeld, me.shootHeld])
+  w.u8(me.support)
+  w.u8(me.support === SUPPORT.LIFT || me.support === SUPPORT.SLOPE ? me.supportIndex : 0)
+  w.u16(Math.min(65535, me.airTime))
+  w.u8(me.jumpBuffer)
+  w.u8(me.cooldown)
+  w.u8(me.ammo)
+  w.u8(me.grenades)
+  return w.done()
+}
+
+export function readSnapshot(bytes, geom, playerCount) {
+  return attempt(() => {
+    const r = reader(bytes)
+    if (r.u8() !== SNAPSHOT) return null
+    const s = { round: r.u8(), tick: r.u32(), lead: r.i8(), players: [], pickups: [], grenades: [] }
+    if (r.u8() !== playerCount) return null
+    const inside = (body) => {
+      if (body.x < 0 || body.x > CONFIG.world.width || body.y < 0 || body.y > CONFIG.world.height) throw new RangeError('outside')
+      return body
+    }
+    for (let i = 0; i < playerCount; i++) {
+      const [alive, prone, grounded, right] = r.bits(4)
+      s.players.push(inside({
+        alive, prone, grounded, facing: right ? 1 : -1,
+        x: r.u16() / 16, y: r.u16() / 16, vx: r.i8() / 16, vy: r.i8() / 8,
+        health: r.u8(), legWounds: r.u8() / 2, machineGunRounds: r.u8(), lift: r.u8(),
+      }))
+      if (!geom.lifts[s.players[i].lift]) s.players[i].lift = -1
+    }
+    s.doors = r.bits(geom.doors.length)
+    s.doorLocks = r.bits(geom.doors.length).map(Number)
+    for (let n = r.u8(); n > 0; n--) {
+      const pickup = { id: r.u32(), kind: ITEM_KINDS[r.u8()], point: r.u8() }
+      if (!pickup.kind || !geom.itemPoints[pickup.point]) return null
+      s.pickups.push(pickup)
+    }
+    const grenades = r.u8()
+    if (grenades > MAX_GRENADES) return null
+    for (let i = 0; i < grenades; i++) {
+      s.grenades.push(inside({ id: r.u32(), x: r.f32(), y: r.f32(), vx: r.f32(), vy: r.f32(), fuse: r.u8() }))
+    }
+    const me = inside({ x: r.f64(), y: r.f64(), vx: r.f64(), vy: r.f64() })
+    ;[me.jumpHeld, me.shootHeld] = r.bits(2)
+    me.support = r.u8()
+    me.supportIndex = r.u8()
+    if (me.support === SUPPORT.LIFT ? !geom.lifts[me.supportIndex] : me.support === SUPPORT.SLOPE ? !geom.slopes[me.supportIndex] : false) return null
+    if (me.support !== SUPPORT.LIFT && me.support !== SUPPORT.SLOPE) me.supportIndex = -1
+    Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), ammo: r.u8(), grenades: r.u8() })
+    s.me = me
+    return r.atEnd() ? s : null
+  })
+}
+
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v)
+
+// Events a player needs to be told of. Their own footsteps they work out themselves, a bullet's
+// flight follows from the shot, and items are in the snapshots.
+export function eventsFor(playerId, events) {
+  return events.filter((e) => e.type in EVENTS && (e.type !== 'locked' || e.playerId === playerId))
+}
+
+// For each kind of event: the fields it must have, and what they may be.
+const EVENTS = {
+  shot: { playerId: 'player', bullet: 'bullet' },
+  throw: { playerId: 'player' },
+  explosion: { x: 'number', y: 'number', grenadeId: 'number' },
+  hit: { playerId: 'player', by: 'player', damage: 'number', health: 'number', part: 'part', x: 'number', y: 'number', bulletId: 'number?' },
+  pickup: { kind: 'item', amount: 'number', playerId: 'player', x: 'number', y: 'number' },
+  eliminated: { playerId: 'player', by: 'player?', x: 'number', y: 'number' },
+  door: { door: 'door', open: 'boolean' },
+  locked: { door: 'door', playerId: 'player' },
+  over: { winnerId: 'player?', table: 'table' },
+}
+
+export function cleanEvents(list, state) {
+  if (!Array.isArray(list)) return []
+  const isPlayer = (v) => state.players.some((p) => p.id === v)
+  const checks = {
+    player: isPlayer,
+    'player?': (v) => v === null || isPlayer(v),
+    number: isNumber,
+    'number?': (v) => v === undefined || isNumber(v),
+    boolean: (v) => typeof v === 'boolean',
+    part: (v) => ['legs', 'body', 'blast'].includes(v),
+    item: (v) => ITEM_KINDS.includes(v),
+    door: (v) => Number.isInteger(v) && v >= 0 && v < state.doors.length,
+    bullet: (b) => b && [b.id, b.x, b.y, b.vx].every(isNumber) && b.vx !== 0 && (b.gun === 'gun' || b.gun === 'machineGun'),
+    table: (t) => Array.isArray(t) && t.length === state.players.length &&
+      t.every((row) => row && isPlayer(row.id) && [row.place, row.kills, row.shots, row.hits].every(isNumber)),
+  }
+  return list.slice(0, 200).filter((e) => {
+    const fields = e && typeof e.type === 'string' && Object.hasOwn(EVENTS, e.type) ? EVENTS[e.type] : null
+    return fields && Object.entries(fields).every(([key, rule]) => checks[rule](e[key]))
+  }).map((e) => Object.fromEntries(['type', ...Object.keys(EVENTS[e.type])].map((key) => [key, e[key]])))
+}

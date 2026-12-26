@@ -1,0 +1,79 @@
+import { packInput, unpackInput } from '../sim/input.js'
+import { Host } from './host.js'
+import { eventsFor, NO_LEAD, readInputs, writeSnapshot } from './wire.js'
+
+const SNAPSHOT_EVERY = 3 // steps: 20 a second
+const MAX_EARLY = 120 // inputs for further ahead than this are ignored
+const FORGET_AFTER = 15 // steps without input before somebody's keys count as let go
+
+// The inputs of one player elsewhere, each marked with the step it is for.
+class RemoteInputs {
+  waiting = new Map()
+  newest = null
+  last = 0
+  missing = 0
+
+  receive({ tick, inputs }, now) {
+    if (tick > now + MAX_EARLY) return
+    if (this.newest === null || tick > this.newest) this.newest = tick
+    inputs.forEach((bits, i) => {
+      const at = tick - inputs.length + 1 + i
+      if (at > now) this.waiting.set(at, bits)
+    })
+  }
+
+  // An input that has not arrived in time is taken to be the same as the one before.
+  take(tick) {
+    const bits = this.waiting.get(tick)
+    this.waiting.delete(tick)
+    if (bits !== undefined) {
+      this.last = bits
+      this.missing = 0
+    } else if (++this.missing > FORGET_AFTER) this.last = 0
+    return this.last
+  }
+}
+
+/**
+ * Referee and player in the same browser, with other players connected from elsewhere.
+ * links: Map of player id -> Link. The caller passes on what arrives with receive().
+ * @returns {import('./transport.js').Transport}
+ */
+export function createHostTransport({ playerId, links, round, ...setup }) {
+  const host = new Host(setup)
+  const remote = new Map([...links].map(([id, link]) => [id, { link, inputs: new RemoteInputs() }]))
+  let own = 0
+  let closed = false
+
+  const table = () => host.state.players.map(({ id, place, kills, shots, hits }) => ({ id, place, kills, shots, hits }))
+
+  return {
+    playerId,
+    get state() { return host.state },
+    sendInput(input) { own = packInput(input) },
+    advance() {
+      if (closed) return []
+      const next = host.state.tick + 1
+      host.setInput(playerId, unpackInput(own))
+      for (const [id, { inputs }] of remote) host.setInput(id, unpackInput(inputs.take(next)))
+      const events = host.step().map((e) => (e.type === 'over' ? { ...e, table: table() } : e))
+      for (const [id, { link, inputs }] of remote) {
+        const news = eventsFor(id, events)
+        if (news.length) link.send(JSON.stringify({ t: 'events', round, tick: next, events: news }))
+        if (next % SNAPSHOT_EVERY === 0) {
+          link.sendFast(writeSnapshot(round, host.state, id, inputs.newest === null ? NO_LEAD : inputs.newest - next))
+        }
+      }
+      return events
+    },
+    receive(id, bytes) {
+      const message = readInputs(bytes)
+      if (message?.round === round) remote.get(id)?.inputs.receive(message, host.state.tick)
+    },
+    drop(id) {
+      if (!remote.delete(id)) return
+      host.leave(id)
+    },
+    close() { closed = true },
+  }
+}

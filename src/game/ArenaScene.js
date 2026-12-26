@@ -112,8 +112,18 @@ export class ArenaScene extends Phaser.Scene {
     texture.refresh()
   }
 
+  // This takes a while on a phone, so a rematch in the same arena uses it again.
+  drawArena(geom) {
+    if (this.drawnFor !== geom) this.canvas('arena', W, H, ARENA_SCALE, (c) => drawArena(c, geom))
+    this.drawnFor = geom
+  }
+
+  drawAhead(level) {
+    this.drawArena(getGeometry(level))
+  }
+
   makeTextures() {
-    this.canvas('arena', W, H, ARENA_SCALE, (c) => drawArena(c, this.geom))
+    this.drawArena(this.geom)
     for (const [name, [w, h, draw]] of Object.entries(PARTS)) {
       if (!this.textures.exists(name)) this.canvas(name, w, h, 1, draw)
     }

@@ -15,7 +15,7 @@ export function createSession({ transport, keyboard, onEvents, onStep }) {
     get state() { return transport.state },
     update(deltaMs) {
       if (session.paused) return
-      spare += Math.min(deltaMs, MAX_CATCH_UP)
+      spare += Math.min(deltaMs, MAX_CATCH_UP) * (transport.rate ?? 1)
       while (spare >= STEP_MS) {
         spare -= STEP_MS
         for (const p of transport.state.players) session.previous.set(p.id, { x: p.x, y: p.y })

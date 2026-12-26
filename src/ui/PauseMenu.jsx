@@ -1,16 +1,21 @@
 import { backToMenu, resume } from './actions.js'
+import { leaveRoom } from './online.js'
 import { Controls, SoundSettings } from './Settings.jsx'
+import { useStore } from './store.js'
 
 export function PauseMenu() {
+  const room = useStore((s) => s.room)
+  const title = room ? 'Menu' : 'Paused'
   return (
-    <div className="screen overlay" role="dialog" aria-modal="true" aria-label="Paused">
+    <div className="screen overlay" role="dialog" aria-modal="true" aria-label={title}>
       <div className="panel">
-        <h2>Paused</h2>
+        <h2>{title}</h2>
+        {room && <p className="quiet">The round goes on while this is open.{room.host && ' If you close the room, it ends for everybody.'}</p>}
         <SoundSettings />
         <Controls />
         <div className="buttons">
-          <button type="button" className="primary" autoFocus onClick={resume}>Resume</button>
-          <button type="button" onClick={backToMenu}>Leave round</button>
+          <button type="button" className="primary" autoFocus onClick={resume}>{room ? 'Back to the round' : 'Resume'}</button>
+          <button type="button" onClick={room ? leaveRoom : backToMenu}>{room ? (room.host ? 'Close room' : 'Leave room') : 'Leave round'}</button>
         </div>
       </div>
     </div>

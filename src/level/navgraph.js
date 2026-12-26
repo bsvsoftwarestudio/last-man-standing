@@ -35,6 +35,9 @@ export function getNavGraph(level) {
   return graph
 }
 
+// For a graph worked out elsewhere, such as on another thread, by this same code.
+export const keepNavGraph = (level, graph) => cache.set(level, graph)
+
 // Nodes are places to stand: { id, kind: 'floor' | 'slope' | 'lift', index, x0, x1, y }.
 // Links say how to get from one to another; `x` is where to leave and `toX` where you arrive.
 export function buildNavGraph(level) {

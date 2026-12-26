@@ -7,6 +7,7 @@ import { Menu } from './Menu.jsx'
 import { PauseMenu } from './PauseMenu.jsx'
 import { Practice } from './Practice.jsx'
 import { Results } from './Results.jsx'
+import { Connecting, Room } from './Room.jsx'
 import { getStore, useStore } from './store.js'
 import { TouchControls } from './TouchControls.jsx'
 
@@ -24,7 +25,8 @@ export function App() {
   const tuning = useStore((s) => s.tuning)
 
   useEffect(() => {
-    const onBlur = () => setPaused(true)
+    // Online, nothing waits for you, so looking away does not bring up the menu.
+    const onBlur = () => { if (!getStore().room) setPaused(true) }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('blur', onBlur)
     // Phones: switching app does not always blur, and the game is played sideways.
@@ -43,8 +45,10 @@ export function App() {
 
   return (
     <>
-      <div id="arena" className={screen === 'menu' ? 'hidden' : practice && !view.touch ? 'beside-panel' : ''} />
+      <div id="arena" className={['menu', 'connecting', 'room'].includes(screen) ? 'hidden' : practice && !view.touch ? 'beside-panel' : ''} />
       {screen === 'menu' && <Menu />}
+      {screen === 'connecting' && <Connecting />}
+      {screen === 'room' && <Room />}
       {screen === 'loading' && <p className="loading" role="status">Loading arena…</p>}
       {screen === 'playing' && view.touch && <TouchControls />}
       {screen === 'playing' && <Hud />}

@@ -1,0 +1,353 @@
+import { describe, expect, it } from 'vitest'
+import { loadBuiltInLevel } from '../src/level/levels/index.js'
+import { parseLevel } from '../src/level/validate.js'
+import { createHostRoom, joinHostRoom } from '../src/net/room.js'
+import { cleanEvents, readInputs, readSnapshot, writeInputs, writeSnapshot } from '../src/net/wire.js'
+import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
+import { emptyInput } from '../src/sim/input.js'
+import { createState, step } from '../src/sim/index.js'
+import { random, randomInt } from '../src/sim/rng.js'
+import { FLOOR, makeLevel, press } from './helpers.js'
+
+// Two ends of a connection. Time is counted in steps; `deliver` moves it on.
+function createNetwork({ delay = 0, jitter = 0, loss = 0, seed = 5 } = {}) {
+  const dice = { rng: seed }
+  const queue = []
+  const net = { now: 0, loss, delay, jitter }
+  const arrive = () => net.now + net.delay + randomInt(dice, net.jitter + 1)
+  net.connect = () => {
+    const ends = [{}, {}]
+    ends.forEach((end, i) => {
+      const other = ends[1 - i]
+      let last = 0
+      let open = true
+      Object.assign(end, {
+        send: (text) => {
+          last = Math.max(last, arrive() + (random(dice) < net.loss ? net.delay * 2 + 3 : 0)) // a lost one is sent again
+          if (open) queue.push({ at: last, to: () => other.onText?.(text) })
+        },
+        sendFast: (bytes) => { if (open && random(dice) >= net.loss) queue.push({ at: arrive(), to: () => other.onFast?.(bytes) }) },
+        close: () => {
+          if (open) queue.push({ at: arrive(), to: () => other.onClose?.() })
+          open = false
+        },
+      })
+    })
+    return ends
+  }
+  net.deliver = () => {
+    const due = queue.filter((m) => m.at <= net.now)
+    queue.splice(0, queue.length, ...queue.filter((m) => m.at > net.now))
+    due.sort((a, b) => a.at - b.at).forEach((m) => m.to())
+    net.now++
+  }
+  return net
+}
+
+const settle = (net, steps = 200) => { for (let i = 0; i < steps; i++) net.deliver() }
+
+function openRoom(net, guests, level = makeLevel(), changes = {}) {
+  const room = createHostRoom({ version: '1', name: 'Ann', level, onChange: () => {} })
+  const joined = Array.from({ length: guests }, (_, i) => {
+    const [near, far] = net.connect()
+    const guest = { link: near, rounds: [], members: null, end: null }
+    room.connect(far)
+    guest.room = joinHostRoom(near, {
+      version: '1', name: `Guest${i}`, ...changes,
+      onRoom: (members, id) => Object.assign(guest, { members, id }),
+      onStart: (round) => { guest.rounds.push(round); guest.transport = round.transport },
+      onEnd: (reason) => { guest.end = reason },
+    })
+    return guest
+  })
+  settle(net)
+  return { room, guests: joined }
+}
+
+// Runs a round. Guests run at the rate their transport asks for, as the session does.
+function play(net, host, guests, steps, { hostKeys = () => emptyInput(), keys = () => emptyInput(), each = () => {} } = {}) {
+  const seen = { host: [], guests: guests.map(() => []) }
+  const spare = guests.map(() => 0)
+  for (let i = 0; i < steps; i++) {
+    host.sendInput(hostKeys(i))
+    seen.host.push(...host.advance())
+    net.deliver()
+    guests.forEach((g, k) => {
+      if (!g.transport) return
+      spare[k] += g.transport.rate
+      while (spare[k] >= 1) {
+        spare[k]--
+        g.transport.sendInput(keys(i, k))
+        seen.guests[k].push(...g.transport.advance())
+      }
+    })
+    each(i)
+  }
+  return seen
+}
+
+const HOME = { delay: 3, jitter: 2, loss: 0.02 }
+const FAR = { delay: 8, jitter: 4, loss: 0.05 }
+
+describe('messages', () => {
+  const level = loadBuiltInLevel()
+  const geom = getGeometry(level)
+  const players = Array.from({ length: 10 }, (_, i) => ({ id: `p${i + 1}`, name: 'x', color: '#fff' }))
+
+  it('carry inputs and a full round', () => {
+    expect(readInputs(writeInputs(3, 70000, [1, 2, 127]))).toEqual({ round: 3, tick: 70000, inputs: [1, 2, 127] })
+    const s = createState({ level, players, countdown: 0 })
+    const source = { rng: 3 }
+    let largest = 0
+    for (let i = 0; i < 1200; i++) {
+      if (i === 300) for (const p of s.players) Object.assign(p, { grenades: 4, machineGunRounds: 40 })
+      step(s, Object.fromEntries(s.players.map((p) => [p.id, { ...emptyInput(), right: i % 200 < 100, left: i % 200 >= 100, jump: randomInt(source, 20) === 0, throw: i % 40 === 0, interact: i % 30 === 0 }])))
+      if (i % 10) continue
+      const bytes = writeSnapshot(1, s, 'p4', 5)
+      largest = Math.max(largest, bytes.length)
+      const back = readSnapshot(bytes, geom, 10)
+      const me = s.players[3]
+      expect(back).toMatchObject({ round: 1, tick: s.tick, lead: 5, doors: s.doors, pickups: s.pickups })
+      expect(back.me).toMatchObject({ x: me.x, y: me.y, vx: me.vx, vy: me.vy, ammo: me.ammo, cooldown: me.cooldown, jumpHeld: me.jumpHeld })
+      expect(back.grenades.map((g) => g.id)).toEqual(s.grenades.map((g) => g.id))
+      s.players.forEach((p, k) => expect(Math.abs(back.players[k].x - p.x)).toBeLessThan(0.1))
+    }
+    expect(largest).toBeLessThan(1150) // fits in one network packet
+  })
+
+  it('are refused, never half used, when cut short or scrambled', () => {
+    const bytes = writeSnapshot(1, createState({ level, players }), 'p2', 0)
+    for (let n = 0; n < bytes.length; n++) expect(readSnapshot(bytes.slice(0, n), geom, 10)).toBeNull()
+    expect(readSnapshot(bytes, geom, 9)).toBeNull()
+    const source = { rng: 11 }
+    for (let i = 0; i < 3000; i++) {
+      const bad = bytes.slice()
+      for (let k = 0; k < 4; k++) bad[randomInt(source, bad.length)] = randomInt(source, 256)
+      const s = readSnapshot(bad, geom, 10)
+      if (s) for (const p of [s.me, ...s.players]) expect(p.x >= 0 && p.x <= 1920 && p.y >= 0 && p.y <= 1080).toBe(true)
+    }
+    expect(readInputs(new Uint8Array([2, 1, 0, 0, 0, 1, 200]))).toBeNull()
+  })
+
+  it('drop events that are not what they should be', () => {
+    const state = createState({ level, players })
+    const good = { type: 'eliminated', playerId: 'p1', by: null, x: 1, y: 2 }
+    expect(cleanEvents([
+      good, null, 7, { type: 'constructor' }, { type: 'toString' }, { ...good, playerId: 'nobody' }, { ...good, x: '1' },
+      { type: 'door', door: 99, open: true }, { type: 'shot', playerId: 'p1', bullet: null }, { type: 'pickup', kind: '__proto__', amount: 1, playerId: 'p1', x: 1, y: 1 },
+      { type: 'over', winnerId: 'p1', table: [] },
+    ], state)).toEqual([good])
+    expect(cleanEvents('nonsense', state)).toEqual([])
+  })
+})
+
+describe('a room', () => {
+  it('lets people in, gives everybody a different name and colour, and says who leaves', () => {
+    const net = createNetwork(HOME)
+    const { room, guests } = openRoom(net, 3, makeLevel(), { name: 'You' })
+    expect(room.members().map((m) => m.name)).toEqual(['Ann', 'Player 2', 'Player 3', 'Player 4'])
+    expect(new Set(room.members().map((m) => m.color)).size).toBe(4)
+    expect(guests[2].members).toEqual(room.members())
+    guests[0].room.leave()
+    settle(net)
+    expect(room.members()).toHaveLength(3)
+    expect(guests[2].members).toHaveLength(3)
+    room.close()
+    settle(net)
+    expect(guests.map((g) => g.end)).toEqual([null, 'gone', 'gone'])
+  })
+
+  it('takes at most ten, all on the same version', () => {
+    const net = createNetwork()
+    const { room, guests } = openRoom(net, 10)
+    expect(room.members()).toHaveLength(10)
+    expect(guests.map((g) => g.end).filter(Boolean)).toEqual(['full'])
+    expect(openRoom(createNetwork(), 1, makeLevel(), { version: '2' }).guests[0].end).toBe('version')
+  })
+
+  it('tidies names, and fills up with bots only as far as ten', () => {
+    const net = createNetwork()
+    const { room } = openRoom(net, 2, makeLevel(), { name: '  a\u0000\u202eb   c-far-too-long-name' })
+    expect(room.members()[1].name).toBe('a b c-far-to')
+    expect(room.members()[2].name).not.toBe(room.members()[1].name)
+    expect(room.start({ bots: 9, difficulty: 'easy', seed: 1 }).players).toHaveLength(10)
+  })
+
+  it('needs two to start, and refuses a broken level', () => {
+    expect(openRoom(createNetwork(), 0).room.start({ bots: 0, difficulty: 'easy', seed: 1 })).toBeNull()
+    expect(openRoom(createNetwork(), 1, { nonsense: true }).guests[0].end).toBe('level')
+  })
+
+  it('does not miss a round that starts while the level is still being checked', () => {
+    const net = createNetwork(HOME)
+    let finish = null
+    const { room, guests } = openRoom(net, 1, makeLevel(), { checkLevel: (text, done) => { finish = () => done(parseLevel(text)) } })
+    const { transport } = room.start({ bots: 0, difficulty: 'easy', seed: 1 })
+    play(net, transport, guests, 30)
+    expect(guests[0].rounds).toHaveLength(0)
+    finish()
+    play(net, transport, guests, 30)
+    expect(guests[0].rounds).toHaveLength(1)
+    expect(guests[0].members).toHaveLength(2)
+  })
+
+  it('ignores nonsense from a connection', () => {
+    const net = createNetwork()
+    const { room } = openRoom(net, 0)
+    const [near, far] = net.connect()
+    room.connect(far)
+    for (const text of ['', '{', 'null', '[]', '{"t":"start"}', 5, 'x'.repeat(5000)]) near.send(text)
+    near.sendFast(new Uint8Array(3))
+    settle(net)
+    expect(room.members()).toHaveLength(1)
+  })
+})
+
+describe('a round over the internet', () => {
+  const setUp = (conditions, guests = 1, bots = 0, level = undefined) => {
+    const net = createNetwork(conditions)
+    const { room, guests: list } = openRoom(net, guests, level)
+    const { transport: host } = room.start({ bots, difficulty: 'normal', seed: 4 })
+    for (const kind of Object.keys(host.state.itemTimers)) host.state.itemTimers[kind] = Infinity
+    return { net, room, host, guests: list, me: () => list[0].transport.state.players.find((p) => p.id === list[0].id) }
+  }
+
+  it.each([['near', HOME], ['far', FAR]])('acts on your keys at once and agrees with the referee (%s)', (_, conditions) => {
+    const { net, host, guests, me } = setUp(conditions, 1, 0, loadBuiltInLevel())
+    const truth = new Map()
+    const wrong = []
+    const source = { rng: 21 }
+    let now = emptyInput()
+    play(net, host, guests, 2400, {
+      keys: (i) => {
+        if (i % 15 === 0) now = { ...emptyInput(), left: randomInt(source, 2) === 0, right: randomInt(source, 2) === 0, jump: randomInt(source, 4) === 0, down: randomInt(source, 6) === 0 }
+        return now
+      },
+      each: (i) => {
+        const p = host.state.players[1]
+        truth.set(host.state.tick, { x: p.x, y: p.y })
+        const { state } = guests[0].transport ?? {}
+        if (i > 500) wrong.push({ tick: state.tick, x: me().x, y: me().y })
+        if (i > 500) expect(state.tick).toBeGreaterThan(host.state.tick)
+      },
+    })
+    const off = wrong.filter((w) => truth.has(w.tick)).map((w) => Math.abs(w.x - truth.get(w.tick).x) + Math.abs(w.y - truth.get(w.tick).y)).sort((a, b) => a - b)
+    expect(off.length).toBeGreaterThan(1500)
+    expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.01)
+    expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(6)
+  })
+
+  it('shows other players moving smoothly, about 100 ms behind', () => {
+    const { net, host, guests } = setUp(HOME)
+    const xs = []
+    play(net, host, guests, 900, {
+      hostKeys: (i) => press(i % 300 < 150 ? 'right' : 'left'),
+      each: (i) => { if (i > 400) xs.push(guests[0].transport.state.players[0].x) },
+    })
+    const jumps = xs.slice(1).map((x, i) => Math.abs(x - xs[i]))
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200)
+    expect(Math.max(...jumps)).toBeLessThan(8) // two steps' worth, when catching up
+  })
+
+  it('keeps shots, hits, knockouts and the result the same for everybody', () => {
+    const { net, host, guests, me } = setUp(FAR)
+    const [a, b] = host.state.players
+    Object.assign(a, { x: 900, y: FLOOR, facing: -1, health: 100 })
+    Object.assign(b, { x: 600, y: FLOOR, facing: 1 })
+    let instant = true
+    const seen = play(net, host, guests, 1300, {
+      keys: (i) => press(...(i > 260 ? ['shoot'] : [])),
+      each: (i) => { if (i === 265) instant = guests[0].transport.state.bullets.length > 0 || me().ammo < 20 },
+    })
+    expect(instant, 'your own shot shows at once').toBe(true)
+    const [mine] = seen.guests
+    expect(host.state.phase).toBe('over')
+    expect(host.state.winnerId).toBe('p2')
+    const count = (events, type) => events.filter((e) => e.type === type).length
+    expect(count(mine, 'hit')).toBe(count(seen.host, 'hit'))
+    expect(Math.abs(count(mine, 'shot') - count(seen.host, 'shot'))).toBeLessThanOrEqual(1)
+    const { state } = guests[0].transport
+    expect(state).toMatchObject({ phase: 'over', winnerId: 'p2', bullets: [] })
+    for (const key of ['place', 'kills', 'shots', 'hits', 'alive']) {
+      expect(state.players.map((p) => p[key])).toEqual(host.state.players.map((p) => p[key]))
+    }
+  })
+
+  it('shows a bullet where jumping over it really works', () => {
+    const { net, host, guests } = setUp(HOME)
+    const [a, b] = host.state.players
+    Object.assign(a, { x: 300, y: FLOOR, facing: 1 })
+    Object.assign(b, { x: 700, y: FLOOR, facing: -1 })
+    // Jumps when a bullet it can see is close.
+    const seen = play(net, host, guests, 1200, {
+      hostKeys: (i) => press(...(i > 260 && i % 60 < 2 ? ['shoot'] : [])),
+      keys: () => {
+        const { state } = guests[0].transport
+        const me = state.players[1]
+        return press(...(state.bullets.some((s) => s.vx > 0 && me.x - s.x > 0 && me.x - s.x < 100) ? ['jump'] : []))
+      },
+    })
+    expect(seen.host.filter((e) => e.type === 'shot').length).toBeGreaterThan(10)
+    expect(seen.host.filter((e) => e.type === 'hit')).toHaveLength(0)
+  })
+
+  it('throws grenades that go off for everybody', () => {
+    const { net, host, guests } = setUp(HOME)
+    host.state.players[1].grenades = 1
+    let flying = 0
+    const seen = play(net, host, guests, 700, {
+      keys: (i) => press(...(i > 260 ? ['throw'] : [])),
+      each: () => { flying += guests[0].transport?.state.grenades.length ?? 0 },
+    })
+    expect(flying).toBeGreaterThan(50)
+    expect(seen.guests[0].filter((e) => e.type === 'explosion')).toHaveLength(1)
+    expect(guests[0].transport.state.grenades).toHaveLength(0)
+  })
+
+  it('goes on when somebody leaves, and ends when one is left', () => {
+    const { net, host, guests } = setUp(HOME, 2)
+    play(net, host, guests, 300)
+    guests[1].room.leave()
+    play(net, host, [guests[0]], 60)
+    expect(guests[0].transport.state.players.find((p) => p.id === guests[1].id).alive).toBe(false)
+    expect(host.state.phase).toBe('playing')
+    guests[0].room.leave()
+    play(net, host, [], 60)
+    expect(host.state).toMatchObject({ phase: 'over', winnerId: 'p1' })
+  })
+
+  it('waits through a break in the connection, lets go of the keys and then catches up', () => {
+    const { net, host, guests, me } = setUp(HOME)
+    play(net, host, guests, 400, { keys: () => press('right') })
+    net.loss = 1
+    play(net, host, guests, 60, { keys: () => press('right') })
+    expect(host.state.players[1].vx).toBe(0)
+    play(net, host, guests, 140, { keys: () => press('right') })
+    expect(guests[0].transport.stalled).toBe(true)
+    net.loss = 0.02
+    play(net, host, guests, 300)
+    expect(guests[0].transport.stalled).toBe(false)
+    expect(guests[0].transport.state.tick - host.state.tick).toBeLessThan(25)
+    expect(Math.abs(me().x - host.state.players[1].x)).toBeLessThan(1)
+  })
+
+  it('plays a full round with bots, with nobody drawn inside a wall, and then another', () => {
+    const { net, room, host, guests, me } = setUp(HOME, 1, 8, loadBuiltInLevel())
+    const { solids } = getGeometry(host.state.level)
+    let inside = 0
+    play(net, host, guests, 3600, {
+      keys: (i) => press(i % 400 < 200 ? 'right' : 'left', ...(i % 90 < 5 ? ['jump'] : []), 'shoot'),
+      each: () => {
+        if (!guests[0].transport) return
+        const p = me()
+        if (p.alive && solids.some((s) => p.x > s.x && p.x < s.x + s.w && p.y - 5 > s.y + 3 && p.y - 5 < s.y + s.h && bodyOverlaps(s, p.x, p.y, bodyHeight(p)))) inside++
+      },
+    })
+    expect(inside).toBeLessThan(10)
+    expect(guests[0].transport.state.players.map((p) => p.alive)).toEqual(host.state.players.map((p) => p.alive))
+    const again = room.start({ bots: 2, difficulty: 'easy', seed: 9 }).transport
+    play(net, again, guests, 60)
+    expect(guests[0].rounds).toHaveLength(2)
+    expect(guests[0].transport.state.players).toHaveLength(4)
+  })
+})

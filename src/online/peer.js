@@ -1,0 +1,138 @@
+// Connects browsers directly to each other (WebRTC). PeerJS's free public service only introduces
+// them: the game itself does not pass through it. This is the only file that knows about PeerJS,
+// so another way of connecting needs just these two functions, returning Links (src/net/transport.js).
+const PREFIX = 'last-man-standing-'
+const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789' // nothing that looks like something else
+const CODE_LENGTH = 5
+const BEAT = 2000
+const SILENCE = 15_000 // without a word for this long, the other side has gone
+const PATIENCE = 20_000
+const MAX_WAITING = 64_000 // bytes; beyond this, late updates are not worth sending
+
+export const tidyCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH)
+export const isCode = (code) => code.length === CODE_LENGTH
+
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (n) => LETTERS[n % LETTERS.length]).join('')
+
+// Errors carry a `reason` for the interface: 'service' | 'missing' | 'blocked' | 'unsupported'.
+function problem(reason) {
+  return Object.assign(new Error(`Could not connect: ${reason}`), { reason })
+}
+
+const loadPeer = async () => {
+  try {
+    return (await import('peerjs')).Peer
+  } catch {
+    throw problem('service')
+  }
+}
+
+function createLink(conn, onGone = () => {}) {
+  const link = { onText() {}, onFast() {}, onClose() {} }
+  let heard = performance.now()
+  let checked = heard
+  let open = true
+
+  // PeerJS's own channel resends what is lost. Updates 20 times a second are better lost than late.
+  const fast = conn.peerConnection.createDataChannel('fast', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 })
+  fast.binaryType = 'arraybuffer'
+  fast.onmessage = ({ data }) => {
+    heard = performance.now()
+    if (open && data instanceof ArrayBuffer) link.onFast(new Uint8Array(data))
+  }
+
+  const finish = (tell) => {
+    if (!open) return
+    open = false
+    clearInterval(beat)
+    conn.close()
+    onGone()
+    if (tell) link.onClose()
+  }
+  const beat = setInterval(() => {
+    const now = performance.now()
+    // If this computer was asleep, the silence says nothing about the other one.
+    if (now - checked > BEAT * 2) heard = now
+    checked = now
+    if (now - heard > SILENCE) finish(true)
+    else conn.send('')
+  }, BEAT)
+
+  conn.on('data', (data) => {
+    heard = performance.now()
+    if (open && data !== '') link.onText(data)
+  })
+  conn.on('close', () => finish(true))
+  conn.on('error', () => {})
+
+  link.send = (text) => { if (open) conn.send(text) }
+  link.sendFast = (bytes) => { if (open && fast.readyState === 'open' && fast.bufferedAmount < MAX_WAITING) fast.send(bytes) }
+  link.close = () => {
+    // Let the last message out first.
+    if (open) setTimeout(() => conn.close(), 200)
+    open = false
+    clearInterval(beat)
+    onGone()
+  }
+  return link
+}
+
+// Opens a room that others can find by its code. onLink is called for each new connection.
+export async function openRoom(onLink) {
+  const Peer = await loadPeer()
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = newCode()
+    const peer = new Peer(PREFIX + code, { debug: 0 })
+    const result = await new Promise((resolve) => {
+      peer.on('open', () => resolve('open'))
+      peer.on('error', (e) => resolve(e.type))
+      setTimeout(() => resolve('timeout'), PATIENCE)
+    })
+    if (result === 'open') {
+      peer.on('connection', (conn) => conn.on('open', () => onLink(createLink(conn))))
+      // Losing the service only stops new people from joining. Keep trying to get it back.
+      let retry = 0
+      peer.on('disconnected', () => {
+        clearTimeout(retry)
+        retry = setTimeout(() => { if (peer.disconnected && !peer.destroyed) peer.reconnect() }, 3000)
+      })
+      return {
+        code,
+        close() {
+          clearTimeout(retry)
+          setTimeout(() => peer.destroy(), 400) // after the links have said goodbye
+        },
+      }
+    }
+    peer.destroy()
+    if (result === 'browser-incompatible') throw problem('unsupported')
+    if (result !== 'unavailable-id') break // that code is in use: try another
+  }
+  throw problem('service')
+}
+
+// signal: an AbortSignal, for giving up early.
+export async function joinRoom(code, signal) {
+  const Peer = await loadPeer()
+  const peer = new Peer({ debug: 0 })
+  try {
+    const conn = await new Promise((resolve, reject) => {
+      let found = false
+      signal?.addEventListener('abort', () => reject(problem('cancelled')))
+      setTimeout(() => reject(problem(found ? 'blocked' : 'service')), PATIENCE)
+      peer.on('error', ({ type }) => reject(problem({ 'peer-unavailable': 'missing', 'browser-incompatible': 'unsupported', webrtc: 'blocked' }[type] ?? 'service')))
+      peer.on('open', () => {
+        found = true
+        const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' })
+        c.on('open', () => resolve(c))
+        c.on('error', () => reject(problem('blocked')))
+        c.on('close', () => reject(problem('blocked')))
+      })
+      if (signal?.aborted) reject(problem('cancelled'))
+    })
+    return createLink(conn, () => setTimeout(() => peer.destroy(), 400))
+  } catch (error) {
+    peer.destroy()
+    throw error
+  }
+}

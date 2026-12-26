@@ -1,6 +1,6 @@
 # Last Man Standing
 
-A platform arena shooter that runs in the browser. Up to 10 characters, one arena, one winner. This version is single player against 1 to 9 bots, and it can be installed and played offline.
+A platform arena shooter that runs in the browser. Up to 10 characters, one arena, one winner. Play against 1 to 9 bots, or online with up to 9 other people. It can be installed, and playing against bots works offline.
 
 ## Set up
 You need [Node.js](https://nodejs.org) 22.12 or newer.
@@ -44,6 +44,17 @@ For full screen, install the game. Playing in a browser tab instead makes the br
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
 Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades and a machine gun start to appear after 30 to 60 seconds. The machine gun fires while the key is held, until its rounds run out. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+
+## Play online
+1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".
+2. The others type the code on their menu and choose "Join", or open the link. Everybody must have the same version of the game: the menu shows it.
+3. The person who opened the room can add bots, and starts each round. Anybody who joins during a round waits for the next one.
+
+Good to know:
+- The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.
+- There is no pausing online. "Menu" only opens a menu over the round.
+- Browsers connect directly to each other, so players in a room can technically find out each other's internet address. Only share codes with people you know.
+- Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available. Some strict networks, such as at offices or schools, block direct connections. Trying another network, such as a phone hotspot, usually helps.
 
 ## Practice alone
 "Practice alone" on the menu starts a round with no bots and no ending. Sliders change speed, jumping and gravity as you play. They affect practice only: to keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.

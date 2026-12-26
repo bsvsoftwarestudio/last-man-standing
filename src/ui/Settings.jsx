@@ -23,6 +23,22 @@ const TOUCH_CONTROLS = [
   ['See more of the arena', 'Wide view'],
 ]
 
+const LEVELS = ['easy', 'normal', 'hard']
+
+export function Difficulty({ value }) {
+  return (
+    <fieldset className="row">
+      <legend>Difficulty</legend>
+      {LEVELS.map((level) => (
+        <label key={level} className="choice">
+          <input type="radio" name="difficulty" checked={value === level} onChange={() => changeSettings({ difficulty: level })} />
+          <span>{level[0].toUpperCase() + level.slice(1)}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 export function SoundSettings() {
   const { volume, muted } = useStore((s) => s.settings)
   return (
