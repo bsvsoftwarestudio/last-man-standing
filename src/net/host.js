@@ -1,6 +1,7 @@
 // The authority for one round: owns the state, runs the bots and collects everybody's inputs.
 // It runs in this browser now, in the room creator's browser in Iteration 2, or on a server.
 import { botInput, createBot } from '../bots/bot.js'
+import { CONFIG } from '../config.js'
 import { createState, removePlayer, step } from '../sim/index.js'
 
 export class Host {
@@ -14,6 +15,13 @@ export class Host {
 
   setInput(playerId, input) {
     this.inputs[playerId] = input
+  }
+
+  // How far behind somebody elsewhere sees the others. Changes gradually, so that no bullet skips past.
+  setDelay(playerId, steps) {
+    const player = this.state.players.find((p) => p.id === playerId)
+    const wanted = Math.max(0, Math.min(CONFIG.net.maxDelay, steps))
+    player.delay += Math.sign(wanted - player.delay)
   }
 
   leave(playerId) {

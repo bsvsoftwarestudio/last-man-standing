@@ -256,7 +256,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   drawBullets(state, alpha) {
-    this.sync(this.bullets, state.bullets,
+    this.sync(this.bullets, state.bullets.filter((b) => !b.spent && !(b.unsure > state.tick)),
       (b) => this.add.image(0, 0, 'bullet').setOrigin(0.8, 0.5).setFlipX(b.vx < 0).setDepth(DEPTH.bullet),
       (view, b) => view.setPosition(b.x - b.vx * (1 - alpha), b.y))
   }

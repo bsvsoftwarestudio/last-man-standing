@@ -23,6 +23,11 @@ export function shoot(state, player, pressed, events) {
     x: player.x,
     y: player.y - muzzleHeight(player.prone),
     vx: player.facing * CONFIG.gun.bulletSpeed,
+    from: player.x,
+    age: 0, // steps in flight
+    end: null, // how far it got, once it has hit something solid or left the arena
+    spent: false, // no longer flying, but somebody has yet to see it arrive
+    unsure: 0, // until this step it is not known whether it hit somebody; drawn as if it did
   }
   state.bullets.push(bullet)
   events.push({ type: 'shot', playerId: player.id, bullet: { ...bullet } })
@@ -38,34 +43,51 @@ export function eliminate(state, player, byId, events) {
 
 // Bullets are resolved in the order they were fired. When two would eliminate the last
 // two players on the same step, the older bullet decides, so there is always one winner.
+// Somebody playing over the internet sees bullets a little late, so for them each bullet is judged
+// where they saw it: `delay` steps behind. A bullet that has hit a wall is kept, spent, until then.
 export function moveBullets(state, solids, events) {
   const kept = []
+  const longest = Math.max(0, ...state.players.map((p) => (p.alive ? p.delay : 0)))
   for (const b of state.bullets) {
-    const next = b.x + b.vx
-    const wall = lineDistance(solids, b.x, next, b.y)
+    b.age++
+    const speed = Math.abs(b.vx)
+    const way = Math.sign(b.vx)
+    let impact = null
+    if (!b.spent) {
+      const next = b.x + b.vx
+      const wall = lineDistance(solids, b.x, next, b.y)
+      if (wall <= speed) {
+        b.end = (b.age - 1) * speed + wall
+        impact = { type: 'impact', x: b.x + way * wall, y: b.y, bulletId: b.id }
+      } else if (next <= 0 || next >= CONFIG.world.width) b.end = b.age * speed
+      else b.x = next
+      b.spent = b.end !== null
+    }
     let victim = null
-    let nearest = Math.min(Math.abs(b.vx), wall)
+    let nearest = Infinity
     for (const p of state.players) {
       if (!p.alive || p.id === b.owner) continue
       if (b.y >= p.y || b.y <= p.y - bodyHeight(p)) continue
       const half = reachHalf(p)
-      const edge = b.vx > 0 ? p.x - half - b.x : b.x - (p.x + half)
-      if (edge < -2 * half) continue // already behind the bullet
-      const distance = Math.max(0, edge)
-      if (distance <= nearest && (!victim || distance < nearest)) {
+      const edge = (p.x - b.from) * way - half // distance along its path at which it touches them
+      const meets = (age, slack) => {
+        const reached = Math.min(age * speed, b.end ?? Infinity)
+        return age > 0 && edge <= reached && edge >= (age - 1 - slack) * speed - 2 * half
+      }
+      if (p.delay && !b.spent && meets(b.age, 0)) b.unsure = state.tick + p.delay
+      // One step of slack, because the delay may shrink by a step at a time.
+      if (!meets(b.age - p.delay, p.delay ? 1 : 0)) continue
+      const distance = Math.max(0, edge - (b.age - p.delay - 1) * speed)
+      if (!victim || distance < nearest) {
         victim = p
         nearest = distance
       }
     }
+    if (impact && !victim) events.push(impact)
     if (victim) {
       hit(state, b, victim, events)
       if (state.phase === 'over') return
-    } else if (wall <= Math.abs(b.vx)) {
-      events.push({ type: 'impact', x: b.x + Math.sign(b.vx) * wall, y: b.y, bulletId: b.id })
-    } else if (next > 0 && next < CONFIG.world.width) {
-      b.x = next
-      kept.push(b)
-    }
+    } else if (!b.spent || (b.age - longest) * speed < b.end) kept.push(b)
   }
   state.bullets = kept
 }
@@ -107,5 +129,6 @@ export function checkWinner(state, events) {
   if (alive[0]) alive[0].place = 1
   state.bullets = []
   state.grenades = []
+  state.blasts = []
   events.push({ type: 'over', winnerId: state.winnerId })
 }

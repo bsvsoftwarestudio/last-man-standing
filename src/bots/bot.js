@@ -396,7 +396,7 @@ function usingLift(bot) {
 function dodge(bot, state, me, skill, input) {
   const judged = {}
   for (const b of state.bullets) {
-    if (b.owner === bot.id) continue
+    if (b.owner === bot.id || b.spent) continue
     const gap = (me.x - b.x) * Math.sign(b.vx)
     if (gap < -reachHalf(me) - 10 || b.y >= me.y || b.y <= me.y - P.height) continue
     const time = gap / Math.abs(b.vx)

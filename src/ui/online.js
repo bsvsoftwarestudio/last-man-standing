@@ -80,6 +80,7 @@ export async function joinRoom(typed) {
   try {
     const link = await connect(code, attempt.cancel.signal)
     if (attempt.over) return link.close()
+    attempt.link = link
     attempt.room = joinHostRoom(link, {
       version: __VERSION__,
       name: getStore().settings.name,
@@ -121,6 +122,9 @@ export function leaveRoom() {
   current?.end()
   backToMenu()
 }
+
+// For those who joined: { ms, relay }, or null when it is not known.
+export const connectionQuality = async () => (await current?.link?.quality?.()) ?? null
 
 export const inviteLink = (code) => `${window.location.origin}/?room=${code}`
 

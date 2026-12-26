@@ -21,6 +21,7 @@
  * @property {(text: string) => void} send          always arrives, in order
  * @property {(bytes: Uint8Array) => void} sendFast  may be lost or arrive out of order
  * @property {() => void} close
+ * @property {() => Promise<{ ms: number, relay: boolean } | null>} [quality]   round trip time, and whether a relay is used
  * @property {(text: unknown) => void} onText
  * @property {(bytes: Uint8Array) => void} onFast
  * @property {() => void} onClose         the other side has gone; not called after close()

@@ -94,6 +94,19 @@ function createLink(conn, onGone = () => {}) {
 
   link.send = (text) => { if (open) conn.send(text) }
   link.sendFast = (bytes) => { if (open && fast.readyState === 'open' && fast.bufferedAmount < MAX_WAITING) fast.send(bytes) }
+  link.quality = async () => {
+    try {
+      const stats = await conn.peerConnection.getStats()
+      const all = [...stats.values()]
+      const pair = stats.get(all.find((s) => s.type === 'transport')?.selectedCandidatePairId) ??
+        all.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded')
+      if (pair?.currentRoundTripTime === undefined) return null
+      const relay = [pair.localCandidateId, pair.remoteCandidateId].some((id) => stats.get(id)?.candidateType === 'relay')
+      return { ms: Math.round(pair.currentRoundTripTime * 1000), relay }
+    } catch {
+      return null
+    }
+  }
   link.close = () => {
     // Let the last message out first.
     if (open) setTimeout(() => conn.close(), 200)

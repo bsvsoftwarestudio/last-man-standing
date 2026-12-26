@@ -41,9 +41,8 @@ function place(state, geom, kind, events) {
 
 export function createItems(state, geom) {
   for (const kind of ITEM_KINDS) {
-    const { atStart, from } = CONFIG.items[kind]
-    for (let i = 0; i < atStart; i++) place(state, geom, kind, [])
-    state.itemTimers[kind] = from ? from[0] + randomInt(state, from[1] - from[0]) : nextWait(state, kind)
+    for (let i = 0; i < CONFIG.items[kind].atStart; i++) place(state, geom, kind, [])
+    state.itemTimers[kind] = nextWait(state, kind)
   }
 }
 
