@@ -5,10 +5,10 @@ import { Host } from '../src/net/host.js'
 import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 
 // Plays whole rounds between bots. One test file per difficulty, so they run in parallel.
-export function testRounds(difficulty) {
-  const level = loadBuiltInLevel()
+export function testRounds(difficulty, id = 'foundry', sizes = [2, 2, 2, 5, 5, 10, 10, 10, 10]) {
+  const level = loadBuiltInLevel(id)
   const { solids } = getGeometry(level)
-  it.each([2, 2, 2, 5, 5, 10, 10, 10, 10].map((n, i) => [n, i + 1]))(`${difficulty}: %i bots, seed %i, finish within five minutes`, (n, seed) => {
+  it.each(sizes.map((n, i) => [n, i + 1]))(`${difficulty}: %i bots, seed %i, finish within five minutes`, (n, seed) => {
     const players = Array.from({ length: n }, (_, i) => ({ id: `b${i}`, name: `B${i}`, bot: difficulty }))
     const host = new Host({ level, players, seed })
     let bad = null

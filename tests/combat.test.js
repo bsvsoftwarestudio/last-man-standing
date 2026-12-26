@@ -170,7 +170,21 @@ describe('shotgun', () => {
     expect(new Set(taken).size).toBe(4)
   })
 
-  it('has two rounds, then hands back to the pistol', () => {
+  it('gathers rounds from every one picked up, to a maximum of six', () => {
+    const s = makeState([200, 1800])
+    const take = () => {
+      s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
+      run(s, 1)
+      return [s.players[0].shotgunRounds, s.pickups.length]
+    }
+    expect([take(), take(), take()]).toEqual([[2, 0], [4, 0], [6, 0]])
+    expect(take()).toEqual([6, 1]) // left for somebody else
+    s.players[0].shotgunRounds = 5
+    run(s, 1)
+    expect(s.players[0].shotgunRounds).toBe(6)
+  })
+
+  it('hands back to the pistol when it is empty', () => {
     const s = makeState([200, 1800])
     s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
     run(s, 1)

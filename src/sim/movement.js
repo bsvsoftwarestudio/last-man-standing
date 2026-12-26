@@ -39,6 +39,7 @@ export function createBody(x, y, health = CONFIG.health.start) {
     x, y, vx: 0, vy: 0, facing: 1, health, legWounds: 0, prone: false,
     grounded: true, support: SUPPORT.NONE, supportIndex: -1,
     airTime: 0, jumpBuffer: 0, jumpHeld: false,
+    portal: -1, // the portal they are standing in, having just come out of it
   }
 }
 
@@ -155,10 +156,33 @@ function chooseStance(body, down, solids) {
   else if (body.prone && !(down && body.grounded)) body.prone = !bodyIsClear(solids, body.x, body.y)
 }
 
+const inPortal = (body, { x, y }) => Math.abs(body.x - x) < CONFIG.portal.reach && body.y <= y + 1 && body.y > y - CONFIG.portal.height
+
+// Whoever walks or falls into a portal comes out of its partner at once. That one does not
+// take them back until they have stepped out of it.
+function passPortal(body, geom) {
+  if (body.portal >= 0 && inPortal(body, geom.portals[body.portal])) return false
+  const entered = geom.portals.findIndex((p) => inPortal(body, p))
+  if (entered < 0) {
+    body.portal = -1
+    return false
+  }
+  body.portal = geom.portals[entered].to
+  const exit = geom.portals[body.portal]
+  body.x = exit.x
+  stand(body, exit.y, SUPPORT.SOLID, exit.floor)
+  return true
+}
+
 // Moves one character by one step. Used by the game and by the route finder,
 // so routes are always based on what characters can really do.
-// Returns 'jump', 'land' or null.
+// Returns 'jump', 'land', 'portal' or null.
 export function moveBody(body, input, geom, solids, tick) {
+  const move = moveOnce(body, input, geom, solids, tick)
+  return passPortal(body, geom) ? 'portal' : move
+}
+
+function moveOnce(body, input, geom, solids, tick) {
   const before = { x: body.x, y: body.y }
   const wasGrounded = body.grounded
 

@@ -39,7 +39,7 @@ function begin(connecting) {
   current?.end()
   current = attempt
   setStore({ screen: 'connecting', connecting, error: null, room: null })
-  prepareGame() // so that everybody is ready when the round starts
+  prepareGame() // the arena follows, so that everybody is ready when the round starts
   return attempt
 }
 
@@ -56,7 +56,9 @@ export async function createRoom() {
   if (updateBeforeRound('create')) return
   const attempt = begin('Opening a room…')
   try {
-    const level = await loadBuiltIn()
+    const level = await loadBuiltIn(getStore().settings.arena)
+    if (attempt.over) return
+    prepareGame(level)
     const room = createHostRoom({
       version: __VERSION__,
       name: getStore().settings.name,
@@ -70,6 +72,17 @@ export async function createRoom() {
   } catch (error) {
     fail(attempt, explain(error))
   }
+}
+
+// The arena chosen by whoever opened the room, for the next round.
+export async function changeArena() {
+  const attempt = current
+  if (!attempt?.room?.setLevel) return
+  const { arena } = getStore().settings
+  const level = await loadBuiltIn(arena)
+  if (attempt.over || getStore().settings.arena !== arena) return // something else has been chosen since
+  attempt.room.setLevel(level)
+  prepareGame(level)
 }
 
 export async function joinRoom(typed) {
@@ -87,8 +100,13 @@ export async function joinRoom(typed) {
       checkLevel: (text, done) => checkLevel(text).then(done),
       onRoom(members, playerId) {
         if (attempt.over) return
-        setStore({ room: { code, host: false, playerId, members } })
+        setStore({ room: { code, host: false, playerId, members, arena: attempt.arena } })
         if (getStore().screen === 'connecting') setStore({ screen: 'room' })
+      },
+      onLevel(level) {
+        attempt.arena = level.name
+        if (getStore().room) setStore({ room: { ...getStore().room, arena: level.name } })
+        prepareGame(level)
       },
       onStart: ({ transport, players }) => { if (!attempt.over) playRound({ transport, players }) },
       onEnd: (reason, theirs) => fail(attempt, reason === 'version' ? differentVersion(theirs) : PROBLEMS[reason]),
@@ -110,6 +128,7 @@ export async function startOnline() {
   if (!attempt?.room?.start || getStore().screen === 'loading') return
   readyToPlay()
   await showLoading()
+  await changeArena()
   await prepareGame()
   if (attempt.over) return
   const { onlineBots: bots, difficulty } = getStore().settings

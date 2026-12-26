@@ -192,6 +192,31 @@ describe('a room', () => {
     expect(guests[0].members).toHaveLength(2)
   })
 
+  it('can change arenas between rounds, even while the new one is being checked', () => {
+    const net = createNetwork(HOME)
+    const names = []
+    const waiting = []
+    const { room, guests } = openRoom(net, 1, makeLevel(), {
+      onLevel: (level) => names.push(level.name),
+      checkLevel: (text, done) => waiting.push(() => done(parseLevel(text))),
+    })
+    waiting.shift()()
+    room.setLevel({ ...makeLevel(), name: 'Second' })
+    room.setLevel({ ...makeLevel(), name: 'Third' })
+    const { transport } = room.start({ bots: 0, difficulty: 'easy', seed: 1 })
+    play(net, transport, guests, 30)
+    expect(guests[0].rounds).toHaveLength(0)
+    waiting.shift()()
+    waiting.shift()()
+    play(net, transport, guests, 30)
+    expect(names).toEqual(['Test', 'Second', 'Third'])
+    expect(guests[0].transport.state.level.name).toBe('Third')
+    room.setLevel({ nonsense: true })
+    settle(net)
+    waiting.shift()()
+    expect(guests[0].end).toBe('level')
+  })
+
   it('ignores nonsense from a connection', () => {
     const net = createNetwork()
     const { room } = openRoom(net, 0)
@@ -236,6 +261,33 @@ describe('a round over the internet', () => {
     expect(off.length).toBeGreaterThan(1500)
     expect(off[Math.floor(off.length / 2)]).toBeLessThan(0.01)
     expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(6)
+  })
+
+  it('takes you through a portal at once, and shows others go through without gliding', () => {
+    const { net, host, guests, me } = setUp(FAR, 1, 0, makeLevel([{ type: 'platform', x: 1000, y: FLOOR - 400, w: 300, h: 20 }, { type: 'portal', x: 24, y: FLOOR, pair: 1 }, { type: 'portal', x: 1286, y: FLOOR - 400, pair: 1 }]))
+    const [other, you] = host.state.players
+    const start = () => { Object.assign(you, { x: 300, y: FLOOR }); Object.assign(other, { x: 200, y: FLOOR }) }
+    start()
+    let arrived = 0
+    const between = []
+    const seen = play(net, host, guests, 900, {
+      hostKeys: (i) => press(...(i > 300 && other.y === FLOOR ? ['left'] : [])),
+      keys: (i) => press(...(i > 300 && you.y === FLOOR ? ['left'] : [])),
+      each: () => {
+        if (!guests[0].transport) return
+        const p = guests[0].transport.state.players[0]
+        if (p.y < FLOOR - 1 && p.y > FLOOR - 399) between.push(p.y)
+        if (!arrived && me().y < FLOOR - 300) arrived = guests[0].transport.state.tick
+      },
+    })
+    const portals = (events, id) => events.filter((e) => e.type === 'portal' && e.playerId === id)
+    expect(arrived).toBeGreaterThan(0)
+    expect(between).toEqual([])
+    for (const { id } of [other, you]) {
+      expect(portals(seen.host, id).length).toBeGreaterThan(0)
+      expect(portals(seen.guests[0], id)).toHaveLength(portals(seen.host, id).length)
+    }
+    expect(me().y).toBeCloseTo(you.y, 1)
   })
 
   it('shows other players moving smoothly, about 100 ms behind', () => {

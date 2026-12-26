@@ -49,7 +49,7 @@ export const withColors = (players) => players.map((p) => ({ ...p, color: PLAYER
 export function createHostRoom({ version, name, level, onChange }) {
   const members = [{ id: HOST_ID, name: uniqueName(name, [], 1), color: 0 }]
   const links = new Map()
-  const levelText = JSON.stringify(level)
+  let levelText = JSON.stringify(level)
   let nextNumber = 2
   let round = 0
   let transport = null
@@ -104,6 +104,13 @@ export function createHostRoom({ version, name, level, onChange }) {
         changed()
       }
     },
+    // Another arena, from the next round on.
+    setLevel(next) {
+      if (next === level) return
+      level = next
+      levelText = JSON.stringify(level)
+      for (const link of links.values()) tell(link, { t: 'level', level: levelText })
+    },
     // Starts a round for everybody here. Returns what this browser needs to play it, or null if there are too few.
     start({ bots, difficulty, seed }) {
       const players = addBots(members, bots, difficulty)
@@ -132,9 +139,10 @@ function cleanPlayers(list) {
 
 // Everybody else's side.
 // onRoom(members, playerId), onStart({ transport, players }) once the round can be drawn,
+// onLevel(level): the arena of the next round.
 // checkLevel(text, done): calls done with what parseLevel says of the text, now or later.
 // onEnd(reason): 'version' | 'full' | 'level' | 'gone', with the room's version.
-export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, checkLevel = (text, done) => done(parseLevel(text)) }) {
+export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLevel = () => {}, checkLevel = (text, done) => done(parseLevel(text)) }) {
   let playerId = null
   let level = null
   let transport = null
@@ -150,20 +158,29 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, chec
     onEnd(reason, typeof theirs === 'string' ? theirs.slice(0, 20) : '')
   }
 
+  // Whatever comes while it is being checked waits.
+  function changeLevel(text) {
+    held = []
+    checkLevel(text, (result) => {
+      if (ended) return
+      if (!result.ok) return end('level')
+      level = result.level
+      onLevel(level)
+      const later = held
+      held = null
+      later.forEach(take)
+    })
+  }
+
   const handlers = {
     no: ({ reason, version: theirs }) => end(reason === 'version' || reason === 'full' ? reason : 'gone', theirs),
     welcome(message) {
       if (playerId || typeof message.id !== 'string') return
       playerId = message.id
-      held = []
-      checkLevel(message.level, (result) => {
-        if (ended) return
-        if (!result.ok) return end('level')
-        level = result.level
-        const later = held
-        held = null
-        later.forEach(take)
-      })
+      changeLevel(message.level)
+    },
+    level(message) {
+      if (playerId) changeLevel(message.level)
     },
     room({ members }) {
       const clean = cleanPlayers(members)

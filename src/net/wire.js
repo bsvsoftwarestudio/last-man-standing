@@ -1,6 +1,7 @@
 // What travels between computers, and the checks on what arrives. Nothing received is trusted:
 // the read functions return a clean copy, or null.
 import { CONFIG } from '../config.js'
+import { getGeometry } from '../sim/collision.js'
 import { GUNS, weapon } from '../sim/combat.js'
 import { SUPPORT } from '../sim/movement.js'
 import { ITEM_KINDS } from '../sim/items.js'
@@ -139,6 +140,7 @@ export function writeSnapshot(round, state, playerId, lead) {
   w.u8(GUNS.indexOf(me.gun))
   w.u8(me.support)
   w.u8(me.support === SUPPORT.LIFT || me.support === SUPPORT.SLOPE ? me.supportIndex : 0)
+  w.u8(me.portal < 0 ? NONE : me.portal)
   w.u16(Math.min(65535, me.airTime))
   w.u8(me.jumpBuffer)
   w.u8(me.cooldown)
@@ -185,6 +187,8 @@ export function readSnapshot(bytes, geom, playerCount) {
     me.supportIndex = r.u8()
     if (me.support === SUPPORT.LIFT ? !geom.lifts[me.supportIndex] : me.support === SUPPORT.SLOPE ? !geom.slopes[me.supportIndex] : false) return null
     if (me.support !== SUPPORT.LIFT && me.support !== SUPPORT.SLOPE) me.supportIndex = -1
+    me.portal = r.u8()
+    if (!geom.portals[me.portal]) me.portal = -1
     Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), ammo: r.u8(), grenades: r.u8() })
     s.me = me
     return r.atEnd() ? s : null
@@ -226,6 +230,7 @@ const EVENTS = {
   eliminated: { playerId: 'player', by: 'player?', x: 'number', y: 'number' },
   door: { door: 'door', open: 'boolean', playerId: 'player?' },
   locked: { door: 'door', playerId: 'player' },
+  portal: { playerId: 'player', portal: 'portal' },
   over: { winnerId: 'player?', table: 'table' },
 }
 
@@ -241,6 +246,7 @@ export function cleanEvents(list, state) {
     part: (v) => ['legs', 'body', 'blast'].includes(v),
     item: (v) => ITEM_KINDS.includes(v),
     door: (v) => Number.isInteger(v) && v >= 0 && v < state.doors.length,
+    portal: (v) => Number.isInteger(v) && v >= 0 && v < getGeometry(state.level).portals.length,
     bullet: (b) => b && [b.id, b.x, b.y, b.vx].every(isNumber) && b.vx !== 0 && GUNS.includes(b.gun),
     table: (t) => Array.isArray(t) && t.length === state.players.length &&
       t.every((row) => row && isPlayer(row.id) && [row.place, row.kills, row.shots, row.hits].every(isNumber)),

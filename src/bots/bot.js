@@ -7,7 +7,7 @@ import { canShoot, loadedGuns, weapon } from '../sim/combat.js'
 import { emptyInput } from '../sim/input.js'
 import { canUse } from '../sim/items.js'
 import { jumpHeight, mobility } from '../sim/movement.js'
-import { liftY } from '../sim/movers.js'
+import { liftPeriod, liftY } from '../sim/movers.js'
 import { random, randomInt } from '../sim/rng.js'
 
 const P = CONFIG.player
@@ -109,10 +109,12 @@ function noticeStuck(bot, state, me, geom) {
     return
   }
   const link = bot.route[0]
-  // Waiting for a lift is normal; standing around otherwise is not.
+  // Waiting for a lift is normal, and so is riding one while it pauses. Standing around otherwise is not.
+  const { nodes } = getNavGraph(state.level)
+  const lift = geom.lifts[[link && nodes[link.to], nodes[bot.nodeId]].find((n) => n?.kind === 'lift')?.index]
   const atLockedDoor = geom.doors.some((door, i) => state.doorLocks[i] > 0 &&
     Math.abs(door.x + door.w / 2 - me.x) < 34 && bodyOverlaps(door, door.x, me.y))
-  const patience = link?.type === 'board' ? 900 : atLockedDoor ? CONFIG.door.lockFor + 60 : STUCK_AFTER
+  const patience = lift ? liftPeriod(lift) + 300 : atLockedDoor ? CONFIG.door.lockFor + 60 : STUCK_AFTER
   if (state.tick - still.since < patience) return
   giveUp(bot, state)
   bot.wanderUntil = state.tick + 180
@@ -233,7 +235,7 @@ function travel(bot, state, me, geom, graph, input) {
     if (!link) return
     // Hold down in the air to fall past slopes and lifts that are not the destination.
     input.down = next.kind === 'floor' && (link.down || link.type === 'walk' || link.type === 'alight')
-    const way = steer(me, link.toX)
+    const way = steer(me, link.type === 'portal' ? link.x : link.toX)
     input.left = way < 0
     input.right = way > 0
     return
@@ -260,6 +262,9 @@ function travel(bot, state, me, geom, graph, input) {
 
   if (link.type === 'walk') {
     walkTo(me, link.toX, input, 1)
+  } else if (link.type === 'portal') {
+    // Having just come out of it, step away first: only then does it work again.
+    walkTo(me, me.portal === link.portal ? (here.x0 + here.x1) / 2 : link.x, input, 1)
   } else if (link.type === 'board') {
     const near = Math.abs(liftNow - me.y) <= P.stepUp - 2
     if (bot.leaving || walkTo(me, link.x, input)) {

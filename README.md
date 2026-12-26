@@ -1,6 +1,6 @@
 # Last Man Standing
 
-A platform arena shooter that runs in the browser. Up to 10 characters, one arena, one winner. Play against 1 to 9 bots, or online with up to 9 other people. It can be installed, and playing against bots works offline.
+A platform arena shooter that runs in the browser. Up to 10 characters, five arenas, one winner. Play against 1 to 9 bots, or online with up to 9 other people. It can be installed, and playing against bots works offline.
 
 ## Set up
 You need [Node.js](https://nodejs.org) 22.12 or newer.
@@ -44,7 +44,19 @@ For full screen, install the game. Playing in a browser tab instead makes the br
 
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
-Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades, a machine gun and a shotgun are there from the start too, though fewer of them. The machine gun fires while the key is held. The shotgun has only 2 rounds: right next to somebody a hit to the body takes 80, far away only 8. A new gun goes straight into your hand, and you can switch between the guns you have. Whoever is knocked out leaves everything they carried behind for others. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades, a machine gun and a shotgun are there from the start too, though fewer of them. The machine gun fires while the key is held. Each shotgun holds 2 rounds, and you can carry 6: right next to somebody a hit to the body takes 80, far away only 8. A new gun goes straight into your hand, and you can switch between the guns you have. Whoever is knocked out leaves everything they carried behind for others. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+
+Choose the arena on the menu, or in the room if you opened one:
+
+| Arena | What is special |
+|---|---|
+| The Foundry | Doors, stairs and escalators |
+| Galleria Mall | Escalators everywhere, and two glass lifts from the ground to the top |
+| Funfair Park | A drop tower from the ground to the very top, a roller coaster of stairs, two pairs of portals |
+| Crystal Cave | No lifts, but three pairs of portals |
+| High Rise | Girders with gaps, and a hoist up each side of the building |
+
+Walk into a portal and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 
 ## Play online
 1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".
@@ -78,7 +90,7 @@ Git ignores the file. The values can still be read in the published page, becaus
 
 ## Changing the game
 - Rules and tuning: `src/config.js`
-- The arena: `src/level/levels/foundry.json`. `npm test` reports what is wrong with a broken level.
+- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js`. `npm test` reports what is wrong with a broken level.
 - How the code is organised: `CLAUDE.md`
 
 ## Deploy to Firebase Hosting

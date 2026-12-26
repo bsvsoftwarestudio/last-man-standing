@@ -5,18 +5,13 @@ import { bodyHeight, getGeometry, muzzleHeight, slopeY } from '../sim/collision.
 import { weapon } from '../sim/combat.js'
 import { escalatorDx, liftY } from '../sim/movers.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
-import { CRAWL_FRAMES, createCharacterTexture, FRAME, LIMP_LEVELS, RUN_FRAMES } from './characterArt.js'
+import { CRAWL_FRAMES, createCharacterTexture, FRAME, limpLevel, RUN_FRAMES } from './characterArt.js'
 import { playSound } from './sounds.js'
+import { LOOKS } from './themes.js'
 import { frameArena, MARGIN, view } from './view.js'
 
 const { width: W, height: H } = CONFIG.world
 const DEPTH = { arena: 0, steps: 1, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10 }
-
-// Every shot in the legs makes the limp worse. Anybody badly hurt limps too.
-function limpLevel({ legWounds, health }) {
-  const weak = health <= 20 ? 2 : health <= 40 ? 1 : 0
-  return Math.min(LIMP_LEVELS, Math.max(legWounds, weak))
-}
 
 const ITEMS = {
   ammo: { image: 'ammo', color: '#a6f08a', text: (n) => `+${n}` },
@@ -25,6 +20,8 @@ const ITEMS = {
   machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!', label: 'MACHINE GUN' },
   shotgun: { image: 'shotgun', color: '#ff7a5c', text: () => 'Shotgun!', label: 'SHOTGUN' },
 }
+
+const PORTAL_COLORS = [0xa77bff, 0x35e0c8, 0xff9a4a, 0x5fa8ff, 0xff6fae, 0xc6e84f, 0xffd84a, 0xff6b5c] // by pair
 
 const ARENA_SCALE = view.touch ? 1.5 : 1 // the camera comes closer on a touch screen
 
@@ -64,6 +61,7 @@ export class ArenaScene extends Phaser.Scene {
         open: state.doors[i] ? 1 : 0,
       }
     })
+    this.portals = this.geom.portals.map((p) => this.makePortal(p))
     this.players = new Map(state.players.map((p) => [p.id, this.makePlayer(p)]))
     this.bullets = new Map()
     this.pickups = new Map()
@@ -77,13 +75,31 @@ export class ArenaScene extends Phaser.Scene {
   // Solid ground below the arena and walls beside it, which a following camera can see.
   drawSurround() {
     const { below, beside } = MARGIN
+    const { earth, line, wall, edge } = LOOKS[this.session.state.level.theme].around
     const g = this.add.graphics().setDepth(DEPTH.label)
-    g.fillStyle(0x1b2236).fillRect(-beside, H, W + beside * 2, below)
-    g.fillStyle(0x26304a).fillRect(-beside, 0, beside, H).fillRect(W, 0, beside, H)
-    g.fillStyle(0x1b2236)
+    g.fillStyle(earth).fillRect(-beside, H, W + beside * 2, below)
+    g.fillStyle(wall).fillRect(-beside, 0, beside, H).fillRect(W, 0, beside, H)
+    g.fillStyle(earth)
     for (let y = 0; y < H; y += 36) g.fillRect(-beside, y, beside, 3).fillRect(W, y, beside, 3)
-    for (let y = H + 30; y < H + below; y += 36) g.fillStyle(0x141a2b).fillRect(-beside, y, W + beside * 2, 3)
-    g.fillStyle(0x8fa3c4).fillRect(-4, 0, 4, H).fillRect(W, 0, 4, H)
+    for (let y = H + 30; y < H + below; y += 36) g.fillStyle(line).fillRect(-beside, y, W + beside * 2, 3)
+    g.fillStyle(edge).fillRect(-4, 0, 4, H).fillRect(W, 0, 4, H)
+  }
+
+  makePortal({ x, y, pair }) {
+    const tint = PORTAL_COLORS[pair - 1]
+    const swirls = [1, 0.62].map((size) => this.add.image(0, 0, 'swirl').setTint(size === 1 ? tint : 0xffffff).setScale(size).setAlpha(size === 1 ? 0.95 : 0.4))
+    return {
+      swirls,
+      glow: this.add.image(x, y - 28, 'glow').setTint(tint).setScale(1.3).setDepth(DEPTH.steps),
+      // Turned a little away, so the turning circle looks like a doorway.
+      door: this.add.container(x, y - 28, [...swirls, this.add.image(0, 0, 'portalRing').setTint(tint)]).setScale(0.44, 0.76).setDepth(DEPTH.door),
+    }
+  }
+
+  // Where somebody was one step ago, unless they have gone through a portal since.
+  before(p) {
+    const was = this.session.previous.get(p.id)
+    return was && Math.abs(was.x - p.x) < 60 && Math.abs(was.y - p.y) < 60 ? was : p
   }
 
   // Follows the player, looking a little ahead. Once they are out, follows whoever is left.
@@ -92,7 +108,7 @@ export class ArenaScene extends Phaser.Scene {
     const you = state.players.find((p) => p.id === this.session.transport.playerId)
     const target = (you.alive && you) || alive(this.watching) || alive(you.eliminatedBy) || state.players.find((p) => p.alive) || you
     this.watching = target.id
-    const before = this.session.previous.get(target.id) ?? target
+    const before = this.before(target)
     const goal = {
       x: lerp(before.x, target.x, alpha) + target.facing * 70,
       y: lerp(before.y, target.y, alpha) - 40,
@@ -115,17 +131,17 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   // This takes a while on a phone, so a rematch in the same arena uses it again.
-  drawArena(geom) {
-    if (this.drawnFor !== geom) this.canvas('arena', W, H, ARENA_SCALE, (c) => drawArena(c, geom))
+  drawArena(geom, theme) {
+    if (this.drawnFor !== geom) this.canvas('arena', W, H, ARENA_SCALE, (c) => drawArena(c, geom, theme))
     this.drawnFor = geom
   }
 
   drawAhead(level) {
-    this.drawArena(getGeometry(level))
+    this.drawArena(getGeometry(level), level.theme)
   }
 
   makeTextures() {
-    this.drawArena(this.geom)
+    this.drawArena(this.geom, this.session.state.level.theme)
     for (const [name, [w, h, draw]] of Object.entries(PARTS)) {
       if (!this.textures.exists(name)) this.canvas(name, w, h, 1, draw)
     }
@@ -170,6 +186,10 @@ export class ArenaScene extends Phaser.Scene {
       image.setPosition(slope.x + along, slopeY(slope, slope.x + along) - 2)
       image.alpha = Math.min(1, along / 10, (slope.w - along) / 10)
     }
+    for (const { swirls, glow } of this.portals) {
+      swirls.forEach((image, i) => image.setRotation((time / 26) * (i ? -1.6 : 1)))
+      glow.setAlpha(0.6 + Math.sin(time / 16) * 0.2)
+    }
     this.doors.forEach((door, i) => {
       const target = state.doors[i] ? 1 : 0
       door.open += Math.max(-1, Math.min(1, target - door.open)) * Math.min(1, delta / 70)
@@ -196,7 +216,7 @@ export class ArenaScene extends Phaser.Scene {
     view.bigGun.setVisible(p.alive && gun !== 'gun')
     if (gun !== 'gun') view.bigGun.setTexture(gun)
     if (!p.alive) return
-    const before = this.session.previous.get(p.id) ?? p
+    const before = this.before(p)
     const x = lerp(before.x, p.x, alpha)
     const y = lerp(before.y, p.y, alpha)
 
@@ -311,6 +331,10 @@ export class ArenaScene extends Phaser.Scene {
         playSound({ machineGun: 'rapid', shotgun: 'blast' }[e.bullet.gun] ?? 'shot', place)
         const p = find(e.playerId)
         this.flash(p.x + p.facing * ((p.prone ? 30 : 23) + (e.bullet.gun === 'gun' ? 0 : 12)), e.bullet.y, e.bullet.gun === 'shotgun' ? 4 : 2)
+      } else if (e.type === 'portal') {
+        playSound('portal', { ...place, gain: e.playerId === you ? 1 : 0.4 })
+        const out = this.geom.portals[e.portal]
+        for (const p of [out, this.geom.portals[out.to]]) this.burst(p.x, p.y - 28, PORTAL_COLORS[p.pair - 1], 16)
       } else if (e.type === 'throw') playSound('throw', place)
       else if (e.type === 'explosion') {
         playSound('explosion', { ...place, gain: 1 })

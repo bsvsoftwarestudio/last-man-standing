@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js'
 import { activeSolids, bodyHeight, getGeometry, lineDistance, reachHalf } from '../sim/collision.js'
 import { shoot, swapGun } from '../sim/combat.js'
 import { fly, throwGrenade } from '../sim/grenades.js'
-import { createState } from '../sim/index.js'
+import { createState, moveEvent } from '../sim/index.js'
 import { emptyInput, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
 import { doorInReach, liftY } from '../sim/movers.js'
@@ -144,7 +144,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
     if (keys.interact && !body.interactHeld && out) workDoor(tick, out)
     body.interactHeld = keys.interact
     const move = moveBody(body, keys, geom, activeSolids(geom, doorsAt(tick)), tick)
-    if (move) out?.push({ type: move, playerId, x: body.x, y: body.y })
+    if (move) out?.push(moveEvent(move, playerId, body))
     swapGun(body, keys.swap)
     if (keys.shoot) {
       const shots = []
@@ -225,7 +225,9 @@ export function createClientTransport({ playerId, players, level, round, countdo
         return
       }
       const { lift, ...shown } = a.players[k]
-      const to = b.players[k]
+      // Nobody glides across the arena after going through a portal.
+      const far = Math.abs(b.players[k].x - shown.x) > SNAP || Math.abs(b.players[k].y - shown.y) > SNAP
+      const to = far ? shown : b.players[k]
       Object.assign(p, shown, {
         alive: shown.alive && !gone.has(p.id), x: lerp(shown.x, to.x, t) + shown.vx * beyond, y: lerp(shown.y, to.y, t),
       })
@@ -310,6 +312,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
         }
       } else if (e.type === 'door') {
         if (mine && lastDoor.door === e.door && Math.abs(lastDoor.tick - tick) <= 4) continue // already heard
+      } else if (e.type === 'portal') {
+        if (mine) continue // already seen and heard
       } else if (e.type === 'hit') {
         stopped.add(e.bulletId)
         bullets = bullets.filter((b) => b.id !== e.bulletId)

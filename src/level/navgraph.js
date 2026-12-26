@@ -49,7 +49,8 @@ export function buildNavGraph(level) {
   const add = (node) => nodes.push({ id: nodes.length, ...node })
 
   geom.solids.forEach((s, index) => {
-    for (const [x0, x1] of standingRanges(s, geom.solids)) {
+    const portals = geom.portals.filter((p) => p.floor === index)
+    for (const [x0, x1] of standingRanges(s, geom.solids, portals)) {
       add({ kind: 'floor', index, block: s.type, x0, x1, y: s.y })
     }
   })
@@ -70,24 +71,29 @@ export function buildNavGraph(level) {
 
   linkNeighbours(nodes, geom, link)
   linkLifts(nodes, geom, link)
+  linkPortals(nodes, geom, link, problems)
   linkFlights(nodes, geomWithoutLifts, solids, link)
 
   return { nodes, links, problems }
 }
 
 // Stretches of a solid's top where a character fits, as ranges for the character's centre.
-function standingRanges(solid, solids) {
+// Nobody can stand in a portal, so a floor ends there.
+function standingRanges(solid, solids, portals) {
   if (solid.y < P.height) return []
   let ranges = [[Math.max(solid.x, HALF), Math.min(solid.x + solid.w, CONFIG.world.width - HALF)]]
   for (const other of solids) {
     if (other === solid || other.y >= solid.y || other.y + other.h <= solid.y - P.height) continue
     const a = other.x - HALF
     const b = other.x + other.w + HALF
-    ranges = ranges.flatMap(([x0, x1]) => [[x0, Math.min(x1, a)], [Math.max(x0, b), x1]])
-      .filter(([x0, x1]) => x1 > x0)
+    ranges = without(ranges, a, b)
   }
+  for (const { x } of portals) ranges = without(ranges, x - CONFIG.portal.reach, x + CONFIG.portal.reach)
   return ranges.filter(([x0, x1]) => x1 - x0 >= 4)
 }
+
+const without = (ranges, a, b) => ranges.flatMap(([x0, x1]) => [[x0, Math.min(x1, a)], [Math.max(x0, b), x1]])
+  .filter(([x0, x1]) => x1 > x0)
 
 function slopeIsClear(slope, solids) {
   for (let x = Math.max(slope.x, HALF); x <= Math.min(slope.x + slope.w, CONFIG.world.width - HALF); x += 5) {
@@ -172,6 +178,24 @@ function linkLifts(nodes, geom, link) {
   }
 }
 
+// Each portal is at the end of a floor, so there is only one way to walk in or out.
+function linkPortals(nodes, geom, link, problems) {
+  const { reach } = CONFIG.portal
+  const beside = geom.portals.map((p) => {
+    const floors = bodyIsClear(geom.doors, p.x, p.y)
+      ? nodes.filter((n) => n.kind === 'floor' && n.index === p.floor && (Math.abs(n.x1 - p.x + reach) < 1 || Math.abs(n.x0 - p.x - reach) < 1)) : []
+    if (floors.length !== 1) {
+      const block = geom.portalBlocks[geom.portals.indexOf(p)]
+      problems.push({ block, message: `The portal at x ${p.x}, y ${p.y} must stand at the very end of a floor, with nothing in the way.` })
+    }
+    return floors[0]
+  })
+  geom.portals.forEach((p, i) => {
+    const [from, to] = [beside[i], beside[p.to]]
+    if (from && to && from !== to) link(from, to, { type: 'portal', x: p.x, toX: geom.portals[p.to].x, portal: i, needs: SLOWEST, cost: 10 })
+  })
+}
+
 export function nodeUnder(nodes, support, index, x) {
   const kind = support === SUPPORT.SLOPE ? 'slope' : support === SUPPORT.LIFT ? 'lift' : 'floor'
   let best = null
@@ -203,7 +227,7 @@ function linkFlights(nodes, geom, solids, link) {
         input.left = way < 0
         input.right = way > 0
       }
-      moveBody(body, input, geom, solids, 0)
+      if (moveBody(body, input, geom, solids, 0) === 'portal') return null
       if (!body.grounded) flown = true
       else if (flown) {
         const node = nodeUnder(nodes, body.support, body.supportIndex, body.x)

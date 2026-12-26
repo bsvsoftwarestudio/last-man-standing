@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { changeSettings, play, practise } from './actions.js'
 import { createRoom, invitedTo, joinRoom } from './online.js'
-import { Controls, Difficulty, SoundSettings } from './Settings.jsx'
+import { ArenaChoice, Controls, Difficulty, SoundSettings } from './Settings.jsx'
 import { useStore } from './store.js'
 import { Version } from './Version.jsx'
 
@@ -29,6 +29,7 @@ export function Menu() {
             <output htmlFor="bots">{bots}</output>
           </div>
           <Difficulty value={difficulty} />
+          <ArenaChoice />
           <SoundSettings />
           <div className="buttons">
             <button type="submit" className={invitation ? '' : 'primary'}>Play</button>

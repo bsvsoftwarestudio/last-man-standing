@@ -32,6 +32,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Items (ammo, health, grenades, machine guns, shotguns) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
 - Guns: `GUNS` in `src/sim/combat.js`. `player.gun` is the chosen one, `weapon(player)` the one in hand. A new gun needs a config section with the pistol's damage fields, rounds on the player, an item kind, art, a sound and a place in `writeSnapshot`.
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
+- Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They stand at the very end of a floor. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
@@ -40,19 +41,21 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Plain JSON, never code. Block types, properties and ranges are in `src/level/schema.js`.
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.
 - `navgraph.js` finds routes by running the real movement code at several fitness levels; a link's `needs` is the least fitness that manages it, and bots only plan links they are fit for. The validator and bots share it. Never hard-code paths.
-- Levels need only be fully reachable by a healthy player. A badly hurt one jumps about 24 px (over a half-height box, 22, not a full one, 44), is slower than an escalator, and may have to go round. The built-in arena keeps a way round to every platform, so no round gets stuck.
+- Levels need only be fully reachable by a healthy player. A badly hurt one jumps about 24 px (over a half-height box, 22, not a full one, 44), is slower than an escalator, and may have to go round. The built-in arenas keep a way round to every platform, so no round gets stuck: put a half-height box on both sides of each full one.
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
+
+- A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), and a `tests/arena-*.test.js`. Themes only change looks.
 
 ## Updates
 Raise `version` in `package.json` in every pull request that changes the game. The build writes it, with the commit, to the menu and to `version.json`.
 `src/pwa/update.js` applies new versions only on the menu or on the way into a rematch, never during a round, even if another tab updates first. Keep `index.html`, `sw.js` and the manifest `no-cache` in `firebase.json`.
 
 ## Iteration 1 (built)
-One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, one built-in arena. Decided: no round time limit.
+One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, five built-in arenas. Decided: no round time limit.
 
 ## Iteration 2 (built): online multiplayer
-- `src/net/room.js`: members, versions, starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.
+- `src/net/room.js`: members, versions, the arena (the host can change it between rounds), starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.
 - `src/online/peer.js` is the only file that knows PeerJS. It gives out Links (`transport.js`), so another service or transport replaces just that file. `src/ui/online.js` ties it to the screens.
 - `src/online/servers.js` holds the STUN servers and the TURN relay, whose values come from `.env.local`. PeerJS's built-in relays are dead. Test changes to connecting with `VITE_TURN_ONLY=1` as well: two browsers on one computer always connect directly and prove nothing about real networks.
 - The room creator's browser is host and referee, also while its page is hidden (`src/online/awake.js`). Clients send only inputs, each marked with the step it is for. Late or missing ones repeat the last, and count as let go after 15 steps.

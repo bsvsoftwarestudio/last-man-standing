@@ -78,6 +78,7 @@ const SOUNDS = {
   impact: (o) => noise(o, 1500, 0.05, 0.15),
   jump: (o) => tone(o, 'sine', 240, 460, 0.12, 0.16),
   land: (o) => noise(o, 380, 0.07, 0.25),
+  portal: (o) => { tone(o, 'sine', 260, 1250, 0.24, 0.28); tone(o, 'triangle', 1300, 420, 0.3, 0.14, 0.12) },
   door: (o) => { noise(o, 700, 0.18, 0.3); tone(o, 'sawtooth', 110, 70, 0.16, 0.12) },
   pickup: (o) => { tone(o, 'triangle', 620, 640, 0.08, 0.3); tone(o, 'triangle', 930, 950, 0.12, 0.3, 0.07) },
   eliminated: (o) => { tone(o, 'sawtooth', 340, 50, 0.45, 0.3); noise(o, 1200, 0.3, 0.35) },

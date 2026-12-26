@@ -26,11 +26,11 @@ export function readyToPlay() {
   setSound(getStore().settings)
 }
 
-// Loads the game and draws the arena while people wait in a room.
-export async function prepareGame() {
+// Loads the game, and draws the arena once it is known, while people wait in a room.
+export async function prepareGame(level) {
   try {
     game ??= await import('../game/index.js')
-    await game.prepare(document.getElementById('arena'), await loadBuiltIn())
+    await game.prepare(document.getElementById('arena'), level)
   } catch {
     // playRound tries again, and says so if that fails too.
   }
@@ -54,7 +54,7 @@ async function start(practice) {
   await showLoading()
   if (updating) return // the page is about to reload
   const mine = latest
-  const level = await loadBuiltIn()
+  const level = await loadBuiltIn(getStore().settings.arena)
   if (mine !== latest) return
   resetTuning()
   const { name, bots, difficulty } = getStore().settings
