@@ -213,6 +213,36 @@ describe('grenades', () => {
 })
 
 describe('bots', () => {
+  // How close a bot comes to somebody standing still, with low boxes splitting up the floor.
+  it.each(['easy', 'normal', 'hard'])('on %s keep their distance from somebody they can shoot', (difficulty) => {
+    const boxes = [700, 900].map((x) => ({ type: 'box', x, y: FLOOR - 22, w: 50, h: 22 }))
+    const s = makeState([500, 1300], boxes)
+    never(s)
+    const bot = createBot('b', difficulty, 7)
+    let nearest = Infinity
+    let hits = 0
+    for (let i = 0; i < 2400; i++) {
+      s.players[0].health = 100
+      s.players[1].ammo = 60
+      hits += step(s, { b: botInput(bot, s) }).filter((e) => e.type === 'hit').length
+      nearest = Math.min(nearest, Math.abs(s.players[0].x - s.players[1].x))
+    }
+    expect(nearest).toBeGreaterThan(CONFIG.bots.minDistance)
+    expect(hits).toBeGreaterThan(5)
+  })
+
+  it('back away from somebody who walks right up to them', () => {
+    const s = makeState([900, 960])
+    never(s)
+    const bot = createBot('b', 'normal', 7)
+    for (let i = 0; i < 400; i++) {
+      s.players[1].health = 100
+      s.players[0].health = 100
+      step(s, { b: botInput(bot, s) })
+    }
+    expect(s.players[1].x - s.players[0].x).toBeGreaterThan(150)
+  })
+
   it('shoot each other even when one is lying down right next to the other', () => {
     const s = makeState([500, 504])
     never(s)
