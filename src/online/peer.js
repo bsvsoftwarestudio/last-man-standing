@@ -1,6 +1,8 @@
 // Connects browsers directly to each other (WebRTC). PeerJS's free public service only introduces
 // them: the game itself does not pass through it. This is the only file that knows about PeerJS,
 // so another way of connecting needs just these two functions, returning Links (src/net/transport.js).
+import { connection } from './servers.js'
+
 const PREFIX = 'last-man-standing-'
 const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789' // nothing that looks like something else
 const CODE_LENGTH = 5
@@ -14,9 +16,25 @@ export const isCode = (code) => code.length === CODE_LENGTH
 
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (n) => LETTERS[n % LETTERS.length]).join('')
 
-// Errors carry a `reason` for the interface: 'service' | 'missing' | 'blocked' | 'unsupported'.
-function problem(reason) {
-  return Object.assign(new Error(`Could not connect: ${reason}`), { reason })
+// Errors carry a `reason` for the interface: 'service' | 'missing' | 'silent' | 'blocked' | 'unsupported',
+// and sometimes `details` for finding out why.
+function problem(reason, details = '') {
+  return Object.assign(new Error(`Could not connect: ${reason}`), { reason, details })
+}
+
+// Why a connection to a room came to nothing. Either the other browser never answered, or it did and
+// no route was found. The details list the kinds of address each side offered: host (its own network),
+// srflx (the internet) and relay.
+async function whyNot(pc) {
+  if (!pc?.remoteDescription) return problem('silent')
+  const kinds = { 'local-candidate': new Set(), 'remote-candidate': new Set() }
+  try {
+    for (const item of (await pc.getStats()).values()) kinds[item.type]?.add(item.candidateType)
+  } catch {
+    // Closed already: the reason alone will have to do.
+  }
+  const list = (type) => [...kinds[type]].sort().join('+') || 'none'
+  return problem('blocked', `${list('local-candidate')} / ${list('remote-candidate')}`)
 }
 
 const loadPeer = async () => {
@@ -82,7 +100,7 @@ export async function openRoom(onLink) {
   const Peer = await loadPeer()
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newCode()
-    const peer = new Peer(PREFIX + code, { debug: 0 })
+    const peer = new Peer(PREFIX + code, { debug: 0, config: connection })
     const result = await new Promise((resolve) => {
       peer.on('open', () => resolve('open'))
       peer.on('error', (e) => resolve(e.type))
@@ -114,19 +132,21 @@ export async function openRoom(onLink) {
 // signal: an AbortSignal, for giving up early.
 export async function joinRoom(code, signal) {
   const Peer = await loadPeer()
-  const peer = new Peer({ debug: 0 })
+  const peer = new Peer({ debug: 0, config: connection })
   try {
     const conn = await new Promise((resolve, reject) => {
-      let found = false
+      let pc = null
+      const giveUp = async () => reject(pc ? await whyNot(pc) : problem('service'))
       signal?.addEventListener('abort', () => reject(problem('cancelled')))
-      setTimeout(() => reject(problem(found ? 'blocked' : 'service')), PATIENCE)
+      setTimeout(giveUp, PATIENCE)
       peer.on('error', ({ type }) => reject(problem({ 'peer-unavailable': 'missing', 'browser-incompatible': 'unsupported', webrtc: 'blocked' }[type] ?? 'service')))
       peer.on('open', () => {
-        found = true
         const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' })
+        pc = c.peerConnection
+        // Ask before PeerJS tidies the failed connection away.
+        pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') giveUp() })
         c.on('open', () => resolve(c))
-        c.on('error', () => reject(problem('blocked')))
-        c.on('close', () => reject(problem('blocked')))
+        c.on('close', giveUp)
       })
       if (signal?.aborted) reject(problem('cancelled'))
     })

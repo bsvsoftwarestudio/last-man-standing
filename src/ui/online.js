@@ -12,7 +12,8 @@ import { getStore, setStore } from './store.js'
 const PROBLEMS = {
   service: 'The service that connects players cannot be reached. Check your connection and try again.',
   missing: 'There is no room with that code. Check the code, and that the room is still open.',
-  blocked: 'The room was found, but the two networks would not connect. Try another network, such as a phone hotspot.',
+  silent: 'The room exists, but the device that opened it is not answering. The game must be open on its screen: ask them to go back to it, then try again.',
+  blocked: 'The room was found, but there is no route between the two networks.',
   unsupported: 'This browser cannot connect to other players. Try a current version of Chrome, Edge, Firefox or Safari.',
   full: 'That room is full.',
   level: 'The room\'s arena could not be used by this version of the game.',
@@ -41,6 +42,8 @@ function begin(connecting) {
   return attempt
 }
 
+const explain = ({ reason, details }) => `${PROBLEMS[reason] ?? PROBLEMS.service}${details ? ` (Details: ${details})` : ''}`
+
 function fail(attempt, message) {
   if (attempt.over) return
   attempt.end()
@@ -64,7 +67,7 @@ export async function createRoom() {
     Object.assign(attempt, { room, service })
     setStore({ screen: 'room', room: { code: service.code, host: true, playerId: room.playerId, members: room.members() } })
   } catch (error) {
-    fail(attempt, PROBLEMS[error.reason] ?? PROBLEMS.service)
+    fail(attempt, explain(error))
   }
 }
 
@@ -89,7 +92,7 @@ export async function joinRoom(typed) {
       onEnd: (reason, theirs) => fail(attempt, reason === 'version' ? differentVersion(theirs) : PROBLEMS[reason]),
     })
   } catch (error) {
-    fail(attempt, PROBLEMS[error.reason] ?? PROBLEMS.service)
+    fail(attempt, explain(error))
   }
 }
 
