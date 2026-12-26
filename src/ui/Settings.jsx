@@ -17,7 +17,6 @@ const CONTROLS = [
 
 const TOUCH_CONTROLS = [
   ['Move', 'Left thumb: slide'],
-  ['Jump', 'Slide up'],
   ['Lie down and crawl', 'Slide down and hold'],
   ['Drop off stairs', 'Slide down'],
   ['Everything else', 'Buttons on the right'],
