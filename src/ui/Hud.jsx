@@ -3,6 +3,12 @@ import { view } from '../game/view.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
 import { getStore, setStore, useStore } from './store.js'
 
+const GUNS = [
+  { gun: 'gun', name: 'Pistol', field: 'ammo' },
+  { gun: 'machineGun', name: 'Machine gun', field: 'machineGunRounds' },
+  { gun: 'shotgun', name: 'Shotgun', field: 'shotgunRounds' },
+]
+
 function Name({ id }) {
   const { name, color } = playerInfo(id)
   return <b style={{ color }}>{name}</b>
@@ -22,7 +28,7 @@ export function Hud() {
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, ammo, machineGunRounds, grenades, alive, playersLeft, countdown, stalled } = hud
+  const { health, grenades, alive, playersLeft, countdown, stalled } = hud
   return (
     <div className={`hud ${practice && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -32,8 +38,12 @@ export function Hud() {
               <i style={{ width: `${(health / CONFIG.health.start) * 100}%` }} />
               <span>{health}</span>
             </div>
-            <div className={`ammo ${ammo === 0 ? 'low' : ''}`}>{ammo === 0 ? 'No ammo: find a green box' : <><b>{ammo}</b> bullets</>}</div>
-            {machineGunRounds > 0 && <div className="ammo special">Machine gun: <b>{machineGunRounds}</b></div>}
+            {GUNS.map(({ gun, name, field }) => (hud[field] > 0 || gun === 'gun') && (
+              <div key={gun} className={`ammo ${hud.gun === gun && hud.guns > 1 ? 'selected' : ''} ${hud[field] === 0 ? 'low' : ''}`}>
+                {hud[field] > 0 ? <>{name}: <b>{hud[field]}</b></> : hud.guns ? 'Pistol: empty' : 'No ammo: find a green box'}
+              </div>
+            ))}
+            {hud.guns > 1 && !view.touch && <span className="swap-key">Q to switch</span>}
             {grenades > 0 && !view.touch && <div className="ammo special"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : (

@@ -204,6 +204,25 @@ export const PARTS = {
     c.roundRect(0, 1, 22, 6, 3)
     c.fill()
   }],
+  pellets: [26, 18, (c) => {
+    for (const [x, y, r] of [[21, 9, 2.4], [16, 4, 2], [16, 14, 2], [11, 8, 1.8], [7, 12, 1.5], [6, 4, 1.5]]) {
+      c.fillStyle = 'rgba(255,190,60,0.45)'
+      c.fillRect(x - 6, y - 1, 6, 2)
+      c.fillStyle = '#fff3c4'
+      c.beginPath()
+      c.arc(x, y, r, 0, 7)
+      c.fill()
+    }
+  }],
+  // Behind the guns lying around, so that they catch the eye.
+  glow: [90, 90, (c) => {
+    const g = c.createRadialGradient(45, 45, 4, 45, 45, 45)
+    g.addColorStop(0, 'rgba(255,255,255,0.9)')
+    g.addColorStop(0.35, 'rgba(255,255,255,0.4)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, 90, 90)
+  }],
   spark: [12, 12, (c) => {
     const g = c.createRadialGradient(6, 6, 0, 6, 6, 6)
     g.addColorStop(0, '#fff')
@@ -266,6 +285,22 @@ export const PARTS = {
     c.fillStyle = '#9aa4b5'
     c.fillRect(9, 3, 16, 1.2)
     c.fillRect(27, 4.5, 11, 0.8)
+  }],
+  shotgun: [40, 16, (c) => {
+    c.fillStyle = '#8a4b22'
+    c.beginPath()
+    c.moveTo(0, 6)
+    c.lineTo(11, 3)
+    c.lineTo(13, 8)
+    c.lineTo(2, 13)
+    c.fill()
+    c.fillStyle = '#17181c'
+    c.fillRect(10, 3, 30, 3)
+    c.fillRect(10, 6.5, 28, 2.5)
+    c.fillStyle = '#a35c2c'
+    c.fillRect(20, 7, 11, 4.5)
+    c.fillStyle = '#c4ccd9'
+    c.fillRect(12, 3, 27, 1)
   }],
   step: [18, 8, (c) => {
     c.fillStyle = '#b9c6de'

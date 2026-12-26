@@ -32,18 +32,19 @@ Open the address it prints. The "Network" address works from other devices on th
 | Drop off stairs | ↓ or S |
 | Shoot | Space |
 | Throw grenade | G |
+| Switch gun | Q |
 | Open or close door | Ctrl (Cmd on a Mac) or E |
 | Mute | M |
 | Pause | Esc or P |
 
 ### On a phone or tablet
-Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
+Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch guns and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
 For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install: on Android use "Install app" in Chrome's menu, on an iPhone use Share, then "Add to Home Screen". An app installed before version 1.1.0 may need removing and installing again.
 
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
-Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades and a machine gun are there from the start too, though fewer of them. The machine gun fires while the key is held, until its rounds run out. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades, a machine gun and a shotgun are there from the start too, though fewer of them. The machine gun fires while the key is held. The shotgun has only 2 rounds: right next to somebody a hit to the body takes 80, far away only 8. A new gun goes straight into your hand, and you can switch between the guns you have. Whoever is knocked out leaves everything they carried behind for others. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
 
 ## Play online
 1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".

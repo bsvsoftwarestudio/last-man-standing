@@ -1,7 +1,7 @@
 // The game's referee. Plain data in, plain data out: no Phaser, React or browser code.
 import { CONFIG } from '../config.js'
 import { activeSolids, getGeometry } from './collision.js'
-import { checkWinner, eliminate, moveBullets, shoot } from './combat.js'
+import { checkWinner, eliminate, moveBullets, shoot, swapGun } from './combat.js'
 import { moveGrenades, throwGrenade } from './grenades.js'
 import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
@@ -45,6 +45,9 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
       alive: true,
       ammo: CONFIG.gun.startAmmo,
       machineGunRounds: 0,
+      shotgunRounds: 0,
+      gun: 'gun', // the chosen one; see weapon in combat.js
+      swapHeld: false,
       grenades: 0,
       cooldown: 0,
       shootHeld: false,
@@ -80,6 +83,7 @@ export function step(state, inputsByPlayerId) {
     const move = moveBody(p, input, geom, activeSolids(geom, state.doors), state.tick)
     if (move) events.push({ type: move, playerId: p.id, x: p.x, y: p.y })
 
+    swapGun(p, input.swap)
     if (input.shoot) shoot(state, p, !p.shootHeld, events)
     p.shootHeld = !!input.shoot
 

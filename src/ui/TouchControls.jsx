@@ -90,6 +90,7 @@ function Hold({ action, className = '', label, children }) {
 
 export function TouchControls() {
   const grenades = useStore((s) => s.hud?.grenades ?? 0)
+  const guns = useStore((s) => s.hud?.guns ?? 0)
   const door = useStore((s) => s.hud?.door ?? 'none')
   const alive = useStore((s) => s.hud?.alive ?? false)
   const paused = useStore((s) => s.paused)
@@ -103,6 +104,7 @@ export function TouchControls() {
       <Stick />
       <div className="touch-buttons">
         <Hold action="interact" className={door} label={door === 'locked' ? 'Door, locked' : 'Door'}>{door === 'locked' ? 'Locked' : 'Door'}</Hold>
+        {guns > 1 && <Hold action="swap" label="Switch gun">Switch<br />gun</Hold>}
         {grenades > 0 && <Hold action="throw" label="Throw grenade">Grenade<b>{grenades}</b></Hold>}
         <Hold action="jump" label="Jump">Jump</Hold>
         <Hold action="shoot" label="Fire">Fire</Hold>

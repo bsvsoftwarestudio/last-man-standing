@@ -58,8 +58,8 @@ export function Practice() {
       <div className="buttons">
         <button type="button" className="small" onClick={(e) => {
           release(e)
-          setPracticeCondition({ machineGunRounds: CONFIG.items.machineGun.amount, grenades: CONFIG.grenade.maxCarried })
-        }}>Machine gun and grenades</button>
+          setPracticeCondition({ machineGunRounds: CONFIG.items.machineGun.amount, shotgunRounds: CONFIG.shotgun.maxRounds, grenades: CONFIG.grenade.maxCarried })
+        }}>All weapons</button>
         <button type="button" className="small" onClick={(e) => { release(e); change(defaultTuning()) }}>Reset</button>
         <button type="button" className="small" onClick={copy}>Copy values</button>
       </div>

@@ -10,6 +10,7 @@ const CONTROLS = [
   ['Drop off stairs', '↓ or S'],
   ['Shoot', 'Space'],
   ['Throw grenade', 'G'],
+  ['Switch gun', 'Q'],
   ['Open or close door', `${DOOR_KEY} or E`],
   ['Mute', 'M'],
   ['Pause', 'Esc or P'],

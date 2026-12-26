@@ -13,6 +13,7 @@ const PLAYER_ID = 'you'
 let game = null // loaded with the first round, or on entering a room
 let latest = 0 // the round being started, so that leaving while it loads calls it off
 let feedId = 0
+const FEED_TIME = 4000 // ms that a knockout stays on the screen
 
 export const play = () => start(false)
 export const practise = () => start(true)
@@ -100,7 +101,9 @@ export async function playRound({ transport, players, practice = false }) {
 }
 
 function addToFeed({ playerId, by }) {
-  setStore({ feed: [...getStore().feed, { id: ++feedId, playerId, by }].slice(-4) })
+  const id = ++feedId
+  setStore({ feed: [...getStore().feed, { id, playerId, by }].slice(-4) })
+  setTimeout(() => setStore({ feed: getStore().feed.filter((e) => e.id !== id) }), FEED_TIME)
 }
 
 // Online the round goes on for everybody else, so this only opens the menu.

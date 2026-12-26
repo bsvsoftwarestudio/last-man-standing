@@ -101,14 +101,14 @@ describe('messages', () => {
     const source = { rng: 3 }
     let largest = 0
     for (let i = 0; i < 1200; i++) {
-      if (i === 300) for (const p of s.players) Object.assign(p, { grenades: 4, machineGunRounds: 40 })
+      if (i === 300) for (const p of s.players) Object.assign(p, { grenades: 4, machineGunRounds: 40, shotgunRounds: 2 })
       step(s, Object.fromEntries(s.players.map((p) => [p.id, { ...emptyInput(), right: i % 200 < 100, left: i % 200 >= 100, jump: randomInt(source, 20) === 0, throw: i % 40 === 0, interact: i % 30 === 0 }])))
       if (i % 10) continue
       const bytes = writeSnapshot(1, s, 'p4', 5)
       largest = Math.max(largest, bytes.length)
       const back = readSnapshot(bytes, geom, 10)
       const me = s.players[3]
-      expect(back).toMatchObject({ round: 1, tick: s.tick, lead: 5, doors: s.doors, pickups: s.pickups })
+      expect(back).toMatchObject({ round: 1, tick: s.tick, lead: 5, doors: s.doors, pickups: s.pickups.map(({ id, kind, x, y }) => ({ id, kind, x, y })) })
       expect(back.me).toMatchObject({ x: me.x, y: me.y, vx: me.vx, vy: me.vy, ammo: me.ammo, cooldown: me.cooldown, jumpHeld: me.jumpHeld })
       expect(back.grenades.map((g) => g.id)).toEqual(s.grenades.map((g) => g.id))
       s.players.forEach((p, k) => expect(Math.abs(back.players[k].x - p.x)).toBeLessThan(0.1))
@@ -349,6 +349,22 @@ describe('a round over the internet', () => {
     })
     expect(seen.host.filter((e) => e.type === 'explosion')).toHaveLength(1)
     expect(host.state.players[1].health).toBe(100)
+  })
+
+  it('switches guns at once, and agrees with the referee about what is fired and left', () => {
+    const { net, host, guests, me } = setUp(FAR)
+    Object.assign(host.state.players[0], { x: 1500, y: FLOOR })
+    Object.assign(host.state.players[1], { x: 300, y: FLOOR, facing: 1, shotgunRounds: 2, machineGunRounds: 10 })
+    let shown = null
+    const seen = play(net, host, guests, 900, {
+      keys: (i) => press(...(i >= 300 && i < 310 ? ['swap'] : []), ...(i >= 320 && i < 400 ? ['shoot'] : []), ...(i >= 500 && i < 510 ? ['swap'] : []), ...(i >= 520 && i < 620 ? ['shoot'] : [])),
+      each: (i) => { if (i === 302) shown = me().gun },
+    })
+    expect(shown).toBe('machineGun')
+    const fired = (events) => events.filter((e) => e.type === 'shot').map((e) => e.bullet.gun)
+    expect(fired(seen.guests[0])).toEqual(fired(seen.host))
+    expect(fired(seen.host).filter((g) => g === 'machineGun')).toHaveLength(10)
+    for (const key of ['ammo', 'machineGunRounds', 'shotgunRounds', 'gun']) expect(me()[key]).toBe(host.state.players[1][key])
   })
 
   it('opens a door for you at once, with one sound', () => {

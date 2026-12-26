@@ -8,6 +8,7 @@ const KEYS = {
   ArrowUp: 'jump', KeyW: 'jump',
   Space: 'shoot',
   KeyG: 'throw',
+  KeyQ: 'swap',
   KeyE: 'interact', ControlLeft: 'interact', ControlRight: 'interact',
 }
 const isMac = /mac/i.test(navigator.platform)

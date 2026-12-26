@@ -1,8 +1,8 @@
 import { packInput, unpackInput } from '../sim/input.js'
 import { Host } from './host.js'
-import { eventsFor, NO_LEAD, readInputs, writeSnapshot } from './wire.js'
+import { eventsFor, NO_LEAD, readInputs, writeEvents, writeSnapshot } from './wire.js'
 
-const SNAPSHOT_EVERY = 3 // steps: 20 a second
+const SNAPSHOT_EVERY = 2 // steps: 30 a second
 const MAX_EARLY = 120 // inputs for further ahead than this are ignored
 const FORGET_AFTER = 15 // steps without input before somebody's keys count as let go
 
@@ -65,7 +65,12 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
       const events = host.step().map((e) => (e.type === 'over' ? { ...e, table: table() } : e))
       for (const [id, { link, inputs }] of remote) {
         const news = eventsFor(id, events)
-        if (news.length) link.send(JSON.stringify({ t: 'events', round, tick: next, events: news }))
+        if (news.length) {
+          const text = JSON.stringify({ t: 'events', round, tick: next, events: news })
+          const bytes = writeEvents(text)
+          if (bytes) link.sendFast(bytes)
+          link.send(text)
+        }
         if (next % SNAPSHOT_EVERY === 0) {
           link.sendFast(writeSnapshot(round, host.state, id, inputs.newest === null ? NO_LEAD : inputs.newest - next))
         }

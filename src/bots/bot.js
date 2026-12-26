@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js'
 import { findRoute, floorAt, getNavGraph, linkKey, nodeUnder, steer } from '../level/navgraph.js'
 import { activeSolids, bodyHeight, bodyOverlaps, getGeometry, lineDistance, muzzleHeight, reachHalf, slopeY } from '../sim/collision.js'
-import { canShoot, weapon } from '../sim/combat.js'
+import { canShoot, loadedGuns, weapon } from '../sim/combat.js'
 import { emptyInput } from '../sim/input.js'
 import { canUse } from '../sim/items.js'
 import { jumpHeight, mobility } from '../sim/movement.js'
@@ -64,7 +64,7 @@ export function botInput(bot, state) {
     bot.route = []
     bot.replanAt = 0
   }
-  if (me.grounded && !bot.leaving && state.tick >= bot.replanAt) plan(bot, state, me, geom, graph)
+  if (me.grounded && !bot.leaving && state.tick >= bot.replanAt) plan(bot, state, me, graph)
 
   const solids = activeSolids(geom, state.doors)
   const enemy = enemyInSights(bot, state, me, solids)
@@ -126,10 +126,10 @@ function itemReluctance(me, kind) {
   if (!canUse(me, kind)) return Infinity
   if (kind === 'health') return me.health <= B.lowHealth ? (me.health - CONFIG.health.crippled) * 8 : Infinity
   if (kind === 'ammo') return me.ammo < B.lowAmmo ? me.ammo * 90 : Infinity
-  return me.machineGunRounds > 0 && kind === 'machineGun' ? Infinity : 60
+  return loadedGuns(me).includes(kind) ? Infinity : 60
 }
 
-function plan(bot, state, me, geom, graph) {
+function plan(bot, state, me, graph) {
   bot.replanAt = state.tick + B.replanEvery + randomInt(bot, 20)
   if (state.tick > bot.avoidUntil) bot.avoid = []
   const routeTo = (nodeId, x) => findRoute(graph, bot.nodeId, me.x, nodeId, x, bot.avoid, Math.max(CONFIG.health.crippled, mobility(me)))
@@ -146,9 +146,8 @@ function plan(bot, state, me, geom, graph) {
     for (const pickup of state.pickups) {
       const reluctance = itemReluctance(me, pickup.kind)
       if (reluctance === Infinity) continue
-      const point = geom.itemPoints[pickup.point]
-      const node = floorAt(graph, point.x, point.y)
-      if (node) consider(routeTo(node.id, point.x), { kind: 'item', item: pickup.kind, nodeId: node.id, x: point.x }, reluctance)
+      const node = floorAt(graph, pickup.x, pickup.y)
+      if (node) consider(routeTo(node.id, pickup.x), { kind: 'item', item: pickup.kind, nodeId: node.id, x: pickup.x }, reluctance)
     }
     if (canShoot(me)) {
       for (const p of state.players) {
@@ -200,11 +199,12 @@ function keepDistance(bot, state, me, geom, graph, solids, input) {
     if (p.alive && bot.spotted[p.id] !== undefined && (!near || Math.abs(p.x - me.x) < Math.abs(near.x - me.x))) near = p
   }
   const distance = near ? Math.abs(near.x - me.x) : Infinity
-  if (distance > B.preferredDistance) return null
+  const { preferredDistance, minDistance } = me.shotgunRounds > 0 ? B.shotgun : B
+  if (distance > preferredDistance) return null
   // Standing here is deliberate, not being stuck.
   bot.still = { x: me.x, y: me.y, since: state.tick }
   bot.link.since = state.tick
-  if (!me.grounded || distance >= B.minDistance) return 'hold'
+  if (!me.grounded || distance >= minDistance) return 'hold'
 
   const way = near.x > me.x ? -1 : near.x < me.x ? 1 : -me.facing
   const edge = way > 0 ? here.x1 - me.x : me.x - here.x0
@@ -337,6 +337,13 @@ function enemyInSights(bot, state, me, solids) {
   return best
 }
 
+// The shotgun close by, otherwise the machine gun, then whatever is left.
+function bestGun(me, distance) {
+  const loaded = loadedGuns(me)
+  if (loaded.includes('shotgun') && distance <= B.shotgun.range) return 'shotgun'
+  return ['machineGun', 'gun', 'shotgun'].find((gun) => loaded.includes(gun))
+}
+
 function attack(bot, state, me, enemy, skill, input) {
   if (!canShoot(me)) return
   // Right on top of each other, a shot either way hits; turning round and round would not.
@@ -354,6 +361,11 @@ function attack(bot, state, me, enemy, skill, input) {
     if (onTheMove) return
     input.left = false
     input.right = false
+  }
+  const best = bestGun(me, enemy.distance)
+  if (weapon(me) !== best) {
+    input.swap = !me.swapHeld
+    return
   }
   if (enemy.prone !== me.prone) {
     if (onTheMove) return
