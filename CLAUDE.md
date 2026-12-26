@@ -24,7 +24,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - The game talks to the referee only through the transport interface (`src/net/transport.js`). `Host` is the referee, wherever it runs.
 - Get levels in the interface from `src/game/levels.js`: it checks them on another thread (seconds of work on a phone) and keeps the result. Show the loading screen before anything slow.
 
-- Practice mode (one player, no ending) changes `CONFIG.player` live through `src/game/tuning.js`. That is the only place allowed to alter config; it resets before every real round.
+- Practice mode (one player, no ending) can change `CONFIG.player` live through `src/game/tuning.js`. Its sliders are hidden from players by `SHOW_TUNING`; keep the code. That is the only place allowed to alter config; it resets before every real round.
 
 - Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
 - Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
@@ -33,7 +33,10 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Guns: `GUNS` in `src/sim/combat.js`. `player.gun` is the chosen one, `weapon(player)` the one in hand. A new gun needs a config section with the pistol's damage fields, rounds on the player, an item kind, art, a sound and a place in `writeSnapshot`.
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They stand at the very end of a floor. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
-- One-way lifts: a `lift` block with `cars` above 1. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
+- One-way lifts: a `lift` block with `cars` above 1. They only go up. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
+- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are off by default.
+- Falls: `CONFIG.fall`, measured from `player.highest`. Links in the route graph have a `height`, and `findRoute` avoids harmful falls when given the bot's health.
+- Hazards: `hazard` blocks, `src/sim/hazards.js`. They depend only on `state.tick`, and warn before they strike. Each theme draws its own in `src/game/hazardArt.js`. The validator checks them, but routes ignore them.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
@@ -43,6 +46,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.
 - `navgraph.js` finds routes by running the real movement code at several fitness levels; a link's `needs` is the least fitness that manages it, and bots only plan links they are fit for. The validator and bots share it. Never hard-code paths.
 - Levels need only be fully reachable by a healthy player. A badly hurt one jumps about 24 px (over a half-height box, 22, not a full one, 44), is slower than an escalator, and may have to go round. The built-in arenas keep a way round to every platform, so no round gets stuck: put a half-height box on both sides of each full one.
+- Where stairs and a floor on their other side end at the same height, leave a gap of about 75 px: less has no headroom on the stairs, more cannot be jumped. Stairs as steep as 180 by 190 make that possible.
+- Everywhere must be reachable without a harmful fall. `tests/arena.js` checks both.
 - Keep the floors beside a lift clear of stair tops, or people cannot step on and off. Platforms of a one-way lift need `CONFIG.level.carSpacing` between them.
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.

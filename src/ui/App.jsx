@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { SHOW_TUNING } from '../game/tuning.js'
 import { unlockSound } from '../game/sounds.js'
 import { view } from '../game/view.js'
 import { setPaused, toggleMute } from './actions.js'
@@ -45,14 +46,14 @@ export function App() {
 
   return (
     <>
-      <div id="arena" className={['menu', 'connecting', 'room'].includes(screen) ? 'hidden' : practice && !view.touch ? 'beside-panel' : ''} />
+      <div id="arena" className={['menu', 'connecting', 'room'].includes(screen) ? 'hidden' : practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''} />
       {screen === 'menu' && <Menu />}
       {screen === 'connecting' && <Connecting />}
       {screen === 'room' && <Room />}
       {screen === 'loading' && <p className="loading" role="status">Loading arena…</p>}
       {screen === 'playing' && view.touch && <TouchControls />}
       {screen === 'playing' && <Hud />}
-      {screen === 'playing' && practice && (!view.touch || tuning) && <Practice />}
+      {screen === 'playing' && practice && SHOW_TUNING && (!view.touch || tuning) && <Practice />}
       {screen === 'playing' && paused && <PauseMenu />}
       {screen === 'results' && <Results />}
       {screen === 'playing' && view.touch && <p className="turn">Turn your phone sideways to play</p>}

@@ -2,6 +2,9 @@
 // config.js as written, because levels and bot routes are checked against those values.
 import { CONFIG } from '../config.js'
 
+// Whether practice shows its sliders. Off for players; turn it on here to try out movement values.
+export const SHOW_TUNING = false
+
 // key in CONFIG.player, label, min, max, step
 export const TUNABLE = [
   ['speed', 'Top speed', 1, 10, 0.1],

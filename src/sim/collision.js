@@ -27,6 +27,7 @@ export function getGeometry(level) {
     doors: of('door').map((d) => ({ ...d, w: CONFIG.door.width })),
     spawns: of('spawn'),
     itemPoints: of('ammo'),
+    hazards: of('hazard'),
     portalBlocks: of('portal'),
     // `to` is the portal it leads to, `floor` the solid it stands on.
     portals: of('portal').map((p, i, all) => ({

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js'
+import { SHOW_TUNING } from '../game/tuning.js'
 import { view } from '../game/view.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
 import { SWAP_KEYS } from './Settings.jsx'
@@ -9,6 +10,8 @@ const GUNS = [
   { gun: 'machineGun', name: 'Machine gun', field: 'machineGunRounds' },
   { gun: 'shotgun', name: 'Shotgun', field: 'shotgunRounds' },
 ]
+
+const CAUSES = { fall: 'fell too far', hazard: 'was caught by a hazard' }
 
 function Name({ id }) {
   const { name, color } = playerInfo(id)
@@ -31,7 +34,7 @@ export function Hud() {
   if (!hud) return null
   const { health, grenades, alive, playersLeft, countdown, stalled } = hud
   return (
-    <div className={`hud ${practice && !view.touch ? 'beside-panel' : ''}`}>
+    <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
         {alive ? (
           <>
@@ -56,14 +59,14 @@ export function Hud() {
       </div>
       <ul className="feed" aria-live="polite">
         {feed.map((e) => (
-          <li key={e.id}>{e.by === e.playerId ? <><Name id={e.playerId} /> blew up</> : e.by ? <><Name id={e.by} /> took out <Name id={e.playerId} /></> : <><Name id={e.playerId} /> left</>}</li>
+          <li key={e.id}>{e.by === e.playerId ? <><Name id={e.playerId} /> blew up</> : e.by ? <><Name id={e.by} /> took out <Name id={e.playerId} /></> : <><Name id={e.playerId} /> {CAUSES[e.cause] ?? 'left'}</>}</li>
         ))}
       </ul>
       <div className="hud-right">
         {!practice && <span className="left-count"><b>{playersLeft}</b> left</span>}
         {view.touch ? (
           <>
-            {practice && <button type="button" className="small" onClick={press(() => setStore({ tuning: !getStore().tuning }))}>Settings</button>}
+            {practice && SHOW_TUNING && <button type="button" className="small" onClick={press(() => setStore({ tuning: !getStore().tuning }))}>Settings</button>}
             <button type="button" className="small" onClick={press(toggleView)}>{wide ? 'Close up' : 'Wide view'}</button>
           </>
         ) : <button type="button" className="small" aria-pressed={muted} onClick={press(toggleMute)}>{muted ? 'Unmute' : 'Mute'}</button>}

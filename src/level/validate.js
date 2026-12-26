@@ -103,6 +103,7 @@ function checkBlock(block, i, error) {
   if (clean.x + width > world.width || clean.y + height > world.height) bad('it sticks out of the arena.')
   if ((block.type === 'stairs' || block.type === 'escalator') && clean.h > clean.w) bad('it is too steep. Make it at least as wide as it is high.')
   if (block.type === 'lift' && clean.cars > 1 && clean.travel / clean.cars < LIMITS.carSpacing) bad(`leave ${LIMITS.carSpacing} px between its platforms.`)
+  if (block.type === 'lift' && clean.cars > 1 && clean.direction !== 'up') bad('a lift with several platforms can only go up.')
   if (block.type === 'lift' && clean.y < player.height) bad(`leave ${player.height} px above its highest stop.`)
   return clean
 }
@@ -119,6 +120,7 @@ function checkLayout(level, errors) {
   if (!level.blocks.some((b) => b.type === 'platform')) errors.push({ message: 'The level needs at least one platform.' })
   const count = (...types) => level.blocks.filter((b) => types.includes(b.type)).length
   if (count('stairs', 'escalator') > LIMITS.maxSlopes) errors.push({ message: `The level has too many stairs and escalators. The limit is ${LIMITS.maxSlopes}.` })
+  if (count('hazard') > LIMITS.maxHazards) errors.push({ message: `The level has too many hazards. The limit is ${LIMITS.maxHazards}.` })
   if (count('lift') > LIMITS.maxLifts) errors.push({ message: `The level has too many lifts. The limit is ${LIMITS.maxLifts}.` })
   level.blocks.forEach((b, i) => {
     if (b.type !== 'portal') return
@@ -137,6 +139,13 @@ function checkLayout(level, errors) {
     else if (!bodyIsClear(closedDoors, item.x, item.y)) errors.push({ message: `The ${what} at x ${item.x}, y ${item.y} is inside a door.`, block: item.i })
     return node
   }
+  level.blocks.forEach((b, i) => {
+    if (b.type !== 'hazard') return
+    const floor = floorAt(graph, b.x + b.w / 2, b.y + b.h)
+    const geom = getGeometry(level)
+    const inTheWay = [...geom.solids, ...geom.doors].some((s) => s.x < b.x + b.w && s.x + s.w > b.x && s.y < b.y + b.h && s.y + s.h > b.y)
+    if (!floor || inTheWay) errors.push({ message: `The hazard at x ${b.x}, y ${b.y} must reach down to a floor, with nothing solid in between.`, block: i })
+  })
   const spawnNodes = spawns.map((s) => place(s, 'player spawn'))
   const ammoNodes = ammo.map((a) => place(a, 'ammo point'))
   if (errors.length) return

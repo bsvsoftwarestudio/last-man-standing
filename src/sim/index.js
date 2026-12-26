@@ -1,24 +1,27 @@
 // The game's referee. Plain data in, plain data out: no Phaser, React or browser code.
 import { CONFIG } from '../config.js'
-import { activeSolids, getGeometry } from './collision.js'
-import { checkWinner, eliminate, moveBullets, shoot, swapGun } from './combat.js'
+import { activeSolids, bodyHeight, getGeometry } from './collision.js'
+import { checkWinner, damage, eliminate, moveBullets, shoot, swapGun } from './combat.js'
+import { moveHazards } from './hazards.js'
 import { moveGrenades, throwGrenade } from './grenades.js'
 import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
-import { createBody, moveBody } from './movement.js'
+import { createBody, fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
 import { shuffled } from './rng.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
 
-// players: [{ id, name, color }]. The level must already have passed the validator.
-export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown }) {
+// players: [{ id, name, color }]. fallDamage, hazards: whether those are on. The level must already have passed the validator.
+export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false }) {
   const geom = getGeometry(level)
   const state = {
     tick: 0,
     startTick: countdown,
     phase: 'playing',
     winnerId: null,
+    fallDamage: falls,
+    hazards,
     rng: seed | 0,
     nextId: 1,
     level,
@@ -58,6 +61,8 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
       hits: 0,
       place: 0,
       eliminatedBy: null,
+      highest: spawn.y, // the highest point of the current fall
+      hazardSafe: 0, // until this step no hazard hurts them again
       delay: 0, // steps behind that this player sees other people's bullets and grenades
     }
   })
@@ -70,6 +75,7 @@ export function step(state, inputsByPlayerId) {
   const events = []
   const geom = getGeometry(state.level)
   state.tick++
+  const falls = []
   const active = state.phase === 'playing' && state.tick > state.startTick
 
   for (const p of state.players) {
@@ -82,6 +88,11 @@ export function step(state, inputsByPlayerId) {
 
     const move = moveBody(p, input, geom, activeSolids(geom, state.doors), state.tick)
     if (move) events.push(moveEvent(move, p.id, p))
+    p.highest = Math.min(p.highest, p.y)
+    if (p.grounded) {
+      if (state.fallDamage && move === 'land') falls.push({ player: p, amount: fallDamage(p.y - p.highest) })
+      p.highest = p.y
+    }
 
     swapGun(p, input.swap)
     if (input.shoot) shoot(state, p, !p.shootHeld, events)
@@ -93,7 +104,12 @@ export function step(state, inputsByPlayerId) {
 
   updateDoors(state, geom, events)
 
-  if (active) {
+  for (const { player, amount } of falls) {
+    if (amount && state.phase === 'playing') damage(state, player, null, amount, { part: 'fall', x: player.x, y: player.y - bodyHeight(player) / 2 }, events)
+  }
+
+  if (active) moveHazards(state, geom, events)
+  if (active && state.phase === 'playing') {
     moveBullets(state, activeSolids(geom, state.doors), events)
     if (state.phase === 'playing') moveGrenades(state, geom, activeSolids(geom, state.doors), events)
     if (state.phase === 'playing') updateItems(state, geom, events)

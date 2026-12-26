@@ -5,6 +5,7 @@ import { loadBuiltInLevel } from '../src/level/levels/index.js'
 import { findRoute, getNavGraph, reachableFrom } from '../src/level/navgraph.js'
 import { getGeometry } from '../src/sim/collision.js'
 import { createState, step } from '../src/sim/index.js'
+import { fallDamage } from '../src/sim/movement.js'
 import { ITEM_KINDS } from '../src/sim/items.js'
 import { testRounds } from './rounds.js'
 
@@ -20,9 +21,41 @@ export function testArena(id) {
     expect(getGeometry(level).itemPoints.length).toBeGreaterThanOrEqual(ITEM_KINDS.reduce((n, kind) => n + CONFIG.items[kind].max, 0))
   })
 
+  it('has hazards of its own, clear of where players start', () => {
+    const { hazards, spawns } = getGeometry(level)
+    expect(hazards.length).toBeGreaterThanOrEqual(6)
+    for (const h of hazards) for (const s of spawns) expect(s.y === h.y + h.h && s.x > h.x - 10 && s.x < h.x + h.w + 10).toBe(false)
+  })
+
   it('never walls off the badly hurt, so every round can be finished', () => {
     for (const reverse of [false, true]) {
       const reached = reachableFrom(graph, floors[0].id, reverse, CONFIG.health.crippled)
+      expect(floors.filter((n) => !reached.has(n.id))).toEqual([])
+    }
+  })
+
+  it('starts floors close enough to the tops of stairs to jump across', () => {
+    const geom = getGeometry(level)
+    const missing = []
+    for (const s of geom.slopes) {
+      const right = s.direction === 'right'
+      const top = right ? s.x + s.w : s.x
+      const gapTo = (f) => (right ? top - f.x - f.w : f.x - top)
+      const across = geom.solids.filter((f) => f.type === 'platform' && Math.abs(f.y - s.y) <= 20 && gapTo(f) > 20)
+        .sort((a, b) => gapTo(a) - gapTo(b))[0]
+      if (!across || gapTo(across) > 400) continue // nothing there but another part of the arena
+      const index = geom.solids.indexOf(across)
+      const pieces = graph.nodes.filter((n) => n.kind === 'floor' && n.index === index).map((n) => n.id)
+      const jump = graph.links.flat().some((l) => l.type === 'jump' && pieces.includes(l.to) && Math.abs(l.x - top) < 60 && Math.abs(graph.nodes[l.from].y - s.y) < 20)
+      if (!jump) missing.push(`${top}, ${s.y}`)
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('has a way everywhere that takes no harmful fall', () => {
+    const safe = { ...graph, links: graph.links.map((list) => list.filter((l) => !fallDamage(l.height ?? 0))) }
+    for (const reverse of [false, true]) {
+      const reached = reachableFrom(safe, floors[0].id, reverse)
       expect(floors.filter((n) => !reached.has(n.id))).toEqual([])
     }
   })

@@ -27,7 +27,7 @@ function castShadow(ctx, { x, y, w, h }) {
   ctx.restore()
 }
 
-function drawShaft(ctx, { x, y, w, travel, loop, direction }, look) {
+function drawShaft(ctx, { x, y, w, travel, loop }, look) {
   const top = y - 50
   ctx.fillStyle = 'rgba(6,10,20,0.5)'
   ctx.fillRect(x + 4, top, w - 8, travel + 50)
@@ -38,13 +38,12 @@ function drawShaft(ctx, { x, y, w, travel, loop, direction }, look) {
     ctx.fillRect(rail, top, 1, travel + 50)
   }
   if (!loop) return
-  // Arrows show which way a one-way lift goes.
-  const way = direction === 'up' ? -1 : 1
+  // Arrows show that it only goes up.
   ctx.strokeStyle = 'rgba(255,255,255,0.13)'
   ctx.lineWidth = 6
   for (let at = y + 40; at < y + travel - 20; at += 60) {
-    line(ctx, x + w / 2 - 14, at - way * 7, x + w / 2, at + way * 7)
-    line(ctx, x + w / 2 + 14, at - way * 7, x + w / 2, at + way * 7)
+    line(ctx, x + w / 2 - 14, at + 7, x + w / 2, at - 7)
+    line(ctx, x + w / 2 + 14, at + 7, x + w / 2, at - 7)
   }
 }
 
