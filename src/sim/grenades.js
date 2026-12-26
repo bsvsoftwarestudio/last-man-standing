@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js'
-import { bodyHeight, lineIsClear, slopeY } from './collision.js'
+import { bodyHeight, lineIsClear, reachHalf, slopeY } from './collision.js'
 import { damage } from './combat.js'
 import { liftY } from './movers.js'
 
@@ -76,6 +76,13 @@ export function moveGrenades(state, geom, solids, events) {
   state.grenades = kept
 }
 
+// From the grenade to the nearest part of the body.
+function gapTo(p, g) {
+  const dx = Math.max(0, Math.abs(p.x - g.x) - reachHalf(p))
+  const dy = Math.max(0, p.y - bodyHeight(p) - g.y, g.y - p.y)
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
 // Walls, floors and closed doors shield whoever is behind them. The nearest is hurt first,
 // so there is always one winner. The thrower is not spared.
 function explode(state, g, solids, events) {
@@ -92,7 +99,9 @@ function explode(state, g, solids, events) {
   }
   caught.sort((a, b) => a.distance - b.distance)
   for (const { p, distance } of caught) {
-    const amount = Math.round(G.maxDamage + (G.minDamage - G.maxDamage) * (distance / G.radius))
+    const amount = gapTo(p, g) <= G.killRange
+      ? p.health
+      : Math.round(G.maxDamage + (G.minDamage - G.maxDamage) * (distance / G.radius))
     damage(state, p, g.owner, amount, { part: 'blast', x: p.x, y: p.y - bodyHeight(p) / 2 }, events)
     if (state.phase === 'over') return
   }
