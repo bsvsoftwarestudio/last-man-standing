@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js'
 import { view } from '../game/view.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
+import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
 
 const GUNS = [
@@ -43,7 +44,7 @@ export function Hud() {
                 {hud[field] > 0 ? <>{name}: <b>{hud[field]}</b></> : hud.guns ? 'Pistol: empty' : 'No ammo: find a green box'}
               </div>
             ))}
-            {hud.guns > 1 && !view.touch && <span className="swap-key">Q to switch</span>}
+            {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
             {grenades > 0 && !view.touch && <div className="ammo special"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : (

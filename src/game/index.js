@@ -47,7 +47,7 @@ function getGame(parent) {
   })
 }
 
-// Ctrl opens doors and W jumps, but together they close the tab, which a page cannot prevent. So ask first.
+// Ctrl switches guns and W jumps, but together they close the tab, which a page cannot prevent. So ask first.
 window.addEventListener('beforeunload', (e) => {
   if (session?.state.phase === 'playing') e.preventDefault()
 })
