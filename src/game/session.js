@@ -3,9 +3,12 @@ import { CONFIG } from '../config.js'
 
 const STEP_MS = 1000 / CONFIG.stepsPerSecond
 const MAX_CATCH_UP = 100 // after a stall, slow down rather than leap ahead
+const MAX_CATCH_UP_ONLINE = 500 // but there, everybody else would have to wait for the time lost
 
-export function createSession({ transport, keyboard, onEvents, onStep }) {
+// online: goes by the clock, because the time Phaser gives leaves out part of every stutter.
+export function createSession({ transport, keyboard, online, onEvents, onStep }) {
   let spare = 0
+  let last = performance.now()
   const session = {
     transport,
     paused: false,
@@ -15,7 +18,10 @@ export function createSession({ transport, keyboard, onEvents, onStep }) {
     get state() { return transport.state },
     update(deltaMs) {
       if (session.paused) return
-      spare += Math.min(deltaMs, MAX_CATCH_UP) * (transport.rate ?? 1)
+      const now = performance.now()
+      const passed = online ? Math.min(now - last, MAX_CATCH_UP_ONLINE) : Math.min(deltaMs, MAX_CATCH_UP)
+      last = now
+      spare += passed * (transport.rate ?? 1)
       while (spare >= STEP_MS) {
         spare -= STEP_MS
         for (const p of transport.state.players) session.previous.set(p.id, { x: p.x, y: p.y })

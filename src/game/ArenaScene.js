@@ -2,6 +2,7 @@
 import Phaser from 'phaser'
 import { CONFIG } from '../config.js'
 import { bodyHeight, getGeometry, muzzleHeight, slopeY } from '../sim/collision.js'
+import { weapon } from '../sim/combat.js'
 import { escalatorDx, liftY } from '../sim/movers.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
 import { CRAWL_FRAMES, createCharacterTexture, FRAME, LIMP_LEVELS, RUN_FRAMES } from './characterArt.js'
@@ -21,7 +22,8 @@ const ITEMS = {
   ammo: { image: 'ammo', color: '#a6f08a', text: (n) => `+${n}` },
   health: { image: 'health', color: '#ffffff', text: (n) => `+${n} health` },
   grenade: { image: 'grenadeBox', color: '#ffd866', text: (n) => `+${n} grenade${n === 1 ? '' : 's'}` },
-  machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!' },
+  machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!', label: 'MACHINE GUN' },
+  shotgun: { image: 'shotgun', color: '#ff7a5c', text: () => 'Shotgun!', label: 'SHOTGUN' },
 }
 
 const ARENA_SCALE = view.touch ? 1.5 : 1 // the camera comes closer on a touch screen
@@ -190,7 +192,9 @@ export class ArenaScene extends Phaser.Scene {
     const view = this.players.get(p.id)
     const parts = [view.sprite, view.shadow, view.label, view.barBack, view.bar, view.marker]
     for (const part of parts) part?.setVisible(p.alive)
-    view.bigGun.setVisible(p.alive && p.machineGunRounds > 0)
+    const gun = weapon(p)
+    view.bigGun.setVisible(p.alive && gun !== 'gun')
+    if (gun !== 'gun') view.bigGun.setTexture(gun)
     if (!p.alive) return
     const before = this.session.previous.get(p.id) ?? p
     const x = lerp(before.x, p.x, alpha)
@@ -257,17 +261,29 @@ export class ArenaScene extends Phaser.Scene {
 
   drawBullets(state, alpha) {
     this.sync(this.bullets, state.bullets.filter((b) => !b.spent && !(b.unsure > state.tick)),
-      (b) => this.add.image(0, 0, 'bullet').setOrigin(0.8, 0.5).setFlipX(b.vx < 0).setDepth(DEPTH.bullet),
+      (b) => this.add.image(0, 0, b.gun === 'shotgun' ? 'pellets' : 'bullet').setOrigin(0.8, 0.5).setFlipX(b.vx < 0).setDepth(DEPTH.bullet),
       (view, b) => view.setPosition(b.x - b.vx * (1 - alpha), b.y))
   }
 
   drawPickups(state, time) {
     this.sync(this.pickups, state.pickups,
-      (p) => this.add.image(0, 0, ITEMS[p.kind].image).setOrigin(0.45, 1).setDepth(DEPTH.ammo),
+      (p) => (ITEMS[p.kind].label ? this.makeGunItem(ITEMS[p.kind]) : this.add.image(0, 0, ITEMS[p.kind].image).setOrigin(0.45, 1).setDepth(DEPTH.ammo)),
       (view, p) => {
-        const point = this.geom.itemPoints[p.point]
-        view.setPosition(point.x, point.y - 4 + Math.sin(time / 14) * 3)
+        view.setPosition(p.x, p.y - 4 + Math.sin(time / 14) * 3)
+        view.getByName?.('glow').setAlpha(0.55 + Math.sin(time / 9) * 0.3).setScale(1 + Math.sin(time / 9) * 0.12)
       })
+  }
+
+  // Guns are worth crossing the arena for, so they are large, lit up and named.
+  makeGunItem({ image, color, label }) {
+    const tint = Phaser.Display.Color.HexStringToColor(color).color
+    return this.add.container(0, 0, [
+      this.add.image(0, -16, 'glow').setTint(tint).setName('glow'),
+      this.add.image(0, -16, image).setScale(1.5),
+      this.add.text(0, -34, label, {
+        fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color, stroke: '#0b1020', strokeThickness: 4,
+      }).setOrigin(0.5, 1).setResolution(2).setScale(view.touch ? 1.2 : 1),
+    ]).setDepth(DEPTH.ammo)
   }
 
   drawGrenades(state, alpha) {
@@ -292,9 +308,9 @@ export class ArenaScene extends Phaser.Scene {
       if (e.type === 'jump' || e.type === 'land' || e.type === 'empty' || e.type === 'locked') {
         if (e.playerId === you) playSound(e.type, place)
       } else if (e.type === 'shot') {
-        playSound(e.bullet.gun === 'machineGun' ? 'rapid' : 'shot', place)
+        playSound({ machineGun: 'rapid', shotgun: 'blast' }[e.bullet.gun] ?? 'shot', place)
         const p = find(e.playerId)
-        this.flash(p.x + p.facing * ((p.prone ? 30 : 23) + (e.bullet.gun === 'machineGun' ? 12 : 0)), e.bullet.y)
+        this.flash(p.x + p.facing * ((p.prone ? 30 : 23) + (e.bullet.gun === 'gun' ? 0 : 12)), e.bullet.y, e.bullet.gun === 'shotgun' ? 4 : 2)
       } else if (e.type === 'throw') playSound('throw', place)
       else if (e.type === 'explosion') {
         playSound('explosion', { ...place, gain: 1 })
@@ -329,8 +345,8 @@ export class ArenaScene extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() })
   }
 
-  flash(x, y) {
-    const image = this.add.image(x, y, 'spark').setScale(2).setTint(0xffe08a).setDepth(DEPTH.effect)
+  flash(x, y, size) {
+    const image = this.add.image(x, y, 'spark').setScale(size).setTint(0xffe08a).setDepth(DEPTH.effect)
     this.tweens.add({ targets: image, scale: 0.3, alpha: 0, duration: 90, onComplete: () => image.destroy() })
   }
 

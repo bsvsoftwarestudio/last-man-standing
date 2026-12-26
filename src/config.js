@@ -51,13 +51,25 @@ export const CONFIG = {
     maxAmmo: 60,
   },
 
-  // Used up before the pistol. Fires for as long as the key is held.
+  // Fires for as long as the key is held.
   machineGun: {
     cooldown: 8,
     bodyDamage: 3,
     legDamage: 1,
     legWound: 0.5,
     maxRounds: 80,
+  },
+
+  // The further it has flown, the less it hurts: full strength up to
+  // `near`, falling to the weakest at `far`.
+  shotgun: {
+    cooldown: 45,
+    maxRounds: 2,
+    near: 70,
+    far: 420,
+    bodyDamage: [80, 8],
+    legDamage: [45, 4],
+    legWound: 1,
   },
 
   grenade: {
@@ -75,13 +87,16 @@ export const CONFIG = {
     grip: 0.65, // sideways speed kept at each bounce
   },
 
-  // Items appear at random item points. every: average wait between them. max: how many can lie around.
+  // Items appear at random item points. every: average wait between them. max: how many can lie around,
+  // not counting what players leave behind when they are knocked out.
   items: {
     pickupRadius: 24,
     ammo: { amount: 20, atStart: 3, every: 600, max: 5 },
     health: { amount: 25, atStart: 2, every: 1200, max: 3 },
     grenade: { amount: 2, atStart: 1, every: 1200, max: 2 },
     machineGun: { amount: 40, atStart: 1, every: 1800, max: 1 },
+    shotgun: { amount: 2, atStart: 1, every: 1500, max: 2 },
+    dropSpacing: 26, // between the things somebody leaves behind
   },
 
   door: {
@@ -104,6 +119,7 @@ export const CONFIG = {
     range: 640,
     preferredDistance: 330, // comes no closer than this to somebody it can shoot
     minDistance: 200, // and backs away from anybody nearer than this
+    shotgun: { preferredDistance: 150, minDistance: 70, range: 220 }, // the same with a shotgun, and how far it is worth using
     lowAmmo: 10, // goes looking for ammo below this
     lowHealth: 60, // and for health at or below this
     grenadeRange: [150, 330],

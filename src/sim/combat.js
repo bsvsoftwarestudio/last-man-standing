@@ -1,9 +1,27 @@
 import { CONFIG } from '../config.js'
+import { dropItems } from './items.js'
 import { bodyHeight, lineDistance, muzzleHeight, reachHalf } from './collision.js'
 
-// The machine gun takes over for as long as it has rounds.
-export const weapon = (player) => (player.machineGunRounds > 0 ? 'machineGun' : 'gun')
-export const canShoot = (player) => player.ammo > 0 || player.machineGunRounds > 0
+// What each gun uses up. 'gun' is the pistol everybody has.
+const ROUNDS = { gun: 'ammo', machineGun: 'machineGunRounds', shotgun: 'shotgunRounds' }
+export const GUNS = Object.keys(ROUNDS)
+export const loadedGuns = (player) => GUNS.filter((gun) => player[ROUNDS[gun]] > 0)
+export const canShoot = (player) => loadedGuns(player).length > 0
+
+// The gun in hand: the chosen one, or once that is empty the first that is not.
+export function weapon(player) {
+  const loaded = loadedGuns(player)
+  return loaded.includes(player.gun) ? player.gun : loaded[0] ?? 'gun'
+}
+
+// Goes round the guns that have rounds left, one for each press.
+export function swapGun(player, pressed) {
+  if (pressed && !player.swapHeld) {
+    const loaded = loadedGuns(player)
+    if (loaded.length) player.gun = loaded[(loaded.indexOf(weapon(player)) + 1) % loaded.length]
+  }
+  player.swapHeld = !!pressed
+}
 
 export function shoot(state, player, pressed, events) {
   if (player.cooldown > 0) return
@@ -12,8 +30,7 @@ export function shoot(state, player, pressed, events) {
     return
   }
   const gun = weapon(player)
-  if (gun === 'machineGun') player.machineGunRounds--
-  else player.ammo--
+  player[ROUNDS[gun]]--
   player.shots++
   player.cooldown = CONFIG[gun].cooldown
   const bullet = {
@@ -34,6 +51,7 @@ export function shoot(state, player, pressed, events) {
 }
 
 export function eliminate(state, player, byId, events) {
+  dropItems(state, player)
   player.alive = false
   player.health = 0
   player.place = state.players.filter((p) => p.alive).length + 1
@@ -98,13 +116,22 @@ function partHit(bullet, victim) {
   return legs ? 'legs' : 'body'
 }
 
+// A fixed number, or for a shotgun [close up, far away].
+function strength(damage, gun, distance) {
+  if (!Array.isArray(damage)) return damage
+  const { near, far } = CONFIG[gun]
+  const part = Math.min(1, Math.max(0, (distance - near) / (far - near)))
+  return Math.round(damage[0] + (damage[1] - damage[0]) * part)
+}
+
 function hit(state, bullet, victim, events) {
   const part = partHit(bullet, victim)
   const { legDamage, bodyDamage, legWound } = CONFIG[bullet.gun]
   if (part === 'legs') victim.legWounds += legWound
   const shooter = state.players.find((p) => p.id === bullet.owner)
   if (shooter) shooter.hits++
-  damage(state, victim, bullet.owner, part === 'legs' ? legDamage : bodyDamage, { part, x: victim.x, y: bullet.y, bulletId: bullet.id }, events)
+  const amount = strength(part === 'legs' ? legDamage : bodyDamage, bullet.gun, Math.abs(victim.x - bullet.from))
+  damage(state, victim, bullet.owner, amount, { part, x: victim.x, y: bullet.y, bulletId: bullet.id }, events)
 }
 
 // Takes health away, whatever the cause. `about` is added to the event for drawing.

@@ -29,7 +29,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
 - Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
 
-- Items (ammo, health, grenades, machine guns) all use the level's `ammo` points. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
+- Items (ammo, health, grenades, machine guns, shotguns) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
+- Guns: `GUNS` in `src/sim/combat.js`. `player.gun` is the chosen one, `weapon(player)` the one in hand. A new gun needs a config section with the pistol's damage fields, rounds on the player, an item kind, art, a sound and a place in `writeSnapshot`.
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
@@ -55,8 +56,8 @@ One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installab
 - `src/online/peer.js` is the only file that knows PeerJS. It gives out Links (`transport.js`), so another service or transport replaces just that file. `src/ui/online.js` ties it to the screens.
 - `src/online/servers.js` holds the STUN servers and the TURN relay, whose values come from `.env.local`. PeerJS's built-in relays are dead. Test changes to connecting with `VITE_TURN_ONLY=1` as well: two browsers on one computer always connect directly and prove nothing about real networks.
 - The room creator's browser is host and referee, also while its page is hidden (`src/online/awake.js`). Clients send only inputs, each marked with the step it is for. Late or missing ones repeat the last, and count as let go after 15 steps.
-- Snapshots go out every 3 steps on a channel that may lose them. Events, joins and starts go on the reliable one.
-- `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` and `setClock` keep it there. Own movement, shots, grenades and doors, and all lifts, are shown at that time. Everything of others is shown about 100 ms behind the newest snapshot, at its real speed; their events wait until then.
+- Snapshots go out every 2 steps on a channel that may lose them. Joins and starts go on the reliable one. Events go on both, and the client uses whichever copy comes first.
+- `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` and `setClock` keep it there. Own movement, shots, grenades and doors, and all lifts, are shown at that time. Everything of others is shown slightly behind the newest snapshot (more on an unsteady connection), at its real speed; their events wait until then.
 - Clients report how far behind they see others. The host keeps it in `player.delay`, and `moveBullets` and `hurt` judge hits on that player by what they saw. It is 0 for the host and bots, which changes nothing.
 - After every snapshot a client replays its own inputs through `moveBody`, `shoot` and `throwGrenade`. New state that affects a player's own movement or shooting must go into `writeSnapshot`, and new events into `EVENTS` in `wire.js`.
 - Players must have the same `version`, because both sides run the same rules.

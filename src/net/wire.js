@@ -1,6 +1,7 @@
 // What travels between computers, and the checks on what arrives. Nothing received is trusted:
 // the read functions return a clean copy, or null.
 import { CONFIG } from '../config.js'
+import { GUNS, weapon } from '../sim/combat.js'
 import { SUPPORT } from '../sim/movement.js'
 import { ITEM_KINDS } from '../sim/items.js'
 
@@ -8,7 +9,10 @@ export const INPUTS_PER_MESSAGE = 12 // each message repeats recent inputs, in c
 export const NO_LEAD = -128
 const SNAPSHOT = 1
 const INPUTS = 2
+const EVENT_LIST = 3
+const MAX_EVENT_BYTES = 1100 // what fits in one network packet
 const NONE = 255
+const MAX_PICKUPS = 60 // 13 at the item points, and what up to 9 players leave behind
 const MAX_GRENADES = 40 // 10 players carrying 4 each
 const buffer = new DataView(new ArrayBuffer(2048))
 
@@ -85,7 +89,7 @@ export function readInputs(bytes) {
     const message = { round: r.u8(), tick: r.u32(), delay: r.u8(), inputs: [] }
     const count = r.u8()
     if (count > INPUTS_PER_MESSAGE) return null
-    for (let i = 0; i < count; i++) message.inputs.push(r.u8() & 127)
+    for (let i = 0; i < count; i++) message.inputs.push(r.u8())
     return r.atEnd() ? message : null
   })
 }
@@ -108,15 +112,19 @@ export function writeSnapshot(round, state, playerId, lead) {
     w.u8(clamp(p.health, 0, 255))
     w.u8(clamp(p.legWounds * 2, 0, 255))
     w.u8(clamp(p.machineGunRounds, 0, 255))
+    w.u8(clamp(p.shotgunRounds, 0, 255))
+    w.u8(GUNS.indexOf(weapon(p)))
     w.u8(p.support === SUPPORT.LIFT ? p.supportIndex : NONE)
   }
   w.bits(state.doors)
   w.bits(state.doorLocks.map((left) => left > 0))
-  w.u8(state.pickups.length)
-  for (const p of state.pickups) {
+  const pickups = state.pickups.slice(-MAX_PICKUPS)
+  w.u8(pickups.length)
+  for (const p of pickups) {
     w.u32(p.id)
     w.u8(ITEM_KINDS.indexOf(p.kind))
-    w.u8(p.point)
+    w.u16(p.x)
+    w.u16(p.y)
   }
   const grenades = state.grenades.slice(0, MAX_GRENADES)
   w.u8(grenades.length)
@@ -127,7 +135,8 @@ export function writeSnapshot(round, state, playerId, lead) {
   }
   const me = state.players.find((p) => p.id === playerId)
   for (const key of ['x', 'y', 'vx', 'vy']) w.f64(me[key])
-  w.bits([me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld])
+  w.bits([me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld, me.swapHeld])
+  w.u8(GUNS.indexOf(me.gun))
   w.u8(me.support)
   w.u8(me.support === SUPPORT.LIFT || me.support === SUPPORT.SLOPE ? me.supportIndex : 0)
   w.u16(Math.min(65535, me.airTime))
@@ -153,15 +162,15 @@ export function readSnapshot(bytes, geom, playerCount) {
       s.players.push(inside({
         alive, prone, grounded, facing: right ? 1 : -1,
         x: r.u16() / 16, y: r.u16() / 16, vx: r.i8() / 16, vy: r.i8() / 8,
-        health: r.u8(), legWounds: r.u8() / 2, machineGunRounds: r.u8(), lift: r.u8(),
+        health: r.u8(), legWounds: r.u8() / 2, machineGunRounds: r.u8(), shotgunRounds: r.u8(), gun: GUNS[r.u8()] ?? 'gun', lift: r.u8(),
       }))
       if (!geom.lifts[s.players[i].lift]) s.players[i].lift = -1
     }
     s.doors = r.bits(geom.doors.length)
     s.doorLocks = r.bits(geom.doors.length).map(Number)
     for (let n = r.u8(); n > 0; n--) {
-      const pickup = { id: r.u32(), kind: ITEM_KINDS[r.u8()], point: r.u8() }
-      if (!pickup.kind || !geom.itemPoints[pickup.point]) return null
+      const pickup = inside({ id: r.u32(), kind: ITEM_KINDS[r.u8()], x: r.u16(), y: r.u16() })
+      if (!pickup.kind) return null
       s.pickups.push(pickup)
     }
     const grenades = r.u8()
@@ -170,7 +179,8 @@ export function readSnapshot(bytes, geom, playerCount) {
       s.grenades.push(inside({ id: r.u32(), x: r.f32(), y: r.f32(), vx: r.f32(), vy: r.f32(), fuse: r.u8() }))
     }
     const me = inside({ x: r.f64(), y: r.f64(), vx: r.f64(), vy: r.f64() })
-    ;[me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld] = r.bits(4)
+    ;[me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld, me.swapHeld] = r.bits(5)
+    me.gun = GUNS[r.u8()] ?? 'gun'
     me.support = r.u8()
     me.supportIndex = r.u8()
     if (me.support === SUPPORT.LIFT ? !geom.lifts[me.supportIndex] : me.support === SUPPORT.SLOPE ? !geom.slopes[me.supportIndex] : false) return null
@@ -179,6 +189,23 @@ export function readSnapshot(bytes, geom, playerCount) {
     s.me = me
     return r.atEnd() ? s : null
   })
+}
+
+// Events also go out on the fast channel, so that one lost message does not hold up the next.
+// Returns null when there are too many for one packet.
+export function writeEvents(text) {
+  const words = new TextEncoder().encode(text)
+  if (words.length >= MAX_EVENT_BYTES) return null
+  const bytes = new Uint8Array(words.length + 1)
+  bytes[0] = EVENT_LIST
+  bytes.set(words, 1)
+  return bytes
+}
+
+export function readEvents(bytes) {
+  if (bytes[0] !== EVENT_LIST || bytes.length > MAX_EVENT_BYTES) return null
+  const message = attempt(() => JSON.parse(new TextDecoder().decode(bytes.subarray(1))))
+  return typeof message === 'object' ? message : null
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -214,7 +241,7 @@ export function cleanEvents(list, state) {
     part: (v) => ['legs', 'body', 'blast'].includes(v),
     item: (v) => ITEM_KINDS.includes(v),
     door: (v) => Number.isInteger(v) && v >= 0 && v < state.doors.length,
-    bullet: (b) => b && [b.id, b.x, b.y, b.vx].every(isNumber) && b.vx !== 0 && (b.gun === 'gun' || b.gun === 'machineGun'),
+    bullet: (b) => b && [b.id, b.x, b.y, b.vx].every(isNumber) && b.vx !== 0 && GUNS.includes(b.gun),
     table: (t) => Array.isArray(t) && t.length === state.players.length &&
       t.every((row) => row && isPlayer(row.id) && [row.place, row.kills, row.shots, row.hits].every(isNumber)),
   }

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import { botInput, createBot } from '../src/bots/bot.js'
+import { weapon } from '../src/sim/combat.js'
 import { createState, removePlayer, step } from '../src/sim/index.js'
+import { ITEM_KINDS } from '../src/sim/items.js'
 import { FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
-const { gun, machineGun, grenade, health, items } = CONFIG
+const { gun, machineGun, shotgun, grenade, health, items } = CONFIG
 const never = (s) => { for (const kind of Object.keys(s.itemTimers)) s.itemTimers[kind] = Infinity }
 
 describe('shooting', () => {
@@ -91,26 +93,26 @@ describe('shooting', () => {
 })
 
 describe('items', () => {
-  const points = [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600].map((x) => ({ type: 'ammo', x, y: FLOOR }))
-  const at = (kind) => [{ id: 999, kind, point: 0 }] // point 0 is at x 1900
+  const points = Array.from({ length: 14 }, (_, i) => ({ type: 'ammo', x: 600 + i * 80, y: FLOOR }))
+  const at = (kind) => [{ id: 999, kind, point: 0, x: 1900, y: FLOOR, amount: items[kind].amount }]
 
   it('start with a few, never stack and never pass their limits', () => {
     const s = createState({ level: makeLevel(points), players: [{ id: 'a' }], seed: 3, countdown: 0 })
     const count = (kind) => s.pickups.filter((p) => p.kind === kind).length
-    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) {
+    for (const kind of ITEM_KINDS) {
       expect(count(kind)).toBe(items[kind].atStart)
       expect(count(kind)).toBeGreaterThan(0)
     }
     s.players[0].x = 300
     run(s, 12000)
-    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) expect(count(kind)).toBe(items[kind].max)
+    for (const kind of ITEM_KINDS) expect(count(kind)).toBe(items[kind].max)
     expect(new Set(s.pickups.map((p) => p.point)).size).toBe(s.pickups.length)
   })
 
   it('come back after being used up', () => {
     const s = makeState([200, 400], points)
     const spawned = run(s, 6000, {}, () => { s.pickups = [] }).filter((e) => e.type === 'itemSpawned')
-    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) {
+    for (const kind of ITEM_KINDS) {
       expect(spawned.filter((e) => e.pickup.kind === kind).length).toBeGreaterThan(1)
     }
   })
@@ -142,12 +144,104 @@ describe('items', () => {
 })
 
 describe('machine gun', () => {
-  it('fires fast, uses its own rounds first, then hands back to the pistol', () => {
+  it('fires fast from its own rounds, then hands back to the pistol', () => {
     const s = makeState([200, 1800])
-    s.players[0].machineGunRounds = 5
+    Object.assign(s.players[0], { machineGunRounds: 5, gun: 'machineGun' })
     const shots = run(s, machineGun.cooldown * 5 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
     expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun'), 'gun'])
     expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: gun.startAmmo - 1 })
+  })
+})
+
+describe('shotgun', () => {
+  const shootFrom = (distance) => {
+    const s = makeState([200, 200 + distance])
+    Object.assign(s.players[0], { shotgunRounds: 2, gun: 'shotgun' })
+    run(s, 1, { a: press('shoot') })
+    run(s, 160)
+    return s
+  }
+
+  it('hurts badly close up and little far away', () => {
+    const taken = [40, 150, 300, 600].map((distance) => 100 - shootFrom(distance).players[1].health)
+    expect(taken[0]).toBe(shotgun.bodyDamage[0])
+    expect(taken[3]).toBe(shotgun.bodyDamage[1])
+    expect(taken).toEqual([...taken].sort((a, b) => b - a))
+    expect(new Set(taken).size).toBe(4)
+  })
+
+  it('has two rounds, then hands back to the pistol', () => {
+    const s = makeState([200, 1800])
+    s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
+    run(s, 1)
+    expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'shotgun' })
+    const shots = run(s, shotgun.cooldown * 2 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
+    expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun', 'gun'])
+  })
+})
+
+describe('switching guns', () => {
+  it('goes round the loaded ones, once per press', () => {
+    const s = makeState([200, 1800])
+    const [p] = s.players
+    const next = () => {
+      run(s, 5, { a: press('swap') })
+      run(s, 1)
+      return weapon(p)
+    }
+    expect(next()).toBe('gun')
+    Object.assign(p, { machineGunRounds: 5, shotgunRounds: 1 })
+    expect([next(), next(), next(), next()]).toEqual(['machineGun', 'shotgun', 'gun', 'machineGun'])
+    p.shotgunRounds = 0
+    expect([next(), next()]).toEqual(['gun', 'machineGun'])
+    p.ammo = p.machineGunRounds = 0
+    expect(next()).toBe('gun')
+  })
+})
+
+describe('what a knocked out player leaves behind', () => {
+  const knockOut = (s) => {
+    s.players[1].health = 1
+    s.bullets.push({ id: 900, owner: 'a', gun: 'gun', x: s.players[1].x - 20, y: s.players[1].y - 26, vx: 9, from: 0, age: 0, end: null, spent: false, unsure: 0 })
+    s.bullets[0].from = s.bullets[0].x
+    run(s, 4)
+    expect(s.players[1].alive).toBe(false)
+  }
+
+  it('is everything they had, on the ground, for the next to take', () => {
+    const s = makeState([200, 800, 1700])
+    never(s)
+    Object.assign(s.players[1], { ammo: 7, grenades: 3, machineGunRounds: 12, shotgunRounds: 1 })
+    knockOut(s)
+    expect(s.pickups.map((p) => [p.kind, p.amount, p.y])).toEqual([['ammo', 7, FLOOR], ['grenade', 3, FLOOR], ['machineGun', 12, FLOOR], ['shotgun', 1, FLOOR]])
+    expect(new Set(s.pickups.map((p) => p.x)).size).toBe(4)
+    s.players[2].x = 740
+    run(s, 60, { c: press('right') })
+    expect(s.players[2]).toMatchObject({ ammo: gun.startAmmo + 7, grenades: 3, machineGunRounds: 12, shotgunRounds: 1 })
+    expect(s.pickups).toHaveLength(0)
+  })
+
+  it('falls to the floor below, and stays on a narrow ledge', () => {
+    const s = makeState([200, 800, 1700], [{ type: 'platform', x: 790, y: FLOOR - 200, w: 24, h: 20 }])
+    never(s)
+    Object.assign(s.players[1], { y: FLOOR - 200, grenades: 1, machineGunRounds: 9 })
+    knockOut(s)
+    expect(s.pickups).toHaveLength(3)
+    for (const p of s.pickups) expect(p).toMatchObject({ x: 800, y: FLOOR - 200 })
+    const t = makeState([200, 800, 1700])
+    never(t)
+    Object.assign(t.players[1], { y: FLOOR - 120, grounded: false })
+    knockOut(t)
+    expect(t.pickups).toHaveLength(1)
+    expect(t.pickups[0].y).toBe(FLOOR)
+  })
+
+  it('does not stop new items from appearing', () => {
+    const s = makeState([200, 400], Array.from({ length: 14 }, (_, i) => ({ type: 'ammo', x: 200 + i * 80, y: FLOOR })))
+    s.players[0].x = s.players[1].x = 1800
+    s.pickups = Array.from({ length: 5 }, (_, i) => ({ id: 800 + i, kind: 'machineGun', point: -1, x: 50, y: FLOOR, amount: 5 }))
+    run(s, 6000)
+    expect(s.pickups.some((p) => p.kind === 'machineGun' && p.point >= 0)).toBe(true)
   })
 })
 
@@ -254,6 +348,18 @@ describe('bots', () => {
     expect(easy).toBeGreaterThan(normal)
     expect(normal).toBeGreaterThan(hard)
     expect(hard).toBeGreaterThan(0)
+  })
+
+  it('take out the shotgun close by and the machine gun further away', () => {
+    for (const [distance, gunUsed] of [[150, 'shotgun'], [310, 'machineGun']]) {
+      const s = makeState([500, 500 + distance])
+      never(s)
+      Object.assign(s.players[1], { shotgunRounds: 2, machineGunRounds: 40, facing: -1 })
+      const bot = createBot('b', 'hard', 3)
+      let first = null
+      for (let i = 0; i < 200 && !first; i++) first = step(s, { b: botInput(bot, s) }).find((e) => e.type === 'shot')
+      expect(first.bullet.gun).toBe(gunUsed)
+    }
   })
 
   it('back away from somebody who walks right up to them', () => {

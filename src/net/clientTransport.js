@@ -6,19 +6,19 @@
 //   smoothly and at its real speed. The referee is told how long ago, and judges hits on this player by it.
 import { CONFIG } from '../config.js'
 import { activeSolids, bodyHeight, getGeometry, lineDistance, reachHalf } from '../sim/collision.js'
-import { shoot } from '../sim/combat.js'
+import { shoot, swapGun } from '../sim/combat.js'
 import { fly, throwGrenade } from '../sim/grenades.js'
 import { createState } from '../sim/index.js'
 import { emptyInput, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
 import { doorInReach, liftY } from '../sim/movers.js'
-import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readSnapshot, writeInputs } from './wire.js'
+import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, writeInputs } from './wire.js'
 
 const FIRST_LEAD = 8 // steps ahead of the first snapshot
 const WANTED_LEAD = 1 // steps early that nearly all inputs should arrive
-const BEHIND = 6 // steps: others are shown this far behind the newest snapshot
+const MARGIN = 3 // steps: others are shown this far behind the newest snapshot, plus what the connection needs
+const GAPS = 45 // how many snapshots to judge the connection by
 const STALL = 90 // steps without a snapshot before everything waits
-const SEND_EVERY = 2
 const HISTORY = 256 // inputs remembered; more than STALL plus the longest message
 const SNAP = 64 // px: a correction larger than this is shown at once
 const HOLD = 48 // steps to wait for the referee once a bullet seems to have hit somebody
@@ -42,6 +42,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
   let input = 0
   let snapshots = []
   let news = [] // events not yet acted on
+  const told = new Set() // steps whose events have arrived: they are sent twice
+  const stopped = new Set() // bullets that have hit somebody
   let fresh = false
   let closed = false
   const gone = new Set() // players known to be out
@@ -57,6 +59,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
   let leadsFrom = 0 // only inputs from this step on say anything about the current timing
   let shift = 0 // steps still to gain or lose by running faster or slower
   let gap = 0 // how far ahead of the newest snapshot this player usually is
+  let gaps = [] // the same for each of the last few
   let behind = 0 // how far behind this player the others are shown
 
   const newest = () => snapshots[snapshots.length - 1]
@@ -64,6 +67,11 @@ export function createClientTransport({ playerId, players, level, round, countdo
 
   function receive(bytes) {
     if (closed) return
+    const early = readEvents(bytes)
+    if (early) {
+      receiveEvents(early)
+      return
+    }
     const s = readSnapshot(bytes, geom, players.length)
     if (!s || s.round !== round || (snapshots.length && s.tick <= newest().tick)) return
     // At the start, and after this computer has been asleep.
@@ -73,9 +81,24 @@ export function createClientTransport({ playerId, players, level, round, countdo
     if (snapshots.length > 60) snapshots.shift()
     fresh = true
     gap = gap ? lerp(gap, state.tick - s.tick, 0.1) : state.tick - s.tick
-    if (!behind) behind = gap + BEHIND
+    gaps.push(state.tick - s.tick)
+    if (gaps.length > GAPS) gaps.shift()
+    if (!behind) behind = gap + MARGIN
     const arrived = s.tick + s.lead
     if (s.lead !== NO_LEAD && arrived >= leadsFrom && arrived <= state.tick && !shift && state.phase === 'playing') keepTime(s.lead)
+  }
+
+  function receiveEvents(message) {
+    if (closed || message.round !== round || !Number.isInteger(message.tick) || told.has(message.tick)) return
+    told.add(message.tick)
+    for (const e of cleanEvents(message.events, state)) news.push({ tick: message.tick, e })
+    news.sort((a, b) => a.tick - b.tick)
+  }
+
+  // On a steady connection the others are shown very little late, on an unsteady one later but smoothly.
+  function wantedBehind() {
+    const sorted = [...gaps].sort((a, b) => a - b)
+    return sorted[Math.floor((sorted.length - 1) * 0.9)] + MARGIN
   }
 
   // Moves this player's time at once. The others are not affected: they stay where they were shown.
@@ -85,7 +108,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
     if (gap) {
       const by = Math.min(STALL, tick - state.tick)
       gap = Math.max(1, gap + by)
-      behind = Math.max(BEHIND, behind + by)
+      behind = Math.max(MARGIN, behind + by)
+      gaps = gaps.map((g) => Math.max(1, g + by))
     }
     state.tick = tick
     leads = []
@@ -121,6 +145,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
     body.interactHeld = keys.interact
     const move = moveBody(body, keys, geom, activeSolids(geom, doorsAt(tick)), tick)
     if (move) out?.push({ type: move, playerId, x: body.x, y: body.y })
+    swapGun(body, keys.swap)
     if (keys.shoot) {
       const shots = []
       shoot({ nextId: `mine${tick}`, bullets: [] }, body, !body.shootHeld, shots)
@@ -158,7 +183,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
     const was = body
     body = {
       ...me, ...s.me, facing: shared.facing, prone: shared.prone, grounded: shared.grounded,
-      health: shared.health, legWounds: shared.legWounds, machineGunRounds: shared.machineGunRounds,
+      health: shared.health, legWounds: shared.legWounds, machineGunRounds: shared.machineGunRounds, shotgunRounds: shared.shotgunRounds,
     }
     for (let t = s.tick + 1; t < state.tick; t++) predict(t, history[t % HISTORY], null)
     slip.x += was.x - body.x
@@ -276,7 +301,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
           Object.assign(own, { id: bullet.id, sure: true })
           continue // already seen and heard
         }
-        addBullet(bullet, tick, mine)
+        if (!stopped.has(bullet.id)) addBullet(bullet, tick, mine)
       } else if (e.type === 'throw') {
         const own = mine && thrown.find((g) => !g.sure && Math.abs(g.tick - tick) <= 4)
         if (own) {
@@ -285,8 +310,10 @@ export function createClientTransport({ playerId, players, level, round, countdo
         }
       } else if (e.type === 'door') {
         if (mine && lastDoor.door === e.door && Math.abs(lastDoor.tick - tick) <= 4) continue // already heard
-      } else if (e.type === 'hit') bullets = bullets.filter((b) => b.id !== e.bulletId)
-      else if (e.type === 'explosion') {
+      } else if (e.type === 'hit') {
+        stopped.add(e.bulletId)
+        bullets = bullets.filter((b) => b.id !== e.bulletId)
+      } else if (e.type === 'explosion') {
         if (exploded.has(e.grenadeId)) continue
         exploded.add(e.grenadeId)
         thrown = thrown.filter((g) => g.id !== e.grenadeId)
@@ -311,10 +338,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
     playerId,
     state,
     receive,
-    receiveEvents(message) {
-      if (closed || message.round !== round || !Number.isInteger(message.tick)) return
-      for (const e of cleanEvents(message.events, state)) news.push({ tick: message.tick, e })
-    },
+    receiveEvents,
     get started() { return snapshots.length > 0 },
     get stalled() { return snapshots.length > 0 && state.phase === 'playing' && state.tick - newest().tick >= STALL },
     get rate() { return 1 + pace() },
@@ -324,7 +348,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
       if (closed || !snapshots.length) return out
       if (state.tick - newest().tick >= STALL) return out
       state.tick++
-      behind += Math.max(-0.1, Math.min(0.1, gap + BEHIND - behind))
+      behind += Math.max(-0.1, Math.min(0.1, wantedBehind() - behind))
       takeNews(out)
       if (shift) {
         shift -= pace()
@@ -347,7 +371,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
       moveThrown(solids, out)
       state.grenades = state.grenades.filter((g) => !exploded.has(g.id))
       moveBullets(solids, out)
-      if (state.tick % SEND_EVERY === 0 && state.phase === 'playing') {
+      if (state.phase === 'playing') {
         const recent = Array.from({ length: INPUTS_PER_MESSAGE }, (_, i) => history[(state.tick - INPUTS_PER_MESSAGE + 1 + i + HISTORY) % HISTORY])
         link.sendFast(writeInputs(round, state.tick, behind, recent))
       }
