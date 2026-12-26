@@ -32,6 +32,7 @@ export function createBot(id, difficulty, seed) {
     spotted: {}, // enemy id -> tick first seen in the line of fire
     nextShotAt: 0,
     judged: {}, // bullet id -> tick at which to dodge, or -1
+    noticed: {}, // grenade id -> 1 spotted, -1 missed
     still: { x: 0, y: 0, since: 0 },
     wanderUntil: 0,
     backUntil: 0, // stepping back from somebody too close
@@ -412,11 +413,15 @@ function dodge(bot, state, me, skill, input) {
   bot.judged = judged
 }
 
-// Runs from a grenade lying nearby, unless busy with a jump or a lift. Slower bots notice later.
+// Runs from a grenade lying nearby, unless busy with a jump or a lift. Slower bots notice later,
+// and some grenades are not noticed at all.
 function fleeGrenades(bot, state, me, input) {
+  const noticed = {}
+  for (const g of state.grenades) noticed[g.id] = bot.noticed[g.id] ?? (random(bot) < B[bot.difficulty].noticeGrenade ? 1 : -1)
+  bot.noticed = noticed
   if (!me.grounded || bot.leaving || usingLift(bot)) return
   const { radius, fuse } = CONFIG.grenade
-  const near = state.grenades.find((g) => fuse - g.fuse > B[bot.difficulty].reaction &&
+  const near = state.grenades.find((g) => noticed[g.id] > 0 && fuse - g.fuse > B[bot.difficulty].reaction &&
     Math.abs(g.x - me.x) < radius && Math.abs(g.y - me.y) < 60)
   if (!near) return
   const way = me.x >= near.x ? 1 : -1

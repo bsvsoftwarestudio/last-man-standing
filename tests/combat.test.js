@@ -180,6 +180,18 @@ describe('grenades', () => {
 
   const drop = (s, x, y) => s.grenades.push({ id: 5000, owner: 'a', x, y, vx: 0, vy: 0, fuse: 2 })
 
+  it('kill outright within a body length, and only hurt further out', () => {
+    const edge = CONFIG.player.width / 2 + grenade.killRange
+    const s = armed([200, 500, 500 + 2 * edge + 4, 1500])
+    drop(s, 500 + edge - 1, FLOOR)
+    const events = run(s, 3)
+    expect(s.players[1].alive).toBe(false)
+    expect(s.players[0].kills).toBe(1)
+    expect(events.find((e) => e.type === 'hit' && e.playerId === 'b').damage).toBe(100)
+    expect(s.players[2].alive).toBe(true)
+    expect(s.players[2].health).toBeLessThan(100)
+  })
+
   it('do not hurt through a closed door or a floor', () => {
     const s = armed([200, 330], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: false }])
     drop(s, 280, FLOOR)
@@ -209,6 +221,7 @@ describe('grenades', () => {
     drop(s, 480, FLOOR)
     run(s, 3)
     expect(s.players[0].alive).toBe(true)
+    expect(s.players[0].health).toBe(CONFIG.health.crippled)
   })
 })
 
@@ -229,6 +242,26 @@ describe('bots', () => {
     }
     expect(nearest).toBeGreaterThan(CONFIG.bots.minDistance)
     expect(hits).toBeGreaterThan(5)
+  })
+
+  it('run from some grenades and miss others, noticing more on harder settings', () => {
+    const start = makeState([640, 900, 1800])
+    never(start)
+    const killed = (difficulty) => {
+      let count = 0
+      for (let seed = 1; seed <= 60; seed++) {
+        const s = { ...structuredClone(start), level: start.level } // the same arena, so its routes are worked out once
+        s.grenades.push({ id: 5000, owner: 'a', x: 905, y: FLOOR, vx: 0, vy: 0, fuse: grenade.fuse })
+        const bot = createBot('b', difficulty, seed)
+        for (let i = 0; i < grenade.fuse + 2; i++) step(s, { b: botInput(bot, s) })
+        if (!s.players[1].alive) count++
+      }
+      return count
+    }
+    const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(killed)
+    expect(easy).toBeGreaterThan(normal)
+    expect(normal).toBeGreaterThan(hard)
+    expect(hard).toBeGreaterThan(0)
   })
 
   it('back away from somebody who walks right up to them', () => {

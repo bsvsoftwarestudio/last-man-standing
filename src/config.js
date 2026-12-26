@@ -63,8 +63,9 @@ export const CONFIG = {
   grenade: {
     maxCarried: 4,
     fuse: 100,
+    killRange: 42, // kills outright within this of any part of the body: one body length
     radius: 120,
-    maxDamage: 40, // at the centre, falling to minDamage at the edge
+    maxDamage: 40, // further out, damage falls from this at the centre to minDamage at the edge
     minDamage: 10,
     throw: { height: 34, speed: 5.5, lift: 6 },
     proneThrow: { height: 12, speed: 5, lift: 3 },
@@ -93,9 +94,10 @@ export const CONFIG = {
 
   bots: {
     // reaction: steps before responding. missChance: chance a shot is badly timed.
-    easy: { reaction: 42, missChance: 0.55, dodgeChance: 0.1 },
-    normal: { reaction: 24, missChance: 0.3, dodgeChance: 0.4 },
-    hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75 },
+    // noticeGrenade: chance of spotting a grenade in time to run from it.
+    easy: { reaction: 42, missChance: 0.55, dodgeChance: 0.1, noticeGrenade: 0.25 },
+    normal: { reaction: 24, missChance: 0.3, dodgeChance: 0.4, noticeGrenade: 0.5 },
+    hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75, noticeGrenade: 0.75 },
     range: 640,
     preferredDistance: 330, // comes no closer than this to somebody it can shoot
     minDistance: 200, // and backs away from anybody nearer than this
