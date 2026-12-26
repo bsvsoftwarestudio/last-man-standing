@@ -43,7 +43,7 @@ For full screen, install the game. Playing in a browser tab instead makes the br
 
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
-Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades and a machine gun start to appear after 30 to 60 seconds. The machine gun fires while the key is held, until its rounds run out. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades and a machine gun are there from the start too, though fewer of them. The machine gun fires while the key is held, until its rounds run out. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
 
 ## Play online
 1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".
@@ -52,6 +52,7 @@ Items appear at random places through the round: green boxes hold 20 bullets, an
 
 Good to know:
 - The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.
+- While you wait in a room, and on the "Menu" during a round, everybody but the host sees how good their connection is. Below 100 ms feels immediate. Through the relay it is slower, the more so the further away the relay is.
 - There is no pausing online. "Menu" only opens a menu over the round.
 - Browsers connect directly to each other, so players in a room can technically find out each other's internet address. Only share codes with people you know.
 - Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available.

@@ -10,12 +10,15 @@ const FORGET_AFTER = 15 // steps without input before somebody's keys count as l
 class RemoteInputs {
   waiting = new Map()
   newest = null
+  delay = 0
   last = 0
   missing = 0
 
-  receive({ tick, inputs }, now) {
+  receive({ tick, delay, inputs }, now) {
     if (tick > now + MAX_EARLY) return
-    if (this.newest === null || tick > this.newest) this.newest = tick
+    // A little lower is an old message overtaken by a newer one. A lot lower: they have set their clock back.
+    if (this.newest === null || tick > this.newest || tick < this.newest - 6) this.newest = tick
+    this.delay = delay
     inputs.forEach((bits, i) => {
       const at = tick - inputs.length + 1 + i
       if (at > now) this.waiting.set(at, bits)
@@ -55,7 +58,10 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
       if (closed) return []
       const next = host.state.tick + 1
       host.setInput(playerId, unpackInput(own))
-      for (const [id, { inputs }] of remote) host.setInput(id, unpackInput(inputs.take(next)))
+      for (const [id, { inputs }] of remote) {
+        host.setInput(id, unpackInput(inputs.take(next)))
+        host.setDelay(id, inputs.delay)
+      }
       const events = host.step().map((e) => (e.type === 'over' ? { ...e, table: table() } : e))
       for (const [id, { link, inputs }] of remote) {
         const news = eventsFor(id, events)

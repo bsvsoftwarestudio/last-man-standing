@@ -65,12 +65,14 @@ function attempt(read) {
   }
 }
 
-// inputs: packed bytes, the last one being for step `tick`.
-export function writeInputs(round, tick, inputs) {
+// inputs: packed bytes, the last one being for step `tick`. delay: how many steps behind that this
+// player sees the others.
+export function writeInputs(round, tick, delay, inputs) {
   const w = writer()
   w.u8(INPUTS)
   w.u8(round)
   w.u32(tick)
+  w.u8(clamp(delay, 0, 255))
   w.u8(inputs.length)
   for (const bits of inputs) w.u8(bits)
   return w.done()
@@ -80,7 +82,7 @@ export function readInputs(bytes) {
   return attempt(() => {
     const r = reader(bytes)
     if (r.u8() !== INPUTS) return null
-    const message = { round: r.u8(), tick: r.u32(), inputs: [] }
+    const message = { round: r.u8(), tick: r.u32(), delay: r.u8(), inputs: [] }
     const count = r.u8()
     if (count > INPUTS_PER_MESSAGE) return null
     for (let i = 0; i < count; i++) message.inputs.push(r.u8() & 127)
@@ -125,7 +127,7 @@ export function writeSnapshot(round, state, playerId, lead) {
   }
   const me = state.players.find((p) => p.id === playerId)
   for (const key of ['x', 'y', 'vx', 'vy']) w.f64(me[key])
-  w.bits([me.jumpHeld, me.shootHeld])
+  w.bits([me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld])
   w.u8(me.support)
   w.u8(me.support === SUPPORT.LIFT || me.support === SUPPORT.SLOPE ? me.supportIndex : 0)
   w.u16(Math.min(65535, me.airTime))
@@ -168,7 +170,7 @@ export function readSnapshot(bytes, geom, playerCount) {
       s.grenades.push(inside({ id: r.u32(), x: r.f32(), y: r.f32(), vx: r.f32(), vy: r.f32(), fuse: r.u8() }))
     }
     const me = inside({ x: r.f64(), y: r.f64(), vx: r.f64(), vy: r.f64() })
-    ;[me.jumpHeld, me.shootHeld] = r.bits(2)
+    ;[me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld] = r.bits(4)
     me.support = r.u8()
     me.supportIndex = r.u8()
     if (me.support === SUPPORT.LIFT ? !geom.lifts[me.supportIndex] : me.support === SUPPORT.SLOPE ? !geom.slopes[me.supportIndex] : false) return null
@@ -190,12 +192,12 @@ export function eventsFor(playerId, events) {
 // For each kind of event: the fields it must have, and what they may be.
 const EVENTS = {
   shot: { playerId: 'player', bullet: 'bullet' },
-  throw: { playerId: 'player' },
+  throw: { playerId: 'player', grenadeId: 'number' },
   explosion: { x: 'number', y: 'number', grenadeId: 'number' },
   hit: { playerId: 'player', by: 'player', damage: 'number', health: 'number', part: 'part', x: 'number', y: 'number', bulletId: 'number?' },
   pickup: { kind: 'item', amount: 'number', playerId: 'player', x: 'number', y: 'number' },
   eliminated: { playerId: 'player', by: 'player?', x: 'number', y: 'number' },
-  door: { door: 'door', open: 'boolean' },
+  door: { door: 'door', open: 'boolean', playerId: 'player?' },
   locked: { door: 'door', playerId: 'player' },
   over: { winnerId: 'player?', table: 'table' },
 }

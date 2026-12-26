@@ -1,5 +1,6 @@
 import { backToMenu, resume } from './actions.js'
 import { leaveRoom } from './online.js'
+import { Quality } from './Room.jsx'
 import { Controls, SoundSettings } from './Settings.jsx'
 import { useStore } from './store.js'
 
@@ -11,6 +12,7 @@ export function PauseMenu() {
       <div className="panel">
         <h2>{title}</h2>
         {room && <p className="quiet">The round goes on while this is open.{room.host && ' If you close the room, it ends for everybody.'}</p>}
+        {room && !room.host && <Quality />}
         <SoundSettings />
         <Controls />
         <div className="buttons">

@@ -29,6 +29,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     players: [],
     bullets: [],
     grenades: [],
+    blasts: [], // explosions that somebody has yet to see
     pickups: [],
     itemTimers: {}, // steps until the next of each kind
   }
@@ -54,6 +55,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
       hits: 0,
       place: 0,
       eliminatedBy: null,
+      delay: 0, // steps behind that this player sees other people's bullets and grenades
     }
   })
   createItems(state, geom)

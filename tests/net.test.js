@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CONFIG } from '../src/config.js'
 import { loadBuiltInLevel } from '../src/level/levels/index.js'
 import { parseLevel } from '../src/level/validate.js'
 import { createHostRoom, joinHostRoom } from '../src/net/room.js'
@@ -95,7 +96,7 @@ describe('messages', () => {
   const players = Array.from({ length: 10 }, (_, i) => ({ id: `p${i + 1}`, name: 'x', color: '#fff' }))
 
   it('carry inputs and a full round', () => {
-    expect(readInputs(writeInputs(3, 70000, [1, 2, 127]))).toEqual({ round: 3, tick: 70000, inputs: [1, 2, 127] })
+    expect(readInputs(writeInputs(3, 70000, 19.6, [1, 2, 127]))).toEqual({ round: 3, tick: 70000, delay: 20, inputs: [1, 2, 127] })
     const s = createState({ level, players, countdown: 0 })
     const source = { rng: 3 }
     let largest = 0
@@ -126,7 +127,7 @@ describe('messages', () => {
       const s = readSnapshot(bad, geom, 10)
       if (s) for (const p of [s.me, ...s.players]) expect(p.x >= 0 && p.x <= 1920 && p.y >= 0 && p.y <= 1080).toBe(true)
     }
-    expect(readInputs(new Uint8Array([2, 1, 0, 0, 0, 1, 200]))).toBeNull()
+    expect(readInputs(new Uint8Array([2, 1, 0, 0, 0, 1, 0, 200]))).toBeNull()
   })
 
   it('drop events that are not what they should be', () => {
@@ -273,35 +274,120 @@ describe('a round over the internet', () => {
     }
   })
 
-  it('shows a bullet where jumping over it really works', () => {
-    const { net, host, guests } = setUp(HOME)
-    const [a, b] = host.state.players
-    Object.assign(a, { x: 300, y: FLOOR, facing: 1 })
-    Object.assign(b, { x: 700, y: FLOOR, facing: -1 })
-    // Jumps when a bullet it can see is close.
-    const seen = play(net, host, guests, 1200, {
+  // A joiner far away, facing the host's gun or grenade.
+  const faceToFace = (conditions, apart = 400) => {
+    const game = setUp(conditions)
+    const [a, b] = game.host.state.players
+    Object.assign(a, { x: 300, y: FLOOR, facing: 1, grenades: 4 })
+    Object.assign(b, { x: 300 + apart, y: FLOOR, facing: -1, grenades: 4 })
+    return game
+  }
+
+  it.each([['near', HOME], ['far', FAR], ['very far', { delay: 11, jitter: 3, loss: 0.02 }]])('lets you jump over the bullets you see, which fly at their real speed (%s)', (_, conditions) => {
+    const { net, host, guests } = faceToFace(conditions)
+    const speeds = []
+    const last = new Map()
+    const run = (jumping) => play(net, host, guests, 1200, {
       hostKeys: (i) => press(...(i > 260 && i % 60 < 2 ? ['shoot'] : [])),
       keys: () => {
         const { state } = guests[0].transport
-        const me = state.players[1]
-        return press(...(state.bullets.some((s) => s.vx > 0 && me.x - s.x > 0 && me.x - s.x < 100) ? ['jump'] : []))
+        const you = state.players[1]
+        for (const b of state.bullets) {
+          if (last.has(b.id)) speeds.push((b.x - last.get(b.id).x) / Math.max(1, state.tick - last.get(b.id).tick))
+          last.set(b.id, { x: b.x, tick: state.tick })
+        }
+        return press(...(jumping && state.bullets.some((s) => s.vx > 0 && you.x - s.x > 0 && you.x - s.x < 100) ? ['jump'] : []))
       },
     })
+    const seen = run(true)
     expect(seen.host.filter((e) => e.type === 'shot').length).toBeGreaterThan(10)
     expect(seen.host.filter((e) => e.type === 'hit')).toHaveLength(0)
+    speeds.sort((x, y) => x - y)
+    expect(speeds.length).toBeGreaterThan(300)
+    expect(speeds[Math.floor(speeds.length * 0.05)]).toBeGreaterThan(CONFIG.gun.bulletSpeed * 0.85)
+    expect(speeds[Math.floor(speeds.length * 0.95)]).toBeLessThan(CONFIG.gun.bulletSpeed * 1.15)
+    // Standing still, the same shots hit.
+    host.state.players[0].ammo = 60
+    expect(run(false).host.filter((e) => e.type === 'hit').length).toBeGreaterThan(10)
   })
 
-  it('throws grenades that go off for everybody', () => {
-    const { net, host, guests } = setUp(HOME)
-    host.state.players[1].grenades = 1
-    let flying = 0
+  it.each([['near', HOME], ['far', FAR]])('shows grenades, yours and theirs, for their whole flight (%s)', (_, conditions) => {
+    for (const thrower of [0, 1]) {
+      const { net, host, guests } = faceToFace(conditions, 1200)
+      let flying = 0
+      let first = null
+      let pressed = null
+      const hold = (i) => press(...(i > 300 ? ['throw'] : []))
+      const seen = play(net, host, guests, 600, {
+        hostKeys: thrower ? undefined : hold,
+        keys: thrower ? hold : undefined,
+        each: (i) => {
+          if (i === 301) pressed = guests[0].transport.state.tick
+          if (!guests[0].transport?.state.grenades.length) return
+          flying++
+          first ??= guests[0].transport.state.tick
+        },
+      })
+      expect(flying).toBeGreaterThan(CONFIG.grenade.fuse * 0.9)
+      expect(flying).toBeLessThan(CONFIG.grenade.fuse * 1.1)
+      if (thrower) expect(first - pressed, 'your own shows at once').toBeLessThan(3)
+      expect(seen.guests[0].filter((e) => e.type === 'explosion')).toHaveLength(1)
+      expect(seen.guests[0].filter((e) => e.type === 'throw')).toHaveLength(1)
+      expect(guests[0].transport.state.players[1].grenades).toBe(host.state.players[1].grenades)
+    }
+  })
+
+  it('lets you run from the grenade you see', () => {
+    const { net, host, guests } = faceToFace(FAR, 330)
     const seen = play(net, host, guests, 700, {
-      keys: (i) => press(...(i > 260 ? ['throw'] : [])),
-      each: () => { flying += guests[0].transport?.state.grenades.length ?? 0 },
+      hostKeys: (i) => press(...(i > 300 ? ['throw'] : [])),
+      keys: () => {
+        const { state } = guests[0].transport
+        // Starts with just enough time to get clear of the blast it sees.
+        return press(...(state.grenades.some((g) => g.fuse < 60) ? ['right'] : []))
+      },
     })
-    expect(flying).toBeGreaterThan(50)
-    expect(seen.guests[0].filter((e) => e.type === 'explosion')).toHaveLength(1)
-    expect(guests[0].transport.state.grenades).toHaveLength(0)
+    expect(seen.host.filter((e) => e.type === 'explosion')).toHaveLength(1)
+    expect(host.state.players[1].health).toBe(100)
+  })
+
+  it('opens a door for you at once, with one sound', () => {
+    const { net, host, guests } = setUp(FAR, 1, 0, makeLevel([{ type: 'door', x: 600, y: FLOOR - 160, h: 160, open: false }]))
+    Object.assign(host.state.players[1], { x: 580, y: FLOOR })
+    let pressed = null
+    let opened = null
+    let furthest = 0
+    const seen = play(net, host, guests, 500, {
+      keys: (i) => press('right', ...(i >= 300 ? ['interact'] : [])),
+      each: (i) => {
+        const state = guests[0].transport?.state
+        if (i === 300) pressed = state.tick
+        if (state?.doors[0]) opened ??= state.tick
+        if (opened) furthest = Math.max(furthest, Math.abs(state.players[1].x - host.state.players[1].x))
+      },
+    })
+    expect(opened - pressed).toBeLessThan(3)
+    expect(seen.guests[0].filter((e) => e.type === 'door' && e.open)).toHaveLength(1)
+    expect(host.state.players[1].x).toBeGreaterThan(700)
+    expect(furthest).toBeLessThan(80) // running ahead, never thrown back to the door
+  })
+
+  it('does not fall behind for long when the referee stutters or the connection hiccups', () => {
+    const { net, host, guests } = setUp(HOME)
+    const ahead = []
+    const spare = { n: 0 }
+    for (let i = 0; i < 3600; i++) {
+      net.delay = i % 200 < 12 ? 20 : HOME.delay
+      if (i < 300 || i % 300 >= 30) host.advance() // half a second lost every five
+      net.deliver()
+      const { transport } = guests[0]
+      if (!transport) continue
+      for (spare.n += transport.rate; spare.n >= 1; spare.n--) transport.advance()
+      if (i > 600) ahead.push(transport.state.tick - host.state.tick)
+    }
+    ahead.sort((a, b) => a - b)
+    expect(ahead[Math.floor(ahead.length / 2)]).toBeLessThan(18)
+    expect(ahead[Math.floor(ahead.length * 0.8)]).toBeLessThan(30)
   })
 
   it('goes on when somebody leaves, and ends when one is left', () => {

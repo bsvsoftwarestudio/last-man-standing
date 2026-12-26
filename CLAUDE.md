@@ -56,8 +56,9 @@ One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installab
 - `src/online/servers.js` holds the STUN servers and the TURN relay, whose values come from `.env.local`. PeerJS's built-in relays are dead. Test changes to connecting with `VITE_TURN_ONLY=1` as well: two browsers on one computer always connect directly and prove nothing about real networks.
 - The room creator's browser is host and referee, also while its page is hidden (`src/online/awake.js`). Clients send only inputs, each marked with the step it is for. Late or missing ones repeat the last, and count as let go after 15 steps.
 - Snapshots go out every 3 steps on a channel that may lose them. Events, joins and starts go on the reliable one.
-- `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` keeps it there. Own movement, bullets, grenades and lifts are shown at that time; other players about 100 ms behind the newest snapshot.
-- After every snapshot a client replays its own inputs through `moveBody` and `shoot`. New state that affects a player's own movement or shooting must go into `writeSnapshot`, and new events into `EVENTS` in `wire.js`.
+- `state.tick` on a client runs ahead of the host, so inputs arrive in time; `rate` and `setClock` keep it there. Own movement, shots, grenades and doors, and all lifts, are shown at that time. Everything of others is shown about 100 ms behind the newest snapshot, at its real speed; their events wait until then.
+- Clients report how far behind they see others. The host keeps it in `player.delay`, and `moveBullets` and `hurt` judge hits on that player by what they saw. It is 0 for the host and bots, which changes nothing.
+- After every snapshot a client replays its own inputs through `moveBody`, `shoot` and `throwGrenade`. New state that affects a player's own movement or shooting must go into `writeSnapshot`, and new events into `EVENTS` in `wire.js`.
 - Players must have the same `version`, because both sides run the same rules.
 - No pausing online, and no updates while in a room.
 

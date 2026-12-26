@@ -97,9 +97,10 @@ describe('items', () => {
   it('start with a few, never stack and never pass their limits', () => {
     const s = createState({ level: makeLevel(points), players: [{ id: 'a' }], seed: 3, countdown: 0 })
     const count = (kind) => s.pickups.filter((p) => p.kind === kind).length
-    expect(count('ammo')).toBe(items.ammo.atStart)
-    expect(count('health')).toBe(items.health.atStart)
-    expect(count('grenade') + count('machineGun')).toBe(0)
+    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) {
+      expect(count(kind)).toBe(items[kind].atStart)
+      expect(count(kind)).toBeGreaterThan(0)
+    }
     s.players[0].x = 300
     run(s, 12000)
     for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) expect(count(kind)).toBe(items[kind].max)
@@ -111,15 +112,6 @@ describe('items', () => {
     const spawned = run(s, 6000, {}, () => { s.pickups = [] }).filter((e) => e.type === 'itemSpawned')
     for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) {
       expect(spawned.filter((e) => e.pickup.kind === kind).length).toBeGreaterThan(1)
-    }
-  })
-
-  it('bring grenades and machine guns only after 30 seconds, and within a minute', () => {
-    for (let seed = 1; seed < 20; seed++) {
-      const s = makeState([200, 400], points, { seed })
-      let first = {}
-      run(s, 3600, {}, () => { for (const p of s.pickups) first[p.kind] ??= s.tick })
-      for (const kind of ['grenade', 'machineGun']) expect(first[kind]).toBeGreaterThanOrEqual(1800)
     }
   })
 
@@ -284,6 +276,50 @@ describe('bots', () => {
     const bots = s.players.map((p, i) => createBot(p.id, 'normal', i + 1))
     for (let i = 0; i < 3600 && s.phase === 'playing'; i++) step(s, Object.fromEntries(bots.map((b) => [b.id, botInput(b, s)])))
     expect(s.phase).toBe('over')
+  })
+})
+
+// Somebody playing over the internet, who sees everything 20 steps late.
+describe('a player who sees things late', () => {
+  const late = (xs, blocks) => {
+    const s = makeState(xs, blocks)
+    never(s)
+    s.players[1].delay = 20
+    return s
+  }
+
+  it('is hit when the bullet they see arrives, once', () => {
+    const [soon, later] = [makeState([200, 500]), late([200, 500])].map((s) => {
+      let at = null
+      const events = [...run(s, 1, { a: press('shoot') }), ...run(s, 120, {}, () => { if (s.players[1].health < 100) at ??= s.tick })]
+      expect(events.filter((e) => e.type === 'hit')).toHaveLength(1)
+      expect(s.bullets).toHaveLength(0)
+      return at
+    })
+    expect(later - soon).toBe(20)
+  })
+
+  it('is still hit just in front of a wall, and never behind one', () => {
+    const wall = [{ type: 'box', x: 520, y: FLOOR - 100, w: 40, h: 100 }]
+    for (const [x, hits] of [[500, 1], [600, 0]]) {
+      const s = late([200, x], wall)
+      const events = [...run(s, 1, { a: press('shoot') }), ...run(s, 120)]
+      expect(events.filter((e) => e.type === 'hit')).toHaveLength(hits)
+      expect(events.filter((e) => e.type === 'impact')).toHaveLength(1)
+      expect(s.bullets).toHaveLength(0)
+    }
+  })
+
+  it('is caught by the explosion they see, but by their own at once', () => {
+    for (const [owner, wait] of [['a', 20], ['b', 0]]) {
+      const s = late([200, 900])
+      s.grenades.push({ id: 5000, owner, x: 900, y: FLOOR, vx: 0, vy: 0, fuse: 1 })
+      run(s, 1 + wait - (wait ? 1 : 0))
+      expect(s.players[1].alive).toBe(wait > 0)
+      run(s, 1)
+      expect(s.players[1].alive).toBe(false)
+      expect(s.blasts).toHaveLength(0)
+    }
   })
 })
 

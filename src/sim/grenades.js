@@ -66,14 +66,25 @@ export function fly(g, geom, solids, tick) {
 }
 
 export function moveGrenades(state, geom, solids, events) {
+  for (const blast of state.blasts) {
+    hurt(state, blast, solids, events)
+    if (state.phase === 'over') return
+  }
   const kept = []
   for (const g of state.grenades) {
     fly(g, geom, solids, state.tick)
-    if (--g.fuse > 0) kept.push(g)
-    else explode(state, g, solids, events)
+    if (--g.fuse > 0) {
+      kept.push(g)
+      continue
+    }
+    events.push({ type: 'explosion', x: g.x, y: g.y, grenadeId: g.id })
+    const blast = { x: g.x, y: g.y, owner: g.owner, tick: state.tick, waiting: state.players.filter((p) => p.alive).map((p) => p.id) }
+    state.blasts.push(blast)
+    hurt(state, blast, solids, events)
     if (state.phase === 'over') return
   }
   state.grenades = kept
+  state.blasts = state.blasts.filter((blast) => blast.waiting.length)
 }
 
 // From the grenade to the nearest part of the body.
@@ -84,25 +95,28 @@ function gapTo(p, g) {
 }
 
 // Walls, floors and closed doors shield whoever is behind them. The nearest is hurt first,
-// so there is always one winner. The thrower is not spared.
-function explode(state, g, solids, events) {
-  events.push({ type: 'explosion', x: g.x, y: g.y, grenadeId: g.id })
+// so there is always one winner. The thrower is not spared. As with bullets, everybody is hurt by
+// where they are when they see it go off: throwers see their own grenades without any delay.
+function hurt(state, blast, solids, events) {
   const caught = []
-  for (const p of state.players) {
+  const due = (p) => state.tick >= blast.tick + (p.id === blast.owner ? 0 : p.delay)
+  const now = state.players.filter((p) => blast.waiting.includes(p.id) && due(p))
+  blast.waiting = blast.waiting.filter((id) => !now.some((p) => p.id === id))
+  for (const p of now) {
     if (!p.alive) continue
-    const dx = p.x - g.x
-    const dy = p.y - bodyHeight(p) / 2 - g.y
+    const dx = p.x - blast.x
+    const dy = p.y - bodyHeight(p) / 2 - blast.y
     const distance = Math.sqrt(dx * dx + dy * dy)
     if (distance >= G.radius) continue
-    const seen = [2, bodyHeight(p) / 2, bodyHeight(p) - 2].some((up) => lineIsClear(solids, g.x, g.y - 2, p.x, p.y - up))
+    const seen = [2, bodyHeight(p) / 2, bodyHeight(p) - 2].some((up) => lineIsClear(solids, blast.x, blast.y - 2, p.x, p.y - up))
     if (seen) caught.push({ p, distance })
   }
   caught.sort((a, b) => a.distance - b.distance)
   for (const { p, distance } of caught) {
-    const amount = gapTo(p, g) <= G.killRange
+    const amount = gapTo(p, blast) <= G.killRange
       ? p.health
       : Math.round(G.maxDamage + (G.minDamage - G.maxDamage) * (distance / G.radius))
-    damage(state, p, g.owner, amount, { part: 'blast', x: p.x, y: p.y - bodyHeight(p) / 2 }, events)
+    damage(state, p, blast.owner, amount, { part: 'blast', x: p.x, y: p.y - bodyHeight(p) / 2 }, events)
     if (state.phase === 'over') return
   }
 }

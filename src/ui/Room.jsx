@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { changeSettings, showRoom } from './actions.js'
 import { Difficulty } from './Settings.jsx'
-import { invite, leaveRoom, startOnline } from './online.js'
+import { connectionQuality, invite, leaveRoom, startOnline } from './online.js'
 import { useStore } from './store.js'
 
 const { maxPlayers, minPlayers } = CONFIG.match
@@ -19,6 +19,26 @@ function InviteButton({ code }) {
       <span className="note" role="status">{note}</span>
     </>
   )
+}
+
+// How good the connection to the host is, for everybody but the host.
+export function Quality() {
+  const [quality, setQuality] = useState(null)
+  useEffect(() => {
+    let gone = false
+    const look = async () => {
+      const now = await connectionQuality()
+      if (!gone) setQuality(now)
+    }
+    look()
+    const timer = setInterval(look, 2000)
+    return () => {
+      gone = true
+      clearInterval(timer)
+    }
+  }, [])
+  if (!quality) return null
+  return <p className="quiet quality">Connection to the host: {quality.ms} ms, {quality.relay ? 'through the relay' : 'direct'}</p>
 }
 
 export function Connecting() {
@@ -55,7 +75,12 @@ export function Room() {
               {bots > 0 && <Difficulty value={difficulty} />}
               <p className="quiet">The game runs on this device, so keep this page open. If you leave, the room closes.</p>
             </>
-          ) : <p role="status">Waiting for {members[0].name} to start the round.</p>}
+          ) : (
+            <>
+              <p role="status">Waiting for {members[0].name} to start the round.</p>
+              <Quality />
+            </>
+          )}
           <div className="buttons">
             {host && <button type="button" className="primary" disabled={total < minPlayers} onClick={startOnline}>Start round</button>}
             <button type="button" onClick={leaveRoom}>{host ? 'Close room' : 'Leave room'}</button>

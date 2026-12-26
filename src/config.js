@@ -76,13 +76,12 @@ export const CONFIG = {
   },
 
   // Items appear at random item points. every: average wait between them. max: how many can lie around.
-  // from: the first one appears at a random moment between these two times.
   items: {
     pickupRadius: 24,
     ammo: { amount: 20, atStart: 3, every: 600, max: 5 },
     health: { amount: 25, atStart: 2, every: 1200, max: 3 },
-    grenade: { amount: 2, atStart: 0, every: 1200, max: 2, from: [1800, 3600] },
-    machineGun: { amount: 40, atStart: 0, every: 1800, max: 1, from: [1800, 3600] },
+    grenade: { amount: 2, atStart: 1, every: 1200, max: 2 },
+    machineGun: { amount: 40, atStart: 1, every: 1800, max: 1 },
   },
 
   door: {
@@ -90,6 +89,10 @@ export const CONFIG = {
     openFor: 120, // closes after this if nobody goes through
     closeDelay: 12, // closes this soon after the doorway is clear again
     lockFor: 300, // then stays shut this long, giving whoever went through time to escape
+  },
+
+  net: {
+    maxDelay: 45, // steps: how far behind a player may see others and still have hits judged by what they saw
   },
 
   bots: {
