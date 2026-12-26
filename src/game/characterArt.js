@@ -3,6 +3,13 @@ export const FRAME = { w: 72, h: 56, scale: 2, footX: 34, footY: 51 }
 export const RUN_FRAMES = 8
 export const CRAWL_FRAMES = 6
 export const LIMP_LEVELS = 3 // 0 is a healthy walk
+
+// Every shot in the legs makes the limp worse. Anybody badly hurt limps too. Always a whole number,
+// because there is a set of pictures for each: a machine gun's bullet counts as half a wound.
+export function limpLevel({ legWounds, health }) {
+  const weak = health <= 20 ? 2 : health <= 40 ? 1 : 0
+  return Math.min(LIMP_LEVELS, Math.max(Math.ceil(legWounds), weak))
+}
 const COLUMNS = 8
 const TALL = [1.08, 42 / 36] // poses are drawn 36 px tall, then stretched to the real height
 

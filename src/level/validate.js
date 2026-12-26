@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js'
 import { bodyIsClear, getGeometry } from '../sim/collision.js'
 import { floorAt, getNavGraph, reachableFrom } from './navgraph.js'
-import { BLOCKS, LEVEL_FIELDS, TEXT_LIMITS } from './schema.js'
+import { BLOCKS, LEVEL_FIELDS, TEXT_LIMITS, THEMES } from './schema.js'
 
 const { world, level: LIMITS, player } = CONFIG
 
@@ -54,6 +54,9 @@ function checkShape(data, errors) {
     level[key] = value
   }
   if (typeof data.id === 'string' && !/^[a-z0-9-]+$/i.test(data.id)) error('The level\'s id may only contain letters, numbers and hyphens.')
+
+  level.theme = Object.hasOwn(data, 'theme') ? data.theme : THEMES[0]
+  if (!THEMES.includes(level.theme)) error(`The level's theme must be ${THEMES.join(', ')}.`)
 
   if (!Array.isArray(data.blocks)) {
     error('The level has no list of blocks.')
@@ -116,6 +119,11 @@ function checkLayout(level, errors) {
   const count = (...types) => level.blocks.filter((b) => types.includes(b.type)).length
   if (count('stairs', 'escalator') > LIMITS.maxSlopes) errors.push({ message: `The level has too many stairs and escalators. The limit is ${LIMITS.maxSlopes}.` })
   if (count('lift') > LIMITS.maxLifts) errors.push({ message: `The level has too many lifts. The limit is ${LIMITS.maxLifts}.` })
+  level.blocks.forEach((b, i) => {
+    if (b.type !== 'portal') return
+    const others = level.blocks.filter((o) => o !== b && o.type === 'portal' && o.pair === b.pair).length
+    if (others !== 1) errors.push({ message: `The portal at x ${b.x}, y ${b.y} needs exactly one other with pair ${b.pair}. It has ${others}.`, block: i })
+  })
   if (errors.length) return
 
   const graph = getNavGraph(level)

@@ -48,7 +48,7 @@ h2 { margin: 0; font-size: 1.6rem; }
 .row > label:first-child, legend { width: 84px; flex: none; color: var(--quiet); padding: 0; float: left; }
 .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
 .row output { width: 1.5ch; font-weight: 700; }
-input[type='text'] {
+input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
   background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
 }

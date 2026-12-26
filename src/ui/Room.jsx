@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { changeSettings, showRoom } from './actions.js'
-import { Difficulty } from './Settings.jsx'
-import { connectionQuality, invite, leaveRoom, startOnline } from './online.js'
+import { ArenaChoice, Difficulty } from './Settings.jsx'
+import { changeArena, connectionQuality, invite, leaveRoom, startOnline } from './online.js'
 import { useStore } from './store.js'
 
 const { maxPlayers, minPlayers } = CONFIG.match
@@ -52,7 +52,7 @@ export function Connecting() {
 }
 
 export function Room() {
-  const { code, host, playerId, members } = useStore((s) => s.room)
+  const { code, host, playerId, members, arena } = useStore((s) => s.room)
   const { onlineBots, difficulty } = useStore((s) => s.settings)
   const space = maxPlayers - members.length
   const bots = Math.min(onlineBots, space)
@@ -66,6 +66,7 @@ export function Room() {
           <div className="invite"><InviteButton code={code} /></div>
           {host ? (
             <>
+              <ArenaChoice onChange={changeArena} />
               <div className="row">
                 <label htmlFor="online-bots">Bots</label>
                 <input id="online-bots" type="range" min="0" max={Math.max(space, 1)} value={bots} disabled={!space}
@@ -78,6 +79,7 @@ export function Room() {
           ) : (
             <>
               <p role="status">Waiting for {members[0].name} to start the round.</p>
+              {arena && <p className="quiet">Arena: {arena}</p>}
               <Quality />
             </>
           )}

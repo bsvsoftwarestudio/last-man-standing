@@ -5,6 +5,7 @@ import { startUpdates, whatToResume } from './pwa/update.js'
 import { play } from './ui/actions.js'
 import { App } from './ui/App.jsx'
 import { createRoom, joinRoom } from './ui/online.js'
+import { getStore } from './ui/store.js'
 import './ui/styles.css'
 
 const root = createRoot(document.getElementById('root'))
@@ -20,4 +21,4 @@ if (resume === 'play') setTimeout(play)
 else if (resume === 'create') setTimeout(createRoom)
 else if (resume.startsWith('join:')) setTimeout(() => joinRoom(resume.slice(5)))
 startUpdates()
-loadBuiltIn() // gets the arena ready while the menu is open
+loadBuiltIn(getStore().settings.arena) // gets the arena ready while the menu is open

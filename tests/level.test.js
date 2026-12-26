@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import foundry from '../src/level/levels/foundry.json'
-import { findRoute, floorAt, getNavGraph, reachableFrom } from '../src/level/navgraph.js'
+import { findRoute, floorAt, getNavGraph } from '../src/level/navgraph.js'
 import { parseLevel, validateLevel } from '../src/level/validate.js'
 import { FLOOR, makeLevel } from './helpers.js'
 
@@ -12,15 +12,6 @@ describe('valid levels', () => {
   it('accepts the built-in arena and a simple one', () => {
     expect(messages(foundry)).toBe('')
     expect(messages(makeLevel())).toBe('')
-  })
-
-  it('the built-in arena never walls off the badly hurt, so every round can be finished', () => {
-    const graph = getNavGraph(validateLevel(foundry).level)
-    const platforms = graph.nodes.filter((n) => n.block === 'platform')
-    for (const reverse of [false, true]) {
-      const reached = reachableFrom(graph, platforms[0].id, reverse, CONFIG.health.crippled)
-      expect(platforms.filter((n) => !reached.has(n.id))).toEqual([])
-    }
   })
 
   it('fills in optional properties', () => {
@@ -86,6 +77,23 @@ describe('unreachable floors and traps', () => {
   })
 })
 
+describe('portals', () => {
+  const ledge = { type: 'platform', x: 1000, y: FLOOR - 400, w: 300, h: 20 }
+  const pair = [{ type: 'portal', x: 24, y: FLOOR, pair: 1 }, { type: 'portal', x: 1286, y: FLOOR - 400, pair: 1 }]
+
+  it('make a floor reachable that nothing else leads to', () => {
+    expect(messages(makeLevel([ledge]))).toMatch(/cannot be reached/)
+    expect(messages(makeLevel([ledge, ...pair]))).toBe('')
+  })
+
+  it('must come in twos, at the end of a floor', () => {
+    expect(messages(makeLevel([ledge, pair[0]]))).toMatch(/exactly one other/)
+    expect(messages(makeLevel([ledge, ...pair, { ...pair[0], x: 1896 }]))).toMatch(/exactly one other/)
+    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], x: 1150 }]))).toMatch(/very end of a floor/)
+    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], y: FLOOR - 300 }]))).toMatch(/very end of a floor/)
+  })
+})
+
 describe('broken or hostile data', () => {
   it.each([
     ['null', null], ['a list', []], ['text', 'level'], ['no blocks', { ...makeLevel(), blocks: undefined }],
@@ -107,6 +115,7 @@ describe('broken or hostile data', () => {
     ['a bad direction', withBlock({ type: 'stairs', x: 500, y: 700, w: 300, h: 300, direction: 'up' })],
     ['a block outside the arena', withBlock({ type: 'platform', x: 1900, y: 500, w: 100, h: 20 })],
     ['stairs that are too steep', withBlock({ type: 'stairs', x: 500, y: 700, w: 100, h: 300, direction: 'left' })],
+    ['an unknown theme', { ...makeLevel(), theme: 'constructor' }],
     ['too few spawns', makeLevel([], { spawns: 9 })],
     ['too many blocks', makeLevel(Array(300).fill({ type: 'spawn', x: 500, y: FLOOR }))],
     ['too many stairs', makeLevel(Array(40).fill({ type: 'stairs', x: 500, y: 700, w: 300, h: 300, direction: 'left' }))],

@@ -81,7 +81,7 @@ export function step(state, inputsByPlayerId) {
     p.interactHeld = !!input.interact
 
     const move = moveBody(p, input, geom, activeSolids(geom, state.doors), state.tick)
-    if (move) events.push({ type: move, playerId: p.id, x: p.x, y: p.y })
+    if (move) events.push(moveEvent(move, p.id, p))
 
     swapGun(p, input.swap)
     if (input.shoot) shoot(state, p, !p.shootHeld, events)
@@ -100,6 +100,9 @@ export function step(state, inputsByPlayerId) {
   }
   return events
 }
+
+// For a portal, `portal` is the one they came out of.
+export const moveEvent = (type, playerId, { x, y, portal }) => ({ type, playerId, x, y, ...(type === 'portal' && { portal }) })
 
 // For somebody who leaves mid-round.
 export function removePlayer(state, playerId) {

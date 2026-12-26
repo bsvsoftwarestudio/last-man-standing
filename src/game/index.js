@@ -18,12 +18,12 @@ const OUTRO_STEPS = 100 // time to see the last hit before the results
 const PIXELS = Math.min(2, window.devicePixelRatio || 1)
 
 let game = null
+let booted = null
 let session = null
 let stopTicking = null
 
 function getGame(parent) {
-  if (game) return Promise.resolve(game)
-  return new Promise((resolve) => {
+  booted ??= new Promise((resolve) => {
     game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
@@ -45,6 +45,7 @@ function getGame(parent) {
       }).observe(parent)
     }
   })
+  return booted
 }
 
 // Ctrl switches guns and W jumps, but together they close the tab, which a page cannot prevent. So ask first.

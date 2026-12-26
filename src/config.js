@@ -64,7 +64,7 @@ export const CONFIG = {
   // `near`, falling to the weakest at `far`.
   shotgun: {
     cooldown: 45,
-    maxRounds: 2,
+    maxRounds: 6,
     near: 70,
     far: 420,
     bodyDamage: [80, 8],
@@ -105,6 +105,9 @@ export const CONFIG = {
     closeDelay: 12, // closes this soon after the doorway is clear again
     lockFor: 300, // then stays shut this long, giving whoever went through time to escape
   },
+
+  // Whoever comes this near to a portal, across and above its foot, comes out of the other one.
+  portal: { reach: 12, height: 40 },
 
   net: {
     maxDelay: 45, // steps: how far behind a player may see others and still have hits judged by what they saw

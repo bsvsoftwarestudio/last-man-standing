@@ -9,14 +9,21 @@ export function getGeometry(level) {
   if (geom) return geom
   const of = (...types) => level.blocks.filter((b) => types.includes(b.type))
   const { width, height } = CONFIG.world
+  // The bottom of the world is always solid, so nobody can fall out of any level.
+  const solids = [...of('platform', 'box'), { type: 'ground', x: 0, y: height, w: width, h: 40 }]
   geom = {
-    // The bottom of the world is always solid, so nobody can fall out of any level.
-    solids: [...of('platform', 'box'), { type: 'ground', x: 0, y: height, w: width, h: 40 }],
+    solids,
     slopes: of('stairs', 'escalator'),
     lifts: of('lift'),
     doors: of('door').map((d) => ({ ...d, w: CONFIG.door.width })),
     spawns: of('spawn'),
     itemPoints: of('ammo'),
+    portalBlocks: of('portal'),
+    // `to` is the portal it leads to, `floor` the solid it stands on.
+    portals: of('portal').map((p, i, all) => ({
+      ...p, to: all.findIndex((o, k) => k !== i && o.pair === p.pair),
+      floor: solids.findIndex((s) => s.y === p.y && p.x >= s.x && p.x <= s.x + s.w),
+    })),
   }
   cache.set(level, geom)
   return geom
