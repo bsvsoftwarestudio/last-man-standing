@@ -8,7 +8,7 @@ import { LOOKS } from './themes.js'
 export function drawArena(ctx, geom, theme) {
   const look = LOOKS[theme]
   look.backdrop(ctx, geom)
-  for (const lift of geom.lifts) drawShaft(ctx, lift, look)
+  for (const shaft of geom.shafts) drawShaft(ctx, shaft, look)
   const platforms = geom.solids.filter((s) => s.type === 'platform')
   for (const p of platforms) castShadow(ctx, p)
   for (const s of geom.slopes) drawSlope(ctx, s, look)
@@ -27,7 +27,7 @@ function castShadow(ctx, { x, y, w, h }) {
   ctx.restore()
 }
 
-function drawShaft(ctx, { x, y, w, travel }, look) {
+function drawShaft(ctx, { x, y, w, travel, loop, direction }, look) {
   const top = y - 50
   ctx.fillStyle = 'rgba(6,10,20,0.5)'
   ctx.fillRect(x + 4, top, w - 8, travel + 50)
@@ -36,6 +36,15 @@ function drawShaft(ctx, { x, y, w, travel }, look) {
     ctx.fillRect(rail, top, 4, travel + 50)
     ctx.fillStyle = 'rgba(255,255,255,0.2)'
     ctx.fillRect(rail, top, 1, travel + 50)
+  }
+  if (!loop) return
+  // Arrows show which way a one-way lift goes.
+  const way = direction === 'up' ? -1 : 1
+  ctx.strokeStyle = 'rgba(255,255,255,0.13)'
+  ctx.lineWidth = 6
+  for (let at = y + 40; at < y + travel - 20; at += 60) {
+    line(ctx, x + w / 2 - 14, at - way * 7, x + w / 2, at + way * 7)
+    line(ctx, x + w / 2 + 14, at - way * 7, x + w / 2, at + way * 7)
   }
 }
 

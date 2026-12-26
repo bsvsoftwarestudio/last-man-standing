@@ -3,11 +3,17 @@ import { bodyHeight, reachHalf } from './collision.js'
 
 // Lift position depends only on the step count, so every computer agrees on it.
 // Cycle: wait at the bottom, rise, wait at the top, descend.
+// The platforms of a one-way lift never wait, and start again as soon as they arrive.
 export function liftPeriod(lift) {
+  if (lift.loop) return lift.travel / lift.speed
   return 2 * (Math.ceil(lift.travel / lift.speed) + lift.pause)
 }
 
 export function liftY(lift, tick) {
+  if (lift.loop) {
+    const along = (((tick * lift.speed + lift.offset) % lift.travel) + lift.travel) % lift.travel
+    return lift.direction === 'up' ? lift.y + lift.travel - along : lift.y + along
+  }
   const move = Math.ceil(lift.travel / lift.speed)
   const half = move + lift.pause
   const period = half * 2
@@ -18,6 +24,12 @@ export function liftY(lift, tick) {
   if (t < half) return Math.max(lift.y, bottom - (t - lift.pause) * lift.speed)
   if (t < half + lift.pause) return lift.y
   return Math.min(bottom, lift.y + (t - half - lift.pause) * lift.speed)
+}
+
+// How far it moved in this step. Going back to the start is not moving: nobody is taken along.
+export function liftMove(lift, tick) {
+  const move = liftY(lift, tick) - liftY(lift, tick - 1)
+  return Math.abs(move) > lift.speed * 2 ? 0 : move
 }
 
 // Sideways carry of an escalator; positive is right.

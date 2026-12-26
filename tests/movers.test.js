@@ -1,10 +1,59 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import { SUPPORT } from '../src/sim/movement.js'
-import { liftPeriod, liftY } from '../src/sim/movers.js'
-import { FLOOR, makeState, press, run, typesOf } from './helpers.js'
+import { liftMove, liftPeriod, liftY } from '../src/sim/movers.js'
+import { getGeometry } from '../src/sim/collision.js'
+import { findRoute, floorAt, getNavGraph } from '../src/level/navgraph.js'
+import { FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
 const lift = { type: 'lift', x: 160, y: FLOOR - 300, w: 80, travel: 300, speed: 1.5, pause: 60, direction: 'up' }
+
+describe('one-way lifts', () => {
+  const loop = { type: 'lift', x: 160, y: FLOOR - 400, w: 80, travel: 400, speed: 1, cars: 4, direction: 'up' }
+  const landing = { type: 'platform', x: 240, y: FLOOR - 200, w: 200, h: 20 }
+
+  it.each(['up', 'down'])('have evenly spaced platforms that only ever go %s', (direction) => {
+    const { lifts } = getGeometry(makeLevel([{ ...loop, direction }]))
+    expect(lifts).toHaveLength(4)
+    for (let t = 0; t < 900; t++) {
+      const ys = lifts.map((l) => liftY(l, t)).sort((a, b) => a - b)
+      for (const [i, y] of ys.slice(1).entries()) expect(y - ys[i]).toBeCloseTo(100, 6)
+      for (const l of lifts) expect([0, direction === 'up' ? -1 : 1]).toContain(Math.round(liftMove(l, t) * 1e6) / 1e6)
+    }
+  })
+
+  it('carry a rider up, and never take anybody back down with them', () => {
+    const s = makeState([200, 1800], [loop])
+    const [p] = s.players
+    let highest = FLOOR
+    let before = p.y
+    run(s, 1500, {}, () => {
+      expect(Math.abs(p.y - before)).toBeLessThan(15) // falls onto the next one at worst
+      before = p.y
+      highest = Math.min(highest, p.y)
+    })
+    expect(highest).toBeLessThan(FLOOR - 390)
+  })
+
+  it('put a rider down safely at the bottom, and catch nobody who is not on them', () => {
+    const s = makeState([200, 1800], [{ ...loop, direction: 'down' }])
+    const [p] = s.players
+    Object.assign(p, { y: FLOOR - 380, grounded: false })
+    run(s, 600, { a: press('down') }, () => expect(p.y).toBeGreaterThan(FLOOR - 381)) // lying down on it is safe too
+    expect(p).toMatchObject({ y: FLOOR, grounded: true })
+    run(s, 600, {}, () => expect(p.y).toBe(FLOOR))
+  })
+
+  it('are never planned against their direction', () => {
+    const route = (direction, from, to) => {
+      const graph = getNavGraph(makeLevel([{ ...loop, direction }, landing]))
+      return findRoute(graph, floorAt(graph, 300, from).id, 300, floorAt(graph, 300, to).id, 300)?.links.map((l) => l.type)
+    }
+    expect(route('up', FLOOR, FLOOR - 200)).toEqual(['board', 'ride', 'alight'])
+    expect(route('up', FLOOR - 200, FLOOR)).not.toContain('board')
+    expect(route('down', FLOOR, FLOOR - 200)).toBeUndefined()
+  })
+})
 
 describe('lifts', () => {
   it('follow the step count alone and never jump', () => {

@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js'
 import { bodyHeight, lineIsClear, reachHalf, slopeY } from './collision.js'
 import { damage } from './combat.js'
-import { liftY } from './movers.js'
+import { liftMove, liftY } from './movers.js'
 
 const G = CONFIG.grenade
 
@@ -59,7 +59,7 @@ export function fly(g, geom, solids, tick) {
     }
     for (const l of geom.lifts) {
       const now = liftY(l, tick)
-      if (g.x > l.x && g.x < l.x + l.w && before <= liftY(l, tick - 1) + 1 && g.y >= now) top = Math.min(top, now)
+      if (g.x > l.x && g.x < l.x + l.w && before <= now - liftMove(l, tick) + 1 && g.y >= now) top = Math.min(top, now)
     }
   }
   if (top < Infinity) bounceUp(g, top)

@@ -11,10 +11,19 @@ export function getGeometry(level) {
   const { width, height } = CONFIG.world
   // The bottom of the world is always solid, so nobody can fall out of any level.
   const solids = [...of('platform', 'box'), { type: 'ground', x: 0, y: height, w: width, h: 40 }]
+  // Every platform of a one-way lift is a lift of its own, `offset` along. `shafts` says which belong together.
+  const lifts = []
+  const shafts = of('lift').map((block) => {
+    const count = block.cars ?? 1
+    const cars = Array.from({ length: count }, (_, k) => lifts.length + k)
+    for (let k = 0; k < count; k++) lifts.push({ ...block, loop: count > 1, offset: (k * block.travel) / count })
+    return { ...block, block, cars, loop: count > 1 }
+  })
   geom = {
     solids,
     slopes: of('stairs', 'escalator'),
-    lifts: of('lift'),
+    lifts,
+    shafts,
     doors: of('door').map((d) => ({ ...d, w: CONFIG.door.width })),
     spawns: of('spawn'),
     itemPoints: of('ammo'),

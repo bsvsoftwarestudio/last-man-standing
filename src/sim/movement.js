@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js'
 import { bodyHeight, bodyIsClear, bodyOverlaps, slopeY } from './collision.js'
-import { escalatorDx, liftY } from './movers.js'
+import { escalatorDx, liftMove, liftY } from './movers.js'
 
 const P = CONFIG.player
 const HALF = P.width / 2
@@ -61,7 +61,7 @@ function moveX(body, dx, solids) {
 function ride(body, geom, solids, tick) {
   if (body.support === SUPPORT.LIFT) {
     const lift = geom.lifts[body.supportIndex]
-    const y = body.y + liftY(lift, tick) - liftY(lift, tick - 1)
+    const y = body.y + liftMove(lift, tick)
     if (bodyIsClear(solids, body.x, y, bodyHeight(body))) body.y = y
   } else if (body.support === SUPPORT.SLOPE) {
     moveX(body, escalatorDx(geom.slopes[body.supportIndex]), solids)
@@ -93,7 +93,7 @@ function findFooting(body, geom, solids, down, tick) {
     if (body.support === SUPPORT.LIFT) {
       const l = geom.lifts[body.supportIndex]
       const y = liftY(l, tick)
-      if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && (!best || y < best.y - EPS)) offer(y, SUPPORT.LIFT, body.supportIndex)
+      if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && y >= body.y - P.stepUp && (!best || y < best.y - EPS)) offer(y, SUPPORT.LIFT, body.supportIndex)
     }
     return best
   }
@@ -102,6 +102,8 @@ function findFooting(body, geom, solids, down, tick) {
     if (y !== null && y >= body.y - P.slopeCatch) offer(y, SUPPORT.SLOPE, i)
   })
   geom.lifts.forEach((l, i) => {
+    // Whoever stands where a one-way lift ends is not picked up just to be put down again.
+    if (l.loop && l.direction === 'down' && body.support === SUPPORT.SOLID && Math.abs(l.y + l.travel - body.y) <= P.stepUp) return
     const y = liftY(l, tick)
     if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && y >= body.y - P.stepUp) offer(y, SUPPORT.LIFT, i)
   })
@@ -139,7 +141,8 @@ function fall(body, geom, solids, down, tick, before) {
     })
     geom.lifts.forEach((l, i) => {
       if (body.x + HALF > l.x && body.x - HALF < l.x + l.w) {
-        offer(liftY(l, tick - 1), liftY(l, tick), SUPPORT.LIFT, i)
+        const now = liftY(l, tick)
+        offer(now - liftMove(l, tick), now, SUPPORT.LIFT, i)
       }
     })
   }

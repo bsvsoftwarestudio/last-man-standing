@@ -97,55 +97,25 @@ function crate(ctx, { x, y, w, h }) {
   line(ctx, x + 5, y + 10, x + w - 5, y + h - 6)
 }
 
-const SHOPS = [['BOOKS', '#d98b4a'], ['SHOES', '#c95f8d'], ['TOYS', '#4fae8b'], ['CAFE', '#c9a24a'], ['MUSIC', '#7a72d6'], ['GAMES', '#4d9bd0'], ['SPORT', '#cf6552']]
-
-// A row of lit shop windows behind every wide floor.
+// Plain on purpose: one dark colour, with the outlines of shop fronts only just showing.
 function mall(ctx, geom) {
-  sky(ctx, ['#3d3450', '#2c2740', '#1d1a2d'])
-  // The glass roof
-  ctx.strokeStyle = 'rgba(190,205,255,0.16)'
-  ctx.lineWidth = 3
-  for (let x = -200; x < W + 200; x += 120) {
-    line(ctx, x, 0, x + (W / 2 - x) * 0.22, 130)
-    line(ctx, x, 0, x + 60 + (W / 2 - x) * 0.22, 130)
-  }
-  line(ctx, 0, 130, W, 130)
+  sky(ctx, ['#2b303b', '#22262f', '#1a1d25'])
+  ctx.fillStyle = 'rgba(255,255,255,0.022)'
+  for (let x = 60; x < W; x += 300) ctx.fillRect(x, 0, 34, H)
   for (const floor of wideFloors(geom)) {
-    const count = Math.floor(floor.w / 150)
+    const count = Math.floor(floor.w / 140)
     const width = floor.w / count
     for (let i = 0; i < count; i++) {
-      const x = floor.x + i * width + 8
-      const y = floor.y - 124
-      const w = width - 16
-      const [name, color] = SHOPS[Math.floor(scatter(x + floor.y * 3) * SHOPS.length)]
-      ctx.fillStyle = '#201b30'
-      ctx.fillRect(x, y, w, 124)
-      ctx.fillStyle = gradient(ctx, y + 30, floor.y, ['rgba(255,214,150,0.34)', 'rgba(255,190,120,0.10)'])
-      ctx.fillRect(x + 6, y + 30, w - 12, 94)
-      // Goods on the shelves
-      ctx.globalAlpha = 0.22
-      for (let k = 0; k < 9; k++) {
-        ctx.fillStyle = k % 2 ? color : '#e8d9c0'
-        const size = 8 + scatter(x + k * 31) * 12
-        ctx.fillRect(x + 14 + (k % 5) * ((w - 34) / 5), y + (k < 5 ? 62 : 94) - size, 10, size)
-      }
-      ctx.globalAlpha = 0.5
-      ctx.fillStyle = color
-      ctx.fillRect(x, y, w, 24)
-      ctx.globalAlpha = 0.75
-      ctx.fillStyle = '#fff4dc'
-      ctx.font = '800 15px system-ui, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(name, x + w / 2, y + 17)
-      ctx.globalAlpha = 1
-      // A striped awning
-      for (let k = 0; k * 14 < w; k++) {
-        ctx.fillStyle = k % 2 ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.18)'
-        ctx.fillRect(x + k * 14, y + 24, Math.min(14, w - k * 14), 9)
-      }
+      const [x, y, w] = [floor.x + i * width + 14, floor.y - 112, width - 28]
+      ctx.fillStyle = 'rgba(200,215,240,0.035)'
+      ctx.fillRect(x, y, w, 112)
+      ctx.strokeStyle = 'rgba(200,215,240,0.075)'
+      ctx.lineWidth = 2
+      ctx.strokeRect(x, y, w, 112)
+      line(ctx, x, y + 20, x + w, y + 20)
     }
   }
-  darken(ctx, '16,12,28', 0.12, 0.5)
+  darken(ctx, '10,12,18', 0.05, 0.4)
 }
 
 function park(ctx) {
@@ -308,29 +278,19 @@ export const LOOKS = {
   mall: {
     ...FOUNDRY,
     backdrop: mall,
-    // A glass balustrade's gold edge
-    trim(ctx, { x, y, w }) {
-      ctx.fillStyle = '#d9b36a'
-      ctx.fillRect(x, y + FRONT + 3, w, 2.5)
-    },
+    trim() {},
     decorate(ctx, { x, y, w, h }) {
-      if (h > 30) { // a wrapped present
-        ctx.fillStyle = '#ffe3a3'
-        ctx.fillRect(x + w / 2 - 4, y + FRONT, 8, h - FRONT)
-        ctx.fillRect(x, y + h / 2, w, 6)
-        return
-      }
-      // A planter
-      for (let i = x + 6; i < x + w - 2; i += 8) disc(ctx, i, y - 3 - scatter(i) * 5, 6, i % 3 ? '#4c9a5b' : '#6fbb6a')
+      ctx.fillStyle = 'rgba(20,24,32,0.35)'
+      ctx.fillRect(x + 5, y + FRONT + 5, w - 10, h - FRONT - 9)
     },
-    floor: { top: ['#efe6da', '#cbbfb4'], front: ['#8f8296', '#564b63'], side: '#453b52' },
-    ground: { top: ['#e6dccf', '#bfb2a8'], front: ['#6d6177', '#332b40'], side: '#332b40' },
-    box: { top: ['#e58a8f', '#c8626b'], front: ['#b04b58', '#7d2f3d'], side: '#5f2330' },
-    beam: '#4a4058',
-    step: ['#e4d8c8', '#8c7f92'],
-    handrail: '#7fe0ff',
-    rail: '#d9b36a',
-    around: { earth: 0x332b40, line: 0x281f34, wall: 0x453b52, edge: 0xd9b36a },
+    floor: { top: ['#c3c9d4', '#a2a9b7'], front: ['#6a7180', '#434957'], side: '#383e4a' },
+    ground: { top: ['#b4bac6', '#949baa'], front: ['#4a505e', '#262a34'], side: '#262a34' },
+    box: { top: ['#b9a88c', '#9d8c71'], front: ['#83745d', '#5d5242'], side: '#4a4134' },
+    beam: '#353b47',
+    step: ['#b7bdc9', '#697080'],
+    handrail: '#8fa3bd',
+    rail: '#7b8496',
+    around: { earth: 0x262a34, line: 0x1e222a, wall: 0x383e4a, edge: 0xa2a9b7 },
   },
   park: {
     ...FOUNDRY,
