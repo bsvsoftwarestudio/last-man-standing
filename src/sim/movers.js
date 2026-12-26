@@ -3,7 +3,7 @@ import { bodyHeight, reachHalf } from './collision.js'
 
 // Lift position depends only on the step count, so every computer agrees on it.
 // Cycle: wait at the bottom, rise, wait at the top, descend.
-// The platforms of a one-way lift never wait, and start again as soon as they arrive.
+// The platforms of a one-way lift only go up. They never wait, and start again as soon as they arrive.
 export function liftPeriod(lift) {
   if (lift.loop) return lift.travel / lift.speed
   return 2 * (Math.ceil(lift.travel / lift.speed) + lift.pause)
@@ -12,7 +12,7 @@ export function liftPeriod(lift) {
 export function liftY(lift, tick) {
   if (lift.loop) {
     const along = (((tick * lift.speed + lift.offset) % lift.travel) + lift.travel) % lift.travel
-    return lift.direction === 'up' ? lift.y + lift.travel - along : lift.y + along
+    return lift.y + lift.travel - along
   }
   const move = Math.ceil(lift.travel / lift.speed)
   const half = move + lift.pause

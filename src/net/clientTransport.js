@@ -30,9 +30,9 @@ const NOTHING = Object.freeze(emptyInput())
 const lerp = (a, b, t) => a + (b - a) * t
 
 /** @returns {import('./transport.js').Transport} */
-export function createClientTransport({ playerId, players, level, round, countdown, link }) {
+export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards }) {
   const geom = getGeometry(level)
-  const state = createState({ level, players, countdown })
+  const state = createState({ level, players, countdown, fallDamage, hazards })
   state.pickups = []
   const index = players.findIndex((p) => p.id === playerId)
   const me = state.players[index]

@@ -60,6 +60,38 @@ export function ArenaChoice({ onChange }) {
   )
 }
 
+function OnOff({ setting, label, about, onChange }) {
+  const on = useStore((s) => s.settings[setting])
+  const choose = (value) => {
+    changeSettings({ [setting]: value })
+    onChange?.()
+  }
+  return (
+    <div className="on-off">
+      <fieldset className="row">
+        <legend>{label}</legend>
+        {[false, true].map((value) => (
+          <label key={String(value)} className="choice">
+            <input type="radio" name={setting} checked={on === value} onChange={() => choose(value)} />
+            <span>{value ? 'On' : 'Off'}</span>
+          </label>
+        ))}
+      </fieldset>
+      {about && <p className="quiet">{about}</p>}
+    </div>
+  )
+}
+
+// What can make a round more dangerous. In a room, whoever opened it decides for everybody.
+export function Dangers({ explain, onChange }) {
+  return (
+    <>
+      <OnOff setting="fallDamage" label="Fall damage" about={explain && 'Falling two floors or more hurts. From very high it is deadly.'} onChange={onChange} />
+      <OnOff setting="hazards" label="Arena hazards" about={explain && 'Each arena has dangers of its own. They light up red before they strike.'} onChange={onChange} />
+    </>
+  )
+}
+
 export function SoundSettings() {
   const { volume, muted } = useStore((s) => s.settings)
   return (

@@ -25,6 +25,9 @@ function parse(text, limit) {
 
 const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, NAME_LENGTH).join('').trim() : '')
 
+// What the room's creator can turn on for everybody.
+const cleanRules = (rules) => ({ fallDamage: rules?.fallDamage === true, hazards: rules?.hazards === true })
+
 // Everybody's name is different, and nobody is called "You": that is the setting's starting value.
 function uniqueName(wanted, members, number) {
   const taken = members.map((m) => m.name.toLowerCase())
@@ -46,9 +49,10 @@ export const withColors = (players) => players.map((p) => ({ ...p, color: PLAYER
 
 // The room creator's side.
 // onChange(members): somebody came or went.
-export function createHostRoom({ version, name, level, onChange }) {
+export function createHostRoom({ version, name, level, rules, onChange }) {
   const members = [{ id: HOST_ID, name: uniqueName(name, [], 1), color: 0 }]
   const links = new Map()
+  let current = cleanRules(rules)
   let levelText = JSON.stringify(level)
   let nextNumber = 2
   let round = 0
@@ -56,7 +60,7 @@ export function createHostRoom({ version, name, level, onChange }) {
 
   const tell = (link, message) => link.send(JSON.stringify(message))
   function changed() {
-    for (const link of links.values()) tell(link, { t: 'room', members })
+    for (const link of links.values()) tell(link, { t: 'room', members, rules: current })
     onChange([...members])
   }
 
@@ -111,15 +115,20 @@ export function createHostRoom({ version, name, level, onChange }) {
       levelText = JSON.stringify(level)
       for (const link of links.values()) tell(link, { t: 'level', level: levelText })
     },
+    // { fallDamage, hazards }, from the next round on.
+    setRules(next) {
+      current = cleanRules(next)
+      changed()
+    },
     // Starts a round for everybody here. Returns what this browser needs to play it, or null if there are too few.
     start({ bots, difficulty, seed }) {
       const players = addBots(members, bots, difficulty)
       if (players.length < minPlayers) return null
       transport?.close()
       round = (round + 1) % 256
-      transport = createHostTransport({ playerId: HOST_ID, links, round, level, players: withColors(players), seed, countdown: COUNTDOWN })
+      transport = createHostTransport({ playerId: HOST_ID, links, round, level, players: withColors(players), seed, countdown: COUNTDOWN, ...current })
       const list = players.map(({ id, name, color }) => ({ id, name, color }))
-      for (const link of links.values()) tell(link, { t: 'start', round, countdown: COUNTDOWN, players: list })
+      for (const link of links.values()) tell(link, { t: 'start', round, countdown: COUNTDOWN, players: list, rules: current })
       return { transport, players: withColors(players) }
     },
     close() {
@@ -138,7 +147,7 @@ function cleanPlayers(list) {
 }
 
 // Everybody else's side.
-// onRoom(members, playerId), onStart({ transport, players }) once the round can be drawn,
+// onRoom(members, playerId, rules), onStart({ transport, players }) once the round can be drawn,
 // onLevel(level): the arena of the next round.
 // checkLevel(text, done): calls done with what parseLevel says of the text, now or later.
 // onEnd(reason): 'version' | 'full' | 'level' | 'gone', with the room's version.
@@ -182,17 +191,17 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLe
     level(message) {
       if (playerId) changeLevel(message.level)
     },
-    room({ members }) {
+    room({ members, rules }) {
       const clean = cleanPlayers(members)
-      if (playerId && clean) onRoom(clean, playerId)
+      if (playerId && clean) onRoom(clean, playerId, cleanRules(rules))
     },
-    start({ round, countdown, players }) {
+    start({ round, countdown, players, rules }) {
       const list = cleanPlayers(players)
       if (!level || !list?.some((p) => p.id === playerId) || list.length < minPlayers) return
       if (!Number.isInteger(round) || !Number.isInteger(countdown) || countdown < 0 || countdown > 600) return
       transport?.close()
       const colored = withColors(list)
-      transport = createClientTransport({ playerId, players: colored, level, round, countdown, link })
+      transport = createClientTransport({ playerId, players: colored, level, round, countdown, link, ...cleanRules(rules) })
       waiting = { transport, players: colored }
     },
     events: (message) => transport?.receiveEvents(message),

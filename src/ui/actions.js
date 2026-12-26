@@ -2,7 +2,7 @@
 import { loadBuiltIn } from '../game/levels.js'
 import { setSound, unlockSound } from '../game/sounds.js'
 import { enterFullscreen, view } from '../game/view.js'
-import { applyTuning, loadTuning, resetTuning } from '../game/tuning.js'
+import { applyTuning, loadTuning, resetTuning, SHOW_TUNING } from '../game/tuning.js'
 import { createLocalTransport } from '../net/localTransport.js'
 import { addBots, withColors } from '../net/room.js'
 import { enterMenu, updateBeforeRound } from '../pwa/update.js'
@@ -57,12 +57,12 @@ async function start(practice) {
   const level = await loadBuiltIn(getStore().settings.arena)
   if (mine !== latest) return
   resetTuning()
-  const { name, bots, difficulty } = getStore().settings
+  const { name, bots, difficulty, fallDamage, hazards } = getStore().settings
   const you = { id: PLAYER_ID, name: name.trim() || 'You', color: 0 }
   const players = withColors(addBots([you], practice ? 0 : bots, difficulty))
   return playRound({
     transport: createLocalTransport({
-      playerId: PLAYER_ID, level, players, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
+      playerId: PLAYER_ID, level, players, fallDamage, hazards, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
     }),
     players,
     practice,
@@ -90,7 +90,7 @@ export async function playRound({ transport, players, practice = false }) {
     })
     if (mine !== latest) return
     // After the level has been checked against the real values.
-    if (practice) applyTuning(loadTuning())
+    if (practice && SHOW_TUNING) applyTuning(loadTuning())
     setStore({ screen: 'playing' })
   } catch (error) {
     console.error(error)
@@ -100,9 +100,9 @@ export async function playRound({ transport, players, practice = false }) {
   }
 }
 
-function addToFeed({ playerId, by }) {
+function addToFeed({ playerId, by, cause }) {
   const id = ++feedId
-  setStore({ feed: [...getStore().feed, { id, playerId, by }].slice(-4) })
+  setStore({ feed: [...getStore().feed, { id, playerId, by, cause }].slice(-4) })
   setTimeout(() => setStore({ feed: getStore().feed.filter((e) => e.id !== id) }), FEED_TIME)
 }
 

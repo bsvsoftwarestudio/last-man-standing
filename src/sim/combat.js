@@ -50,13 +50,14 @@ export function shoot(state, player, pressed, events) {
   events.push({ type: 'shot', playerId: player.id, bullet: { ...bullet } })
 }
 
-export function eliminate(state, player, byId, events) {
+// byId is null when nobody did it. Then cause is 'fall' or 'hazard', or null for somebody who left.
+export function eliminate(state, player, byId, events, cause = null) {
   dropItems(state, player)
   player.alive = false
   player.health = 0
   player.place = state.players.filter((p) => p.alive).length + 1
   player.eliminatedBy = byId
-  events.push({ type: 'eliminated', playerId: player.id, by: byId, x: player.x, y: player.y })
+  events.push({ type: 'eliminated', playerId: player.id, by: byId, cause, x: player.x, y: player.y })
 }
 
 // Bullets are resolved in the order they were fired. When two would eliminate the last
@@ -143,7 +144,7 @@ export function damage(state, victim, byId, amount, about, events) {
   if (victim.health > 0) return
   const killer = state.players.find((p) => p.id === byId)
   if (killer && killer !== victim) killer.kills++
-  eliminate(state, victim, byId, events)
+  eliminate(state, victim, byId, events, ['fall', 'hazard'].includes(about.part) ? about.part : null)
   checkWinner(state, events)
 }
 

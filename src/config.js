@@ -39,6 +39,19 @@ export const CONFIG = {
     minJumpHeightFactor: 0.35, // must still clear a half-height box (22)
   },
 
+  // Only in rounds with fall damage. Measured from the highest point of the fall.
+  fall: {
+    safe: 260, // no harm up to here: a jump down from one floor to the next
+    deadly: 600, // from here on nobody survives
+  },
+
+  // Only in rounds with arena hazards. Each burst or fall hurts anybody once.
+  hazards: {
+    warn: 75, // steps of warning before it strikes
+    jet: { on: 70, damage: 15 },
+    drop: { gravity: 0.5, size: 24, damage: 25 }, // size: how tall the falling thing is
+  },
+
   gun: {
     cooldown: 36, // 600 ms
     bodyDamage: 6,
@@ -116,9 +129,9 @@ export const CONFIG = {
   bots: {
     // reaction: steps before responding. missChance: chance a shot is badly timed.
     // noticeGrenade: chance of spotting a grenade in time to run from it.
-    easy: { reaction: 42, missChance: 0.55, dodgeChance: 0.1, noticeGrenade: 0.25 },
-    normal: { reaction: 24, missChance: 0.3, dodgeChance: 0.4, noticeGrenade: 0.5 },
-    hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75, noticeGrenade: 0.75 },
+    easy: { reaction: 42, missChance: 0.55, dodgeChance: 0.1, noticeGrenade: 0.25, heedHazard: 0.5 },
+    normal: { reaction: 24, missChance: 0.3, dodgeChance: 0.4, noticeGrenade: 0.5, heedHazard: 0.75 },
+    hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75, noticeGrenade: 0.75, heedHazard: 0.95 },
     range: 640,
     preferredDistance: 330, // comes no closer than this to somebody it can shoot
     minDistance: 200, // and backs away from anybody nearer than this
@@ -135,6 +148,7 @@ export const CONFIG = {
     maxBlocks: 200,
     maxSlopes: 30, // stairs and escalators; these limits keep route finding quick
     maxLifts: 20,
+    maxHazards: 12,
     carSpacing: 80, // least distance between the platforms of a one-way lift
     minSpawns: 10,
   },

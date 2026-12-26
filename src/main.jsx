@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loadBuiltIn } from './game/levels.js'
+import './pwa/install.js' // early, so as not to miss the browser's offer
 import { startUpdates, whatToResume } from './pwa/update.js'
 import { play } from './ui/actions.js'
 import { App } from './ui/App.jsx'

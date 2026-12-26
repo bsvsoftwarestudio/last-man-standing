@@ -28,6 +28,12 @@ export function jumpHeight(health) {
   return P.jumpHeight * (min + (1 - min) * fitness(health))
 }
 
+// Health lost by falling this far, where falling hurts.
+export function fallDamage(height) {
+  const { safe, deadly } = CONFIG.fall
+  return height <= safe ? 0 : Math.min(CONFIG.health.start, Math.ceil(((height - safe) / (deadly - safe)) * CONFIG.health.start))
+}
+
 // Launch speed that reaches exactly `height` with this step size.
 export function jumpSpeed(health) {
   const g = P.gravity
@@ -102,8 +108,6 @@ function findFooting(body, geom, solids, down, tick) {
     if (y !== null && y >= body.y - P.slopeCatch) offer(y, SUPPORT.SLOPE, i)
   })
   geom.lifts.forEach((l, i) => {
-    // Whoever stands where a one-way lift ends is not picked up just to be put down again.
-    if (l.loop && l.direction === 'down' && body.support === SUPPORT.SOLID && Math.abs(l.y + l.travel - body.y) <= P.stepUp) return
     const y = liftY(l, tick)
     if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && y >= body.y - P.stepUp) offer(y, SUPPORT.LIFT, i)
   })

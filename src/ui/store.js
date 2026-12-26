@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '' }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: false, hazards: false }
 
 function loadSettings() {
   try {
@@ -17,6 +17,8 @@ function loadSettings() {
     if (saved.volume >= 0 && saved.volume <= 1) s.volume = saved.volume
     s.muted = saved.muted === true
     s.wide = saved.wide === true
+    s.hazards = saved.hazards === true
+    s.fallDamage = saved.fallDamage === true
     return s
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -25,7 +27,7 @@ function loadSettings() {
 
 let state = {
   screen: 'menu', // menu | connecting | room | loading | playing | results
-  room: null, // while in an online room: { code, host, playerId, members, arena }
+  room: null, // while in an online room: { code, host, playerId, members, arena, rules }
   connecting: '',
   players: [], // in this round: { id, name, color }
   playerId: null, // you

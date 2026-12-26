@@ -6,8 +6,8 @@ import { createState, removePlayer, step } from '../sim/index.js'
 
 export class Host {
   // players: [{ id, name, color, bot?: 'easy' | 'normal' | 'hard' }]
-  constructor({ level, players, seed, countdown }) {
-    this.state = createState({ level, players, seed, countdown })
+  constructor({ level, players, seed, countdown, fallDamage, hazards }) {
+    this.state = createState({ level, players, seed, countdown, fallDamage, hazards })
     this.bots = players.filter((p) => p.bot).map((p, i) => createBot(p.id, p.bot, seed + (i + 1) * 7919))
     this.inputs = {}
     this.pending = []

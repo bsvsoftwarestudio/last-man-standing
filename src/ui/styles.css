@@ -47,6 +47,8 @@ h2 { margin: 0; font-size: 1.6rem; }
 .row { display: flex; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; }
 .row > label:first-child, legend { width: 84px; flex: none; color: var(--quiet); padding: 0; float: left; }
 .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.on-off { display: grid; gap: 6px; }
+.on-off legend { width: 120px; }
 .row output { width: 1.5ch; font-weight: 700; }
 input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
@@ -67,6 +69,7 @@ button.primary:hover { background: #ffc978; }
 button.small { padding: 5px 11px; font-size: 0.85rem; }
 .buttons { display: flex; gap: 12px; }
 .buttons button { flex: 1; }
+.extra button { white-space: nowrap; }
 .error { margin: 0; color: #ff9d92; }
 .quiet { margin: 0; color: var(--quiet); font-size: 0.9rem; }
 .code { color: var(--accent); font-weight: 800; letter-spacing: 0.14em; }
@@ -87,6 +90,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 @keyframes turn { to { rotate: 1turn; } }
 
 .version { margin: 0; color: var(--quiet); font-size: 0.85rem; }
+.steps { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; }
 .controls { margin: 0; display: grid; gap: 10px; }
 .controls div { display: flex; justify-content: space-between; gap: 16px; }
 .controls dt { color: var(--quiet); }

@@ -8,9 +8,9 @@ import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 export function testRounds(difficulty, id = 'foundry', sizes = [2, 2, 2, 5, 5, 10, 10, 10, 10]) {
   const level = loadBuiltInLevel(id)
   const { solids } = getGeometry(level)
-  it.each(sizes.map((n, i) => [n, i + 1]))(`${difficulty}: %i bots, seed %i, finish within five minutes`, (n, seed) => {
+  it.each(sizes.map((n, i) => [n, i + 1]))(`${difficulty}: %i bots, seed %i, finish within five minutes, with fall damage and hazards in every other round`, (n, seed) => {
     const players = Array.from({ length: n }, (_, i) => ({ id: `b${i}`, name: `B${i}`, bot: difficulty }))
-    const host = new Host({ level, players, seed })
+    const host = new Host({ level, players, seed, fallDamage: seed % 2 === 0, hazards: seed % 2 === 0 })
     let bad = null
     while (host.state.phase === 'playing' && host.state.tick < 60 * 300) {
       host.step()

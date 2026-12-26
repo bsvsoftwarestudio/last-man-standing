@@ -1,10 +1,11 @@
 // A bot looks at the state and returns an input object, exactly like a human's keyboard does.
 // Its memory is plain data. Difficulty only changes how fast and how well it reacts.
 import { CONFIG } from '../config.js'
-import { findRoute, floorAt, getNavGraph, LEAVE_ABOVE, linkKey, nodeUnder, steer } from '../level/navgraph.js'
+import { findRoute, floorAt, getNavGraph, LEAVE_ABOVE, linkKey, nodeUnder, steer, survives } from '../level/navgraph.js'
 import { activeSolids, bodyHeight, bodyOverlaps, getGeometry, lineDistance, muzzleHeight, reachHalf, slopeY } from '../sim/collision.js'
 import { canShoot, loadedGuns, weapon } from '../sim/combat.js'
 import { emptyInput } from '../sim/input.js'
+import { hazardNow } from '../sim/hazards.js'
 import { canUse } from '../sim/items.js'
 import { jumpHeight, mobility, SUPPORT } from '../sim/movement.js'
 import { liftPeriod, liftY } from '../sim/movers.js'
@@ -33,6 +34,7 @@ export function createBot(id, difficulty, seed) {
     nextShotAt: 0,
     judged: {}, // bullet id -> tick at which to dodge, or -1
     noticed: {}, // grenade id -> 1 spotted, -1 missed
+    heeded: {}, // hazard number -> 1 seen coming, -1 missed, until it is over
     still: { x: 0, y: 0, since: 0 },
     wanderUntil: 0,
     backUntil: 0, // stepping back from somebody too close
@@ -60,7 +62,7 @@ export function botInput(bot, state) {
 
   noticeStuck(bot, state, me, geom)
   // Hurt since the route was chosen: it may no longer be possible.
-  if (bot.route.some((l) => l.needs > Math.max(CONFIG.health.crippled, mobility(me)))) {
+  if (bot.route.some((l) => l.needs > Math.max(CONFIG.health.crippled, mobility(me)) || (state.fallDamage && !survives(l, me.health)))) {
     bot.route = []
     bot.replanAt = 0
   }
@@ -73,7 +75,8 @@ export function botInput(bot, state) {
   openDoors(state, me, geom, input)
   if (enemy && stance !== 'back') attack(bot, state, me, enemy, skill, input)
   dodge(bot, state, me, skill, input)
-  fleeGrenades(bot, state, me, input)
+  fleeGrenades(bot, state, me, graph, input)
+  if (state.hazards) avoidHazards(bot, state, me, geom, graph, input)
   return input
 }
 
@@ -135,7 +138,7 @@ function itemReluctance(me, kind) {
 function plan(bot, state, me, graph) {
   bot.replanAt = state.tick + B.replanEvery + randomInt(bot, 20)
   if (state.tick > bot.avoidUntil) bot.avoid = []
-  const routeTo = (nodeId, x) => findRoute(graph, bot.nodeId, me.x, nodeId, x, bot.avoid, Math.max(CONFIG.health.crippled, mobility(me)))
+  const routeTo = (nodeId, x) => findRoute(graph, bot.nodeId, me.x, nodeId, x, bot.avoid, Math.max(CONFIG.health.crippled, mobility(me)), state.fallDamage ? me.health : Infinity)
 
   const wandering = state.tick < bot.wanderUntil
   if (wandering && bot.goal?.kind === 'wander') return
@@ -227,11 +230,7 @@ function keepDistance(bot, state, me, geom, graph, solids, input) {
   return 'back'
 }
 
-// Going down without stopping, there is only time to step off the edge and land on it just below.
-function canBoard(lift, y, tick) {
-  const below = liftY(lift, tick) - y
-  return lift.loop && lift.direction === 'down' ? below > -4 && below < 45 : Math.abs(below) <= P.stepUp - 2
-}
+const canBoard = (lift, y, tick) => Math.abs(liftY(lift, tick) - y) <= P.stepUp - 2
 
 // Of the platforms in this lift, the one nearest to somebody's height.
 function nearestCar(geom, node, y, tick) {
@@ -455,7 +454,7 @@ function dodge(bot, state, me, skill, input) {
 
 // Runs from a grenade lying nearby, unless busy with a jump or a lift. Slower bots notice later,
 // and some grenades are not noticed at all.
-function fleeGrenades(bot, state, me, input) {
+function fleeGrenades(bot, state, me, graph, input) {
   const noticed = {}
   for (const g of state.grenades) noticed[g.id] = bot.noticed[g.id] ?? (random(bot) < B[bot.difficulty].noticeGrenade ? 1 : -1)
   bot.noticed = noticed
@@ -465,8 +464,37 @@ function fleeGrenades(bot, state, me, input) {
     Math.abs(g.x - me.x) < radius && Math.abs(g.y - me.y) < 60)
   if (!near) return
   const way = me.x >= near.x ? 1 : -1
-  const cornered = way > 0 ? me.x > CONFIG.world.width - 40 : me.x < 40
+  // Where falling hurts, the edge of a floor is a corner too.
+  const { x0, x1 } = state.fallDamage ? graph.nodes[bot.nodeId] : { x0: 0, x1: CONFIG.world.width }
+  const cornered = way > 0 ? me.x > x1 - 40 : me.x < x0 + 40
   input.down = input.shoot = input.throw = false
   input.right = cornered ? way < 0 : way > 0
   input.left = !input.right
+}
+
+// Steps out of a place that is about to be struck, or waits beside it until it is over.
+function avoidHazards(bot, state, me, geom, graph, input) {
+  const heeded = {}
+  const here = graph.nodes[bot.nodeId]
+  geom.hazards.forEach((h, i) => {
+    if (hazardNow(h, state.tick).phase === 'idle') return
+    heeded[i] = bot.heeded[i] ?? (random(bot) < B[bot.difficulty].heedHazard ? 1 : -1)
+    if (heeded[i] < 0 || !me.grounded || here.kind !== 'floor' || bot.leaving || usingLift(bot)) return
+    if (me.y <= h.y || me.y > h.y + h.h + 1) return
+    const [x0, x1] = [h.x - 16, h.x + h.w + 16]
+    if (me.x > x0 && me.x < x1) {
+      const left = x1 > here.x1 || (x0 >= here.x0 && me.x - x0 < x1 - me.x)
+      input.left = left
+      input.right = !left
+      input.down = input.jump = false
+      return
+    }
+    const way = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+    const ahead = way > 0 ? x0 - me.x : me.x - x1
+    if (!way || ahead < 0 || ahead > 14) return
+    input.left = input.right = false
+    // Waiting here is deliberate, not being stuck.
+    bot.still = { x: me.x, y: me.y, since: state.tick }
+  })
+  bot.heeded = heeded
 }

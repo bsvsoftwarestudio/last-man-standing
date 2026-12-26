@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js'
 import { activeSolids, bodyIsClear, bodyOverlaps, getGeometry, slopeY } from '../sim/collision.js'
 import { emptyInput } from '../sim/input.js'
-import { createBody, moveBody, moveSpeed, SUPPORT } from '../sim/movement.js'
+import { createBody, fallDamage, moveBody, moveSpeed, SUPPORT } from '../sim/movement.js'
 import { escalatorDx, liftPeriod } from '../sim/movers.js'
 
 const P = CONFIG.player
@@ -13,6 +13,7 @@ const JOIN_GAP = 16 // gaps this small are walked straight across
 const MAX_FLIGHT = 240
 export const LEAVE_ABOVE = 30 // how far above a floor somebody may still step off a lift onto it
 const FULL = CONFIG.health.start
+const HURT_COST = 15 // steps of walking that are worth avoiding one point of fall damage
 const SLOWEST = CONFIG.health.crippled // nobody ever moves worse than this
 const WALK = moveSpeed(SLOWEST)
 // Fitness levels every link is tried at, worst first. A link's `needs` is the least that manages it.
@@ -41,6 +42,7 @@ export const keepNavGraph = (level, graph) => cache.set(level, graph)
 
 // Nodes are places to stand: { id, kind: 'floor' | 'slope' | 'lift', index, x0, x1, y }.
 // Links say how to get from one to another; `x` is where to leave and `toX` where you arrive.
+// Jumps and falls have a `height`: the furthest anybody falls on the way.
 export function buildNavGraph(level) {
   const geom = getGeometry(level)
   const solids = activeSolids(geom, geom.doors.map(() => true))
@@ -87,17 +89,12 @@ const besideLift = (f, l) => f.y >= l.y - P.stepUp && f.y <= l.y + l.travel + P.
 // A one-way lift only leads onwards. So it is one place to stand for every floor it passes, each
 // lasting from just before that floor to just before the next: from `top` to `bottom`.
 function partsOf(l, floors) {
-  const up = l.direction === 'up'
   const levels = []
-  for (const y of floors.filter((f) => besideLift(f, l)).map((f) => f.y).sort((a, b) => (up ? b - a : a - b))) {
+  for (const y of floors.filter((f) => besideLift(f, l)).map((f) => f.y).sort((a, b) => b - a)) {
     if (!levels.length || Math.abs(levels[levels.length - 1] - y) > 40) levels.push(y)
   }
-  const starts = levels.map((y) => (up ? y + P.stepUp : y - LEAVE_ABOVE - 2))
-  return levels.map((y, k) => {
-    const from = k ? starts[k] : up ? CONFIG.world.height : 0
-    const to = starts[k + 1] ?? (up ? 0 : CONFIG.world.height)
-    return { y, part: k, top: Math.min(from, to), bottom: Math.max(from, to) }
-  })
+  const starts = levels.map((y) => y + P.stepUp)
+  return levels.map((y, k) => ({ y, part: k, top: starts[k + 1] ?? 0, bottom: k ? starts[k] : CONFIG.world.height }))
 }
 
 // Stretches of a solid's top where a character fits, as ranges for the character's centre.
@@ -190,12 +187,10 @@ function linkLifts(nodes, geom, link) {
       if (!atStop && lift.speed > 1.5) continue
       if (f.x0 < centre && f.x1 > centre) {
         if (lift.loop) {
-          // Going up, it lifts whoever stands there, who can walk off again on either side.
-          // Going down, it leaves them there.
-          if (lift.direction === 'up') link(f, l, { type: 'board', x: centre, toX: centre, cost })
-          const sides = lift.direction === 'up' ? [lift.x - HALF - 6, lift.x + lift.w + HALF + 6] : [centre]
-          for (const toX of sides) {
-            if (toX > f.x0 && toX < f.x1) link(l, f, { type: 'alight', x: centre, toX, y: f.y, under: toX === centre, drop: toX !== centre, cost: cost / 2 })
+          // It lifts whoever stands there, who can walk off again on either side.
+          link(f, l, { type: 'board', x: centre, toX: centre, cost })
+          for (const toX of [lift.x - HALF - 6, lift.x + lift.w + HALF + 6]) {
+            if (toX > f.x0 && toX < f.x1) link(l, f, { type: 'alight', x: centre, toX, y: f.y, drop: true, cost: cost / 2 })
           }
           continue
         }
@@ -260,6 +255,7 @@ function linkFlights(nodes, geom, solids, link) {
     body.supportIndex = start.index
     const input = { ...emptyInput(), left: dir < 0, right: dir > 0, jump: kind === 'jump' }
     let flown = false
+    let top = y
     for (let t = 1; t <= MAX_FLIGHT; t++) {
       // On a floor, down would mean lying down, so it waits until the feet are off the ground.
       input.down = down && (flown || (kind === 'fall' && start.kind === 'slope'))
@@ -269,10 +265,11 @@ function linkFlights(nodes, geom, solids, link) {
         input.right = way > 0
       }
       if (moveBody(body, input, geom, solids, 0) === 'portal' || inShaft(geom, body)) return null
+      top = Math.min(top, body.y)
       if (!body.grounded) flown = true
       else if (flown) {
         const node = nodeUnder(nodes, body.support, body.supportIndex, body.x, body.y)
-        return node && node !== start ? { node, x: body.x, time: t } : null
+        return node && node !== start ? { node, x: body.x, time: t, height: body.y - top } : null
       } else if (t > 30) return null
     }
     return null
@@ -288,7 +285,12 @@ function linkFlights(nodes, geom, solids, link) {
       if (found.get(key) <= needs) continue
       // It must also work when steered, for anybody at least this fit, and from slightly off the mark.
       const fitter = LEVELS.filter((level) => level >= needs)
-      const works = (from, health, toX) => fly(start, from, height(from), kind, dir, down, health, toX)?.node === weak.node
+      let furthest = weak.height
+      const works = (from, health, toX) => {
+        const flight = fly(start, from, height(from), kind, dir, down, health, toX)
+        furthest = Math.max(furthest, flight?.height ?? 0)
+        return flight?.node === weak.node
+      }
       const marks = [x - 4, x + 4].filter((m) => m > start.x0 && m < start.x1 && bodyIsClear(solids, m, height(m)))
       if (!marks.length) marks.push(x)
       // A landing right on an edge is easy to miss, so failing that, aim a little further in.
@@ -296,7 +298,7 @@ function linkFlights(nodes, geom, solids, link) {
         .find((to) => marks.every((m) => fitter.every((level) => works(m, level, to))))
       if (toX === undefined) continue
       found.set(key, needs)
-      link(start, weak.node, { type: kind, x, dir, down, toX, needs, cost: weak.time + (kind === 'jump' ? 15 : 0) })
+      link(start, weak.node, { type: kind, x, dir, down, toX, needs, height: furthest, cost: weak.time + (kind === 'jump' ? 15 : 0) })
     }
   }
 
@@ -350,13 +352,18 @@ function walkCost(node, from, to, walk) {
   return speed > 0.2 ? Math.abs(to - from) / speed : Infinity
 }
 
+// Can somebody with this much health take this link where falling hurts?
+export const survives = (l, health) => fallDamage(l.height ?? 0) < health
+
 // Cheapest route between two positions for somebody this fit (see `mobility`): { cost, links } or null.
-export function findRoute(graph, fromId, fromX, toId, toX, avoid = [], fitness = FULL) {
+// health: given only where falling hurts, to avoid falls that do.
+export function findRoute(graph, fromId, fromX, toId, toX, avoid = [], fitness = FULL, health = Infinity) {
   const walk = moveSpeed(fitness)
   const best = new Map() // per link: cheapest cost of having taken it
   const previous = new Map()
   const open = []
-  const push = (l, cost, before) => {
+  const push = (l, plain, before) => {
+    const cost = health === Infinity ? plain : survives(l, health) ? plain + fallDamage(l.height ?? 0) * HURT_COST : Infinity
     if (cost === Infinity || l.needs > fitness || avoid.includes(linkKey(l)) || (best.get(l) ?? Infinity) <= cost) return
     best.set(l, cost)
     previous.set(l, before)

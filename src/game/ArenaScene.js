@@ -4,8 +4,10 @@ import { CONFIG } from '../config.js'
 import { bodyHeight, getGeometry, muzzleHeight, slopeY } from '../sim/collision.js'
 import { weapon } from '../sim/combat.js'
 import { escalatorDx, liftMove, liftY } from '../sim/movers.js'
+import { hazardNow } from '../sim/hazards.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
 import { CRAWL_FRAMES, createCharacterTexture, FRAME, limpLevel, RUN_FRAMES } from './characterArt.js'
+import { drawHazards } from './hazardArt.js'
 import { playSound } from './sounds.js'
 import { LOOKS } from './themes.js'
 import { frameArena, MARGIN, view } from './view.js'
@@ -62,6 +64,8 @@ export class ArenaScene extends Phaser.Scene {
       }
     })
     this.portals = this.geom.portals.map((p) => this.makePortal(p))
+    this.hazards = state.hazards ? this.add.graphics().setDepth(DEPTH.ammo) : null
+    this.hazardPhases = []
     this.players = new Map(state.players.map((p) => [p.id, this.makePlayer(p)]))
     this.bullets = new Map()
     this.pickups = new Map()
@@ -204,11 +208,32 @@ export class ArenaScene extends Phaser.Scene {
       door.lamp.setVisible(door.open < 0.1).setFillStyle(locked ? 0xff3b30 : 0x5be37d)
       door.image.setTint(locked ? 0x9a8a8a : 0xffffff)
     })
+    if (this.hazards) {
+      drawHazards(this.hazards, this.geom.hazards, state.level.theme, Math.max(0, time))
+      this.hearHazards(state)
+    }
     for (const p of state.players) this.drawPlayer(p, alpha, delta, time)
     if (view.touch) this.moveCamera(state, delta, alpha)
     this.drawBullets(state, alpha)
     this.drawPickups(state, time)
     this.drawGrenades(state, alpha)
+  }
+
+  // Only those near the player are heard.
+  hearHazards(state) {
+    const you = state.players.find((p) => p.id === this.session.transport.playerId)
+    this.geom.hazards.forEach((h, i) => {
+      const { phase } = hazardNow(h, state.tick)
+      const before = this.hazardPhases[i]
+      this.hazardPhases[i] = phase
+      if (!before || phase === before) return
+      const [x, floor] = [h.x + h.w / 2, h.y + h.h]
+      const gain = 1 - Math.hypot(x - you.x, floor - you.y) / 600
+      const landed = h.kind === 'drop' && before === 'on'
+      if (landed) this.burst(x, floor - 6, 0xc9c2b4, 14)
+      const sound = phase === 'warn' ? 'warning' : landed ? 'crash' : phase === 'on' && h.kind === 'jet' ? 'jet' : null
+      if (sound && gain > 0) playSound(sound, { x: x / W, gain })
+    })
   }
 
   drawPlayer(p, alpha, delta, time) {

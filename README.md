@@ -40,7 +40,7 @@ Open the address it prints. The "Network" address works from other devices on th
 ### On a phone or tablet
 Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch guns and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
-For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install: on Android use "Install app" in Chrome's menu, on an iPhone use Share, then "Add to Home Screen". An app installed before version 1.1.0 may need removing and installing again.
+For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install, choose "Install the app" on the menu. It appears only where the browser can install the game and it is not running as an app already. On an iPhone, iPad or Mac with Safari it explains the steps, because Safari does not let a page do it. An app installed before version 1.1.0 may need removing and installing again.
 
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
@@ -51,12 +51,12 @@ Choose the arena on the menu, or in the room if you opened one:
 | Arena | What is special |
 |---|---|
 | The Foundry | Doors, stairs and escalators |
-| Galleria Mall | Escalators, stairs and short lifts around two one-way lifts, one up and one down |
-| Funfair Park | A one-way lift up one side and down the other, a roller coaster of stairs, two pairs of portals |
+| Galleria Mall | Escalators, stairs and short lifts around two one-way lifts |
+| Funfair Park | A one-way lift on each side, a roller coaster of stairs, two pairs of portals |
 | Crystal Cave | Ledges at many heights, short lifts, three pairs of portals |
-| High Rise | Girders with gaps, a one-way hoist up on the left and one down on the right |
+| High Rise | Girders with gaps, a one-way hoist on each side |
 
-Long lifts go one way only, shown by the arrows in the shaft. Several platforms follow each other, and each one starts again from the other end. Short lifts go up and down.
+Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 
 Walk into a portal and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 
@@ -87,8 +87,13 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 
 Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
 
+## Fall damage and arena hazards
+Both are off at first. Turn them on under Settings on the menu. In a room, whoever opened it decides for everybody.
+- **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
+- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave and loose bricks in High Rise. The place lights up red for just over a second before it strikes.
+
 ## Practice alone
-"Practice alone" on the menu starts a round with no bots and no ending. Sliders change speed, jumping and gravity as you play. They affect practice only: to keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.
+"Practice alone" on the menu starts a round with no bots and no ending, to explore the arenas and get used to the controls. For trying out other movement values, set `SHOW_TUNING` to `true` in `src/game/tuning.js`: practice then shows sliders for speed, jumping and gravity. To keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.
 
 ## Changing the game
 - Rules and tuning: `src/config.js`

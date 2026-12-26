@@ -132,7 +132,7 @@ describe('messages', () => {
 
   it('drop events that are not what they should be', () => {
     const state = createState({ level, players })
-    const good = { type: 'eliminated', playerId: 'p1', by: null, x: 1, y: 2 }
+    const good = { type: 'eliminated', playerId: 'p1', by: null, cause: null, x: 1, y: 2 }
     expect(cleanEvents([
       good, null, 7, { type: 'constructor' }, { type: 'toString' }, { ...good, playerId: 'nobody' }, { ...good, x: '1' },
       { type: 'door', door: 99, open: true }, { type: 'shot', playerId: 'p1', bullet: null }, { type: 'pickup', kind: '__proto__', amount: 1, playerId: 'p1', x: 1, y: 1 },

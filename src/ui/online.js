@@ -63,6 +63,7 @@ export async function createRoom() {
       version: __VERSION__,
       name: getStore().settings.name,
       level,
+      rules: getStore().settings,
       onChange: (members) => { if (!attempt.over && getStore().room) setStore({ room: { ...getStore().room, members } }) },
     })
     const service = await openRoom((link) => { if (!attempt.over) room.connect(link) })
@@ -85,6 +86,8 @@ export async function changeArena() {
   prepareGame(level)
 }
 
+export const changeRules = () => current?.room?.setRules?.(getStore().settings)
+
 export async function joinRoom(typed) {
   const code = tidyCode(typed)
   if (!isCode(code)) return setStore({ error: 'A room code has 5 letters and numbers.' })
@@ -98,9 +101,9 @@ export async function joinRoom(typed) {
       version: __VERSION__,
       name: getStore().settings.name,
       checkLevel: (text, done) => checkLevel(text).then(done),
-      onRoom(members, playerId) {
+      onRoom(members, playerId, rules) {
         if (attempt.over) return
-        setStore({ room: { code, host: false, playerId, members, arena: attempt.arena } })
+        setStore({ room: { code, host: false, playerId, members, arena: attempt.arena, rules } })
         if (getStore().screen === 'connecting') setStore({ screen: 'room' })
       },
       onLevel(level) {
