@@ -1,8 +1,9 @@
+import { isMac } from '../game/keyboard.js'
 import { view } from '../game/view.js'
 import { changeSettings } from './actions.js'
 import { useStore } from './store.js'
 
-const DOOR_KEY = /mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+export const SWAP_KEYS = `${isMac ? 'Option' : 'Ctrl'} or Q`
 const CONTROLS = [
   ['Move', '← → or A D'],
   ['Jump', '↑ or W'],
@@ -10,8 +11,8 @@ const CONTROLS = [
   ['Drop off stairs', '↓ or S'],
   ['Shoot', 'Space'],
   ['Throw grenade', 'G'],
-  ['Switch gun', 'Q'],
-  ['Open or close door', `${DOOR_KEY} or E`],
+  ['Switch gun', SWAP_KEYS],
+  ['Open or close door', 'Shift or E'],
   ['Mute', 'M'],
   ['Pause', 'Esc or P'],
 ]

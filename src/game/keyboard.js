@@ -9,18 +9,19 @@ const KEYS = {
   Space: 'shoot',
   KeyG: 'throw',
   KeyQ: 'swap',
-  KeyE: 'interact', ControlLeft: 'interact', ControlRight: 'interact',
+  KeyE: 'interact', ShiftLeft: 'interact', ShiftRight: 'interact',
 }
-const isMac = /mac/i.test(navigator.platform)
-if (isMac) KEYS.MetaLeft = KEYS.MetaRight = 'interact'
+// Not Ctrl on a Mac: there it changes desktops together with the arrow keys.
+export const isMac = /mac/i.test(navigator.platform)
+for (const code of isMac ? ['AltLeft', 'AltRight'] : ['ControlLeft', 'ControlRight']) KEYS[code] = 'swap'
 
 export function createKeyboard() {
   const held = new Set()
   const tapped = new Set() // pressed since the last read, even if already let go
   const onDown = (e) => {
     const action = KEYS[e.code]
-    // Ctrl and Cmd open doors, so the other keys have to go on working while they are held.
-    if (!action || e.altKey || (e.metaKey && !isMac)) return
+    // Shift, Ctrl and Option are game keys, so the other keys have to go on working while they are held.
+    if (!action || e.metaKey || (e.altKey && !isMac)) return
     if (e.target instanceof Element && e.target.closest('input, select, button, [role=dialog]')) return
     e.preventDefault()
     if (e.repeat) return

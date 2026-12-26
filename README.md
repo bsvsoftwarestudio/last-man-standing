@@ -32,8 +32,8 @@ Open the address it prints. The "Network" address works from other devices on th
 | Drop off stairs | ↓ or S |
 | Shoot | Space |
 | Throw grenade | G |
-| Switch gun | Q |
-| Open or close door | Ctrl (Cmd on a Mac) or E |
+| Switch gun | Ctrl (Option on a Mac) or Q |
+| Open or close door | Shift or E |
 | Mute | M |
 | Pause | Esc or P |
 
