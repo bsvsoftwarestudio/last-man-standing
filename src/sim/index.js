@@ -1,11 +1,12 @@
 // The game's referee. Plain data in, plain data out: no Phaser, React or browser code.
 import { CONFIG } from '../config.js'
-import { updateAmmo } from './ammo.js'
 import { activeSolids, getGeometry } from './collision.js'
 import { checkWinner, eliminate, moveBullets, shoot } from './combat.js'
+import { moveGrenades, throwGrenade } from './grenades.js'
 import { emptyInput } from './input.js'
+import { createItems, updateItems } from './items.js'
 import { createBody, moveBody } from './movement.js'
-import { interactWithDoor } from './movers.js'
+import { interactWithDoor, updateDoors } from './movers.js'
 import { shuffled } from './rng.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
@@ -22,10 +23,14 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     nextId: 1,
     level,
     doors: geom.doors.map((d) => d.open),
+    doorTimers: geom.doors.map(() => 0), // steps until each open door closes; 0 while not counting
+    doorUsed: geom.doors.map(() => false), // has anybody gone through since it opened?
+    doorLocks: geom.doors.map(() => 0), // steps until each closed door can be opened again
     players: [],
     bullets: [],
+    grenades: [],
     pickups: [],
-    ammoTimer: CONFIG.ammo.interval,
+    itemTimers: {}, // steps until the next of each kind
   }
   const spawns = shuffled(state, geom.spawns)
   state.players = players.map((p, i) => {
@@ -38,9 +43,12 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
       facing: spawn.x < CONFIG.world.width / 2 ? 1 : -1,
       alive: true,
       ammo: CONFIG.gun.startAmmo,
+      machineGunRounds: 0,
+      grenades: 0,
       cooldown: 0,
       shootHeld: false,
       interactHeld: false,
+      throwHeld: false,
       kills: 0,
       shots: 0,
       hits: 0,
@@ -48,6 +56,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
       eliminatedBy: null,
     }
   })
+  createItems(state, geom)
   return state
 }
 
@@ -71,11 +80,17 @@ export function step(state, inputsByPlayerId) {
 
     if (input.shoot) shoot(state, p, !p.shootHeld, events)
     p.shootHeld = !!input.shoot
+
+    if (input.throw && !p.throwHeld) throwGrenade(state, p, events)
+    p.throwHeld = !!input.throw
   }
+
+  updateDoors(state, geom, events)
 
   if (active) {
     moveBullets(state, activeSolids(geom, state.doors), events)
-    if (state.phase === 'playing') updateAmmo(state, geom, events)
+    if (state.phase === 'playing') moveGrenades(state, geom, activeSolids(geom, state.doors), events)
+    if (state.phase === 'playing') updateItems(state, geom, events)
   }
   return events
 }

@@ -15,7 +15,8 @@ describe.each([['badly hurt', 20], ['healthy', 100]])('a %s player', (_, health)
     const me = state.players[0]
     me.health = health
     me.ammo = state.players[1].ammo = 0
-    state.ammoTimer = Infinity
+    state.pickups = []
+    for (const kind of Object.keys(state.itemTimers)) state.itemTimers[kind] = Infinity
     const bot = createBot('a', 'easy', 5)
     bot.wanderUntil = Infinity // go where the test says, not hunting
     const missed = []
@@ -29,7 +30,7 @@ describe.each([['badly hurt', 20], ['healthy', 100]])('a %s player', (_, health)
         const input = botInput(bot, state)
         if (!bot.route.length && !bot.leaving && me.grounded && bot.nodeId >= 0 && bot.nodeId !== floor.id) {
           bot.goal = { kind: 'wander', nodeId: floor.id, x }
-          bot.route = findRoute(graph, bot.nodeId, me.x, floor.id, x)?.links ?? []
+          bot.route = findRoute(graph, bot.nodeId, me.x, floor.id, x, [], health)?.links ?? []
         }
         step(state, { a: input })
         there = me.grounded && bot.nodeId === floor.id && Math.abs(me.y - floor.y) < 1

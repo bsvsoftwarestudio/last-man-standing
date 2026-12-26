@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
-import { removePlayer } from '../src/sim/index.js'
-import { FLOOR, makeState, press, run, typesOf } from './helpers.js'
+import { botInput, createBot } from '../src/bots/bot.js'
+import { createState, removePlayer, step } from '../src/sim/index.js'
+import { FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
-const { gun, health, ammo } = CONFIG
+const { gun, machineGun, grenade, health, items } = CONFIG
+const never = (s) => { for (const kind of Object.keys(s.itemTimers)) s.itemTimers[kind] = Infinity }
 
 describe('shooting', () => {
   it('hits for the configured damage and uses one bullet', () => {
     const s = makeState([200, 500])
     run(s, 1, { a: press('shoot') })
     const events = run(s, 60)
-    expect(s.players[1].health).toBe(health.start - health.hitDamage)
+    expect(s.players[1].health).toBe(health.start - gun.bodyDamage)
     expect(s.players[0].ammo).toBe(gun.startAmmo - 1)
     expect(s.bullets).toHaveLength(0)
     expect(events.find((e) => e.type === 'hit')).toMatchObject({ playerId: 'b', by: 'a' })
@@ -45,7 +47,38 @@ describe('shooting', () => {
     const s = makeState([200, 600, 400])
     run(s, 1, { a: press('shoot') })
     run(s, 80)
-    expect(s.players.map((p) => p.health)).toEqual([100, 100, 80])
+    expect(s.players.map((p) => p.health)).toEqual([100, 100, 100 - gun.bodyDamage])
+  })
+
+  it('does less damage to the legs, and wounds them', () => {
+    const s = makeState([200, 500])
+    run(s, 2, { a: press('down') })
+    run(s, 1, { a: press('down', 'shoot') })
+    const events = run(s, 60, { a: press('down') })
+    expect(events.find((e) => e.type === 'hit')).toMatchObject({ part: 'legs', damage: gun.legDamage })
+    expect(s.players[1]).toMatchObject({ health: health.start - gun.legDamage, legWounds: 1 })
+  })
+
+  it('passes over anybody lying down, unless the shooter lies down too', () => {
+    const s = makeState([200, 500])
+    run(s, 40, { a: press('shoot'), b: press('down') })
+    expect(s.players[1].health).toBe(100)
+    run(s, 40)
+    s.players[1].facing = -1
+    run(s, 2, { a: press('down'), b: press('down') })
+    const events = run(s, 40, { a: press('down', 'shoot'), b: press('down') })
+    expect(events.find((e) => e.type === 'hit')).toMatchObject({ playerId: 'b', part: 'body' })
+  })
+
+  it('from standing clears a half-height box, but from lying down does not', () => {
+    const box = { type: 'box', x: 300, y: FLOOR - 22, w: 50, h: 22 }
+    const s = makeState([200, 500], [box])
+    run(s, 40, { a: press('shoot') })
+    expect(s.players[1].health).toBeLessThan(100)
+    const t = makeState([200, 500], [box])
+    run(t, 2, { a: press('down') })
+    run(t, 40, { a: press('down', 'shoot') })
+    expect(t.players[1].health).toBe(100)
   })
 
   it('can be jumped over', () => {
@@ -57,36 +90,144 @@ describe('shooting', () => {
   })
 })
 
-describe('ammo', () => {
-  it('appears periodically at an ammo point and is picked up', () => {
-    const s = makeState([200, 400])
-    expect(typesOf(run(s, ammo.interval - 1))).not.toContain('ammoSpawned')
-    expect(typesOf(run(s, 1))).toContain('ammoSpawned')
-    s.players[0].x = 1900
-    run(s, 1)
-    expect(s.pickups).toHaveLength(0)
-    expect(s.players[0].ammo).toBe(gun.startAmmo + ammo.amount)
+describe('items', () => {
+  const points = [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600].map((x) => ({ type: 'ammo', x, y: FLOOR }))
+  const at = (kind) => [{ id: 999, kind, point: 0 }] // point 0 is at x 1900
+
+  it('start with a few, never stack and never pass their limits', () => {
+    const s = createState({ level: makeLevel(points), players: [{ id: 'a' }], seed: 3, countdown: 0 })
+    const count = (kind) => s.pickups.filter((p) => p.kind === kind).length
+    expect(count('ammo')).toBe(items.ammo.atStart)
+    expect(count('health')).toBe(items.health.atStart)
+    expect(count('grenade') + count('machineGun')).toBe(0)
+    s.players[0].x = 300
+    run(s, 12000)
+    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) expect(count(kind)).toBe(items[kind].max)
+    expect(new Set(s.pickups.map((p) => p.point)).size).toBe(s.pickups.length)
   })
 
-  it('never stacks on one point or passes the limits', () => {
-    const points = [600, 700, 800, 900, 1000, 1100].map((x) => ({ type: 'ammo', x, y: FLOOR }))
+  it('come back after being used up', () => {
     const s = makeState([200, 400], points)
-    run(s, ammo.interval * 10)
-    expect(s.pickups).toHaveLength(ammo.maxOnMap)
-    expect(new Set(s.pickups.map((p) => p.point)).size).toBe(ammo.maxOnMap)
+    const spawned = run(s, 6000, {}, () => { s.pickups = [] }).filter((e) => e.type === 'itemSpawned')
+    for (const kind of ['ammo', 'health', 'grenade', 'machineGun']) {
+      expect(spawned.filter((e) => e.pickup.kind === kind).length).toBeGreaterThan(1)
+    }
+  })
 
+  it('bring grenades and machine guns only after 30 seconds, and within a minute', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const s = makeState([200, 400], points, { seed })
+      let first = {}
+      run(s, 3600, {}, () => { for (const p of s.pickups) first[p.kind] ??= s.tick })
+      for (const kind of ['grenade', 'machineGun']) expect(first[kind]).toBeGreaterThanOrEqual(1800)
+    }
+  })
+
+  it('a health pack gives back a quarter, never more than full, and is left alone at full health', () => {
+    for (const [before, after] of [[40, 65], [90, 100]]) {
+      const s = makeState([1900, 400])
+      s.pickups = at('health')
+      s.players[0].health = before
+      run(s, 1)
+      expect(s.players[0].health).toBe(after)
+    }
+    const s = makeState([1900, 400])
+    s.pickups = at('health')
+    run(s, 1)
+    expect(s.pickups).toHaveLength(1)
+  })
+
+  it('an ammo pack holds 20, up to the limit', () => {
+    const s = makeState([1900, 400])
+    s.pickups = at('ammo')
+    run(s, 1)
+    expect(s.players[0].ammo).toBe(gun.startAmmo + 20)
     s.players[0].ammo = gun.maxAmmo - 1
-    s.pickups = [{ id: 999, point: 0 }]
-    s.players[0].x = 1900
-    run(s, 2)
+    s.pickups = at('ammo')
+    run(s, 1)
     expect(s.players[0].ammo).toBe(gun.maxAmmo)
+  })
+})
+
+describe('machine gun', () => {
+  it('fires fast, uses its own rounds first, then hands back to the pistol', () => {
+    const s = makeState([200, 1800])
+    s.players[0].machineGunRounds = 5
+    const shots = run(s, machineGun.cooldown * 5 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
+    expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun'), 'gun'])
+    expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: gun.startAmmo - 1 })
+  })
+})
+
+describe('grenades', () => {
+  const armed = (xs, blocks) => {
+    const s = makeState(xs, blocks)
+    never(s)
+    s.players[0].grenades = 2
+    return s
+  }
+  const boom = (events) => events.find((e) => e.type === 'explosion')
+
+  it('are thrown once per key press, land ahead and hurt whoever is near', () => {
+    const s = armed([200, 440, 1500])
+    const events = run(s, grenade.fuse + 5, { a: press('throw') })
+    expect(s.players[0].grenades).toBe(1)
+    expect(boom(events).x).toBeGreaterThan(330)
+    expect(s.players[1].health).toBeLessThan(100 - grenade.minDamage)
+    expect(s.players[2].health).toBe(100)
+    expect(s.grenades).toHaveLength(0)
+  })
+
+  const drop = (s, x, y) => s.grenades.push({ id: 5000, owner: 'a', x, y, vx: 0, vy: 0, fuse: 2 })
+
+  it('do not hurt through a closed door or a floor', () => {
+    const s = armed([200, 330], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: false }])
+    drop(s, 280, FLOOR)
+    run(s, 3)
+    expect(s.players[0].health).toBeLessThan(100)
+    expect(s.players[1].health).toBe(100)
+
+    const t = armed([200, 500], [{ type: 'platform', x: 400, y: FLOOR - 70, w: 200, h: 20 }])
+    drop(t, 500, FLOOR - 70)
+    run(t, 3)
+    expect(t.players[1].health).toBe(100)
+  })
+
+  it('always leave one winner, and count no knockout for blowing yourself up', () => {
+    const s = armed([480, 505])
+    s.players[0].health = s.players[1].health = 5
+    drop(s, 485, FLOOR)
+    run(s, 3)
+    expect(s.phase).toBe('over')
+    expect(s.winnerId).toBe('b')
+    expect(s.players[0].kills).toBe(0)
+  })
+
+  it('never end a practice round', () => {
+    const s = armed([480])
+    s.players[0].health = CONFIG.health.crippled
+    drop(s, 480, FLOOR)
+    run(s, 3)
+    expect(s.players[0].alive).toBe(true)
+  })
+})
+
+describe('bots', () => {
+  it('shoot each other even when one is lying down right next to the other', () => {
+    const s = makeState([500, 504])
+    never(s)
+    s.players[0].prone = true
+    for (const p of s.players) p.ammo = 60
+    const bots = s.players.map((p, i) => createBot(p.id, 'normal', i + 1))
+    for (let i = 0; i < 3600 && s.phase === 'playing'; i++) step(s, Object.fromEntries(bots.map((b) => [b.id, botInput(b, s)])))
+    expect(s.phase).toBe('over')
   })
 })
 
 describe('winning', () => {
   it('ends with the last player standing', () => {
     const s = makeState([200, 500, 700])
-    s.players[1].health = s.players[2].health = health.hitDamage
+    s.players[1].health = s.players[2].health = gun.bodyDamage
     const events = run(s, 150, { a: press('shoot') })
     expect(s.phase).toBe('over')
     expect(s.winnerId).toBe('a')
@@ -98,7 +239,7 @@ describe('winning', () => {
   it('always has one winner, even when the last two would fall together', () => {
     const s = makeState([200, 500])
     s.players[1].facing = -1
-    s.players[0].health = s.players[1].health = health.hitDamage
+    s.players[0].health = s.players[1].health = gun.bodyDamage
     run(s, 60, { a: press('shoot'), b: press('shoot') })
     expect(s.phase).toBe('over')
     expect(s.players.filter((p) => p.alive)).toHaveLength(1)
@@ -106,7 +247,7 @@ describe('winning', () => {
 
   it('eliminated players no longer act', () => {
     const s = makeState([200, 500, 900])
-    s.players[1].health = health.hitDamage
+    s.players[1].health = gun.bodyDamage
     run(s, 40, { a: press('shoot') })
     const { x } = s.players[1]
     const events = run(s, 40, { b: press('left', 'shoot') })

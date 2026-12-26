@@ -12,13 +12,17 @@ export const CONFIG = {
 
   player: {
     width: 20,
-    height: 36,
-    speed: 4.2,
+    height: 42,
+    proneHeight: 16,
+    proneLength: 40, // how much of a character lying down a bullet can hit
+    legHeight: 18, // a bullet below this, above the feet, hits the legs
+    speed: 2.5,
+    crawlFactor: 0.5, // crawling speed compared with walking
     groundAccel: 0.7,
     airAccel: 0.45,
     gravity: 0.6,
     maxFall: 14,
-    jumpHeight: 130,
+    jumpHeight: 70,
     jumpBuffer: 6, // a jump pressed this early still counts on landing
     coyote: 5, // a jump pressed this late after leaving a ledge still counts
     stepUp: 14, // ledges this low are walked over
@@ -29,27 +33,63 @@ export const CONFIG = {
 
   health: {
     start: 100,
-    hitDamage: 20,
-    minSpeedFactor: 0.6,
-    minJumpHeightFactor: 0.75,
+    legSlowdown: 10, // each leg wound also slows movement as if this much more health were gone
+    crippled: 20, // at this health or below, movement is at its worst:
+    minSpeedFactor: 0.35,
+    minJumpHeightFactor: 0.35, // must still clear a half-height box (22)
   },
 
   gun: {
     cooldown: 36, // 600 ms
+    bodyDamage: 6,
+    legDamage: 3,
+    legWound: 1,
     bulletSpeed: 9,
-    bulletHeight: 22, // above the feet
-    startAmmo: 8,
-    maxAmmo: 24,
+    bulletHeight: 26, // above the feet
+    proneBulletHeight: 8,
+    startAmmo: 20,
+    maxAmmo: 60,
   },
 
-  ammo: {
-    interval: 270,
-    amount: 6,
-    maxOnMap: 4,
+  // Used up before the pistol. Fires for as long as the key is held.
+  machineGun: {
+    cooldown: 8,
+    bodyDamage: 3,
+    legDamage: 1,
+    legWound: 0.5,
+    maxRounds: 80,
+  },
+
+  grenade: {
+    maxCarried: 4,
+    fuse: 100,
+    radius: 120,
+    maxDamage: 40, // at the centre, falling to minDamage at the edge
+    minDamage: 10,
+    throw: { height: 34, speed: 5.5, lift: 6 },
+    proneThrow: { height: 12, speed: 5, lift: 3 },
+    gravity: 0.35,
+    maxFall: 11, // less than the thinnest wall, so nothing is ever flown through
+    bounce: 0.4,
+    grip: 0.65, // sideways speed kept at each bounce
+  },
+
+  // Items appear at random item points. every: average wait between them. max: how many can lie around.
+  // from: the first one appears at a random moment between these two times.
+  items: {
     pickupRadius: 24,
+    ammo: { amount: 20, atStart: 3, every: 600, max: 5 },
+    health: { amount: 25, atStart: 2, every: 1200, max: 3 },
+    grenade: { amount: 2, atStart: 0, every: 1200, max: 2, from: [1800, 3600] },
+    machineGun: { amount: 40, atStart: 0, every: 1800, max: 1, from: [1800, 3600] },
   },
 
-  door: { width: 12 },
+  door: {
+    width: 12,
+    openFor: 120, // closes after this if nobody goes through
+    closeDelay: 12, // closes this soon after the doorway is clear again
+    lockFor: 300, // then stays shut this long, giving whoever went through time to escape
+  },
 
   bots: {
     // reaction: steps before responding. missChance: chance a shot is badly timed.
@@ -58,6 +98,9 @@ export const CONFIG = {
     hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75 },
     range: 640,
     preferredDistance: 260,
+    lowAmmo: 10, // goes looking for ammo below this
+    lowHealth: 60, // and for health at or below this
+    grenadeRange: [150, 330],
     replanEvery: 45,
   },
 

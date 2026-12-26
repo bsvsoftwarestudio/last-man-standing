@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CONFIG } from '../src/config.js'
 import { SUPPORT } from '../src/sim/movement.js'
 import { liftPeriod, liftY } from '../src/sim/movers.js'
 import { FLOOR, makeState, press, run, typesOf } from './helpers.js'
@@ -27,6 +28,17 @@ describe('lifts', () => {
     expect(s.players[0].support).toBe(SUPPORT.LIFT)
   })
 
+  it('can be left at the lowest stop by lying down, without being put back on', () => {
+    const s = makeState([200, 1800], [lift])
+    run(s, 5)
+    expect(s.players[0].support).toBe(SUPPORT.LIFT)
+    run(s, 2, { a: press('down') })
+    run(s, 5)
+    expect(s.players[0].support).toBe(SUPPORT.SOLID)
+    run(s, 100)
+    expect(s.players[0].support).toBe(SUPPORT.LIFT) // still standing there when it leaves
+  })
+
   it('never crush a player underneath', () => {
     const s = makeState([200, 1800], [{ ...lift, direction: 'down' }])
     run(s, liftPeriod(lift) / 2 + 10)
@@ -35,13 +47,53 @@ describe('lifts', () => {
 
   it('leave a player behind who is blocked by a ceiling', () => {
     const s = makeState([200, 1800], [lift, { type: 'platform', x: 100, y: FLOOR - 200, w: 200, h: 20 }])
-    run(s, 300, {}, () => expect(s.players[0].y - 36).toBeGreaterThanOrEqual(FLOOR - 180))
+    run(s, 300, {}, () => expect(s.players[0].y - CONFIG.player.height).toBeGreaterThanOrEqual(FLOOR - 180))
     expect(s.players[0].y).toBe(FLOOR)
   })
 })
 
 describe('doors', () => {
   const door = { type: 'door', x: 300, y: FLOOR - 160, h: 160, open: false }
+
+  it('close soon after somebody has gone through, or later if nobody does', () => {
+    const s = makeState([280, 1800], [door])
+    run(s, 1, { a: press('interact') })
+    let closedAt = null
+    run(s, 90, { a: press('right') }, () => { if (!s.doors[0]) closedAt ??= s.players[0].x })
+    expect(closedAt).toBeGreaterThan(320)
+    expect(closedAt).toBeLessThan(365)
+
+    const t = makeState([280, 1800], [door])
+    run(t, 1, { a: press('interact') })
+    run(t, CONFIG.door.openFor - 10)
+    expect(t.doors[0]).toBe(true)
+    run(t, 10)
+    expect(t.doors[0]).toBe(false)
+  })
+
+  it('stay locked for five seconds once somebody has gone through', () => {
+    const s = makeState([280, 1800], [door])
+    run(s, 1, { a: press('interact') })
+    let closed = false
+    run(s, 90, { a: press('right') }, () => { closed ||= !s.doors[0] && s.doorLocks[0] === CONFIG.door.lockFor })
+    expect(closed).toBe(true)
+    s.players[0].x = 340
+    s.doorLocks[0] = 100
+    expect(typesOf(run(s, 1, { a: press('interact') }))).toContain('locked')
+    expect(s.doors[0]).toBe(false)
+    run(s, 100)
+    run(s, 1, { a: press('interact') })
+    expect(s.doors[0]).toBe(true)
+  })
+
+  it('can be opened again at once if nobody went through', () => {
+    const s = makeState([280, 1800], [door])
+    for (const open of [true, false, true]) {
+      run(s, 1, { a: press('interact') })
+      run(s, 1)
+      expect(s.doors[0]).toBe(open)
+    }
+  })
 
   it('stop players until opened, once per key press', () => {
     const s = makeState([200, 1800], [door])

@@ -147,7 +147,7 @@ function checkLayout(level, errors) {
     const block = level.blocks.indexOf(n.kind === 'floor' ? getGeometry(level).solids[n.index] : null)
     const where = block >= 0 ? { block } : {}
     if (n.block === 'platform' && !reached.has(n.id)) {
-      errors.push({ message: `The floor ${at(n)} cannot be reached by a badly hurt player. Add stairs, a lift or a platform within reach.`, ...where })
+      errors.push({ message: `The floor ${at(n)} cannot be reached. Add stairs, a lift or a platform within reach.`, ...where })
     } else if (reached.has(n.id) && !canReturn.has(n.id)) {
       errors.push({ message: `Players can get stuck ${at(n)}. Add a way out.`, ...where })
     }

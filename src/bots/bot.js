@@ -1,15 +1,19 @@
 // A bot looks at the state and returns an input object, exactly like a human's keyboard does.
 // Its memory is plain data. Difficulty only changes how fast and how well it reacts.
 import { CONFIG } from '../config.js'
-import { findRoute, getNavGraph, linkKey, nodeUnder, steer } from '../level/navgraph.js'
-import { activeSolids, bodyOverlaps, getGeometry, lineDistance } from '../sim/collision.js'
+import { findRoute, floorAt, getNavGraph, linkKey, nodeUnder, steer } from '../level/navgraph.js'
+import { activeSolids, bodyHeight, bodyOverlaps, getGeometry, lineDistance, muzzleHeight, reachHalf, slopeY } from '../sim/collision.js'
+import { canShoot, weapon } from '../sim/combat.js'
 import { emptyInput } from '../sim/input.js'
+import { canUse } from '../sim/items.js'
+import { jumpHeight, mobility } from '../sim/movement.js'
 import { liftY } from '../sim/movers.js'
 import { random, randomInt } from '../sim/rng.js'
 
 const P = CONFIG.player
 const B = CONFIG.bots
 const STUCK_AFTER = 100
+const DODGE_JUMP = 45 // a jump lower than this will not clear a bullet at chest height
 
 export function createBot(id, difficulty, seed) {
   return {
@@ -51,7 +55,12 @@ export function botInput(bot, state) {
   } else bot.flying = true
   if (bot.nodeId < 0) return input
 
-  noticeStuck(bot, state, me)
+  noticeStuck(bot, state, me, geom)
+  // Hurt since the route was chosen: it may no longer be possible.
+  if (bot.route.some((l) => l.needs > Math.max(CONFIG.health.crippled, mobility(me)))) {
+    bot.route = []
+    bot.replanAt = 0
+  }
   if (me.grounded && !bot.leaving && state.tick >= bot.replanAt) plan(bot, state, me, geom, graph)
 
   const solids = activeSolids(geom, state.doors)
@@ -60,6 +69,7 @@ export function botInput(bot, state) {
   openDoors(state, me, geom, input)
   if (enemy) attack(bot, state, me, enemy, skill, input)
   dodge(bot, state, me, skill, input)
+  fleeGrenades(bot, state, me, input)
   return input
 }
 
@@ -85,7 +95,7 @@ function giveUp(bot, state) {
   bot.replanAt = 0
 }
 
-function noticeStuck(bot, state, me) {
+function noticeStuck(bot, state, me, geom) {
   const { still } = bot
   const key = bot.route[0] ? linkKey(bot.route[0]) : ''
   if (key !== bot.link.key) bot.link = { key, since: state.tick }
@@ -96,7 +106,9 @@ function noticeStuck(bot, state, me) {
   }
   const link = bot.route[0]
   // Waiting for a lift is normal; standing around otherwise is not.
-  const patience = link?.type === 'board' ? 900 : STUCK_AFTER
+  const atLockedDoor = geom.doors.some((door, i) => state.doorLocks[i] > 0 &&
+    Math.abs(door.x + door.w / 2 - me.x) < 34 && bodyOverlaps(door, door.x, me.y))
+  const patience = link?.type === 'board' ? 900 : atLockedDoor ? CONFIG.door.lockFor + 60 : STUCK_AFTER
   if (state.tick - still.since < patience) return
   giveUp(bot, state)
   bot.wanderUntil = state.tick + 180
@@ -104,10 +116,19 @@ function noticeStuck(bot, state, me) {
   bot.goal = null
 }
 
+// How much further away than an enemy an item may seem before it stops being worth fetching:
+// low when badly needed, Infinity when not wanted at all.
+function itemReluctance(me, kind) {
+  if (!canUse(me, kind)) return Infinity
+  if (kind === 'health') return me.health <= B.lowHealth ? (me.health - CONFIG.health.crippled) * 8 : Infinity
+  if (kind === 'ammo') return me.ammo < B.lowAmmo ? me.ammo * 90 : Infinity
+  return me.machineGunRounds > 0 && kind === 'machineGun' ? Infinity : 60
+}
+
 function plan(bot, state, me, geom, graph) {
   bot.replanAt = state.tick + B.replanEvery + randomInt(bot, 20)
   if (state.tick > bot.avoidUntil) bot.avoid = []
-  const routeTo = (nodeId, x) => findRoute(graph, bot.nodeId, me.x, nodeId, x, bot.avoid)
+  const routeTo = (nodeId, x) => findRoute(graph, bot.nodeId, me.x, nodeId, x, bot.avoid, Math.max(CONFIG.health.crippled, mobility(me)))
 
   const wandering = state.tick < bot.wanderUntil
   if (wandering && bot.goal?.kind === 'wander') return
@@ -118,16 +139,14 @@ function plan(bot, state, me, geom, graph) {
   }
 
   if (!wandering) {
-    if (me.ammo < CONFIG.gun.startAmmo) {
-      // The emptier the gun, the further it is worth going.
-      const reluctance = me.ammo * 90
-      for (const pickup of state.pickups) {
-        const point = geom.ammoPoints[pickup.point]
-        const node = graph.nodes.find((n) => n.kind === 'floor' && Math.abs(n.y - point.y) <= 1 && point.x >= n.x0 && point.x <= n.x1)
-        if (node) consider(routeTo(node.id, point.x), { kind: 'ammo', nodeId: node.id, x: point.x }, reluctance)
-      }
+    for (const pickup of state.pickups) {
+      const reluctance = itemReluctance(me, pickup.kind)
+      if (reluctance === Infinity) continue
+      const point = geom.itemPoints[pickup.point]
+      const node = floorAt(graph, point.x, point.y)
+      if (node) consider(routeTo(node.id, point.x), { kind: 'item', item: pickup.kind, nodeId: node.id, x: point.x }, reluctance)
     }
-    if (me.ammo > 0) {
+    if (canShoot(me)) {
       for (const p of state.players) {
         if (p.id === bot.id || !p.alive || !p.grounded) continue
         const node = nodeUnder(graph.nodes, p.support, p.supportIndex, p.x)
@@ -159,6 +178,13 @@ function walkTo(me, x, input, slack = 4) {
   return false
 }
 
+function atSlopeFoot(geom, me, wanted) {
+  return geom.slopes.some((s, i) => i !== wanted && [-12, 0, 12].some((dx) => {
+    const y = slopeY(s, me.x + dx)
+    return y !== null && y <= me.y && y >= me.y - P.slopeCatch - 2
+  }))
+}
+
 function travel(bot, state, me, geom, graph, input, enemy) {
   const link = bot.route[0]
   const here = graph.nodes[bot.nodeId]
@@ -174,8 +200,8 @@ function travel(bot, state, me, geom, graph, input, enemy) {
     return
   }
 
-  // Down keeps the bot on the floor when it walks past the foot of some stairs.
-  if (here.kind === 'floor') input.down = !next || next.kind === 'floor'
+  // Crawling past the foot of stairs it does not want keeps the bot from walking up them.
+  if (here.kind === 'floor') input.down = atSlopeFoot(geom, me, next?.kind === 'slope' ? next.index : -1)
 
   if (!link) {
     if (!bot.goal || bot.goal.nodeId !== bot.nodeId) return
@@ -214,13 +240,15 @@ function travel(bot, state, me, geom, graph, input, enemy) {
       else walkTo(me, link.x, input, 10)
     } else if (offset <= P.stepUp - 2 && offset >= -30) walkTo(me, link.toX, input, 1)
     else {
+      // Wait at the side to get off at: a hurt bot has little time to step across.
       const l = geom.lifts[here.index]
-      walkTo(me, l.x + l.w / 2, input, 10)
+      const side = P.width / 2 + 3
+      walkTo(me, link.toX < link.x ? l.x + side : l.x + l.w - side, input, 2)
     }
   } else if (bot.leaving || walkTo(me, link.x, input)) {
     // Jump or fall.
     bot.leaving = true
-    input.down = here.kind === 'slope' ? link.down : input.down
+    input.down = here.kind === 'slope' && link.type === 'fall' && link.down
     if (link.type === 'jump') {
       input.jump = !me.jumpHeld
       const way = steer(me, link.toX)
@@ -237,27 +265,34 @@ function openDoors(state, me, geom, input) {
   const way = (input.right ? 1 : 0) - (input.left ? 1 : 0)
   if (!way || me.interactHeld) return
   geom.doors.forEach((door, i) => {
-    if (state.doors[i]) return
+    if (state.doors[i] || state.doorLocks[i] > 0) return
     const ahead = (door.x + door.w / 2 - me.x) * way
     if (ahead > 0 && ahead < 34 && bodyOverlaps(door, door.x, me.y)) input.interact = true
   })
 }
 
 // The nearest enemy a level shot could hit, once this bot has had time to notice it.
+// `prone` says whether the shot has to be fired lying down.
 function enemyInSights(bot, state, me, solids) {
-  const muzzle = me.y - CONFIG.gun.bulletHeight
+  const canHit = (p, distance, prone) => {
+    const y = me.y - muzzleHeight(prone)
+    return y < p.y - 2 && y > p.y - bodyHeight(p) + 2 && lineDistance(solids, me.x, p.x, y) >= distance
+  }
   const spotted = {}
   let best = null
   let bestDistance = B.range
   for (const p of state.players) {
     if (p.id === bot.id || !p.alive) continue
-    if (muzzle >= p.y - 2 || muzzle <= p.y - P.height + 2) continue
     const distance = Math.abs(p.x - me.x)
-    if (distance > B.range || lineDistance(solids, me.x, p.x, muzzle) < distance) continue
+    if (distance > B.range) continue
+    // The stance it is already in comes first. Otherwise two bots can go on swapping stances for ever.
+    const stances = me.grounded ? [me.prone, !me.prone] : [me.prone]
+    const prone = stances.find((stance) => canHit(p, distance, stance))
+    if (prone === undefined) continue
     const since = bot.spotted[p.id] ?? state.tick
     spotted[p.id] = since
     if (state.tick - since >= B[bot.difficulty].reaction && distance < bestDistance) {
-      best = p
+      best = { x: p.x, prone, distance }
       bestDistance = distance
     }
   }
@@ -266,9 +301,11 @@ function enemyInSights(bot, state, me, solids) {
 }
 
 function attack(bot, state, me, enemy, skill, input) {
-  if (me.ammo <= 0) return
-  const way = enemy.x >= me.x ? 1 : -1
-  const onTheMove = bot.leaving || !me.grounded || usingLift(bot)
+  if (!canShoot(me)) return
+  // Right on top of each other, a shot either way hits; turning round and round would not.
+  const way = Math.abs(enemy.x - me.x) < 8 ? me.facing : enemy.x >= me.x ? 1 : -1
+  // Shoots only at what is already ahead while in the middle of a move, or hurrying to a health pack.
+  const onTheMove = bot.leaving || !me.grounded || usingLift(bot) || bot.goal?.item === 'health'
   if (me.facing !== way) {
     if (onTheMove) return
     input.left = way < 0
@@ -281,14 +318,36 @@ function attack(bot, state, me, enemy, skill, input) {
     input.left = false
     input.right = false
   }
+  if (enemy.prone !== me.prone) {
+    if (onTheMove) return
+    input.down = enemy.prone
+    return
+  }
+  if (enemy.prone) {
+    input.down = true
+    input.left = input.right = false
+  }
   if (me.cooldown > 0 || state.tick < bot.nextShotAt) return
+  const { cooldown } = CONFIG[weapon(me)]
+  const [near, far] = B.grenadeRange
+  if (me.grenades > 0 && !onTheMove && !me.throwHeld && enemy.distance > near && enemy.distance < far && random(bot) < 0.3) {
+    input.throw = true
+    bot.nextShotAt = state.tick + CONFIG.gun.cooldown
+    return
+  }
+  if (weapon(me) === 'machineGun') {
+    // Bursts: a misjudgement ends one.
+    input.shoot = true
+    if (random(bot) < skill.missChance / 3) bot.nextShotAt = state.tick + 30 + randomInt(bot, 30)
+    return
+  }
   if (random(bot) < skill.missChance) {
     // Misjudged it: hesitate and lose the moment.
-    bot.nextShotAt = state.tick + CONFIG.gun.cooldown + randomInt(bot, 30)
+    bot.nextShotAt = state.tick + cooldown + randomInt(bot, 30)
     return
   }
   input.shoot = true
-  bot.nextShotAt = state.tick + CONFIG.gun.cooldown + randomInt(bot, skill.reaction)
+  bot.nextShotAt = state.tick + cooldown + randomInt(bot, skill.reaction)
 }
 
 // Getting on or off a lift should not be interrupted to turn round and shoot.
@@ -302,14 +361,31 @@ function dodge(bot, state, me, skill, input) {
   for (const b of state.bullets) {
     if (b.owner === bot.id) continue
     const gap = (me.x - b.x) * Math.sign(b.vx)
-    if (gap < 0 || b.y >= me.y || b.y <= me.y - P.height) continue
+    if (gap < -reachHalf(me) - 10 || b.y >= me.y || b.y <= me.y - P.height) continue
     const time = gap / Math.abs(b.vx)
     if (time > 45) continue
-    // One decision per bullet, acted on when the jump would clear it.
+    // One decision per bullet, acted on when jumping or lying down would avoid it.
     judged[b.id] = bot.judged[b.id] ?? (random(bot) < skill.dodgeChance ? 1 : -1)
-    if (judged[b.id] > 0 && time < 14 && me.grounded && !bot.leaving && !usingLift(bot)) {
+    if (judged[b.id] < 0 || time >= 14 || !me.grounded || bot.leaving || usingLift(bot)) continue
+    if (me.y - b.y > P.proneHeight && (me.prone || jumpHeight(mobility(me)) < DODGE_JUMP)) input.down = true
+    else if (gap >= 0) {
+      input.down = false
       input.jump = !me.jumpHeld
     }
   }
   bot.judged = judged
+}
+
+// Runs from a grenade lying nearby, unless busy with a jump or a lift. Slower bots notice later.
+function fleeGrenades(bot, state, me, input) {
+  if (!me.grounded || bot.leaving || usingLift(bot)) return
+  const { radius, fuse } = CONFIG.grenade
+  const near = state.grenades.find((g) => fuse - g.fuse > B[bot.difficulty].reaction &&
+    Math.abs(g.x - me.x) < radius && Math.abs(g.y - me.y) < 60)
+  if (!near) return
+  const way = me.x >= near.x ? 1 : -1
+  const cornered = way > 0 ? me.x > CONFIG.world.width - 40 : me.x < 40
+  input.down = input.shoot = input.throw = false
+  input.right = cornered ? way < 0 : way > 0
+  input.left = !input.right
 }

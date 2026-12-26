@@ -26,15 +26,19 @@ Open the address it prints. The "Network" address works from other devices on th
 ## Controls
 | Action | Keys |
 |---|---|
-| Move | A D or ← → |
-| Jump | W, ↑ or Space |
-| Drop, or walk past stairs | S or ↓ |
-| Shoot | F or J |
-| Open or close door | E or K |
+| Move | ← → or A D |
+| Jump | ↑ or W |
+| Lie down and crawl | Hold ↓ or S |
+| Drop off stairs | ↓ or S |
+| Shoot | Space |
+| Throw grenade | G |
+| Open or close door | Ctrl (Cmd on a Mac) or E |
 | Mute | M |
 | Pause | Esc or P |
 
-You start with 8 bullets and 100 health. Each hit takes 20, and slows you down. Green boxes hold ammo.
+You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
+
+Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades and a machine gun start to appear after 30 to 60 seconds. The machine gun fires while the key is held, until its rounds run out. Grenades hurt everybody near them, including you, but not through walls or floors.
 
 ## Practice alone
 "Practice alone" on the menu starts a round with no bots and no ending. Sliders change speed, jumping and gravity as you play. They affect practice only: to keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.

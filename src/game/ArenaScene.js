@@ -1,14 +1,28 @@
 // Draws the state. It never decides anything: hits, health and pickups all come from the simulation.
 import Phaser from 'phaser'
 import { CONFIG } from '../config.js'
-import { getGeometry, slopeY } from '../sim/collision.js'
+import { bodyHeight, getGeometry, muzzleHeight, slopeY } from '../sim/collision.js'
 import { escalatorDx, liftY } from '../sim/movers.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
-import { createCharacterTexture, FRAME, RUN_FRAMES } from './characterArt.js'
+import { CRAWL_FRAMES, createCharacterTexture, FRAME, LIMP_LEVELS, RUN_FRAMES } from './characterArt.js'
 import { playSound } from './sounds.js'
 
 const { width: W, height: H } = CONFIG.world
 const DEPTH = { arena: 0, steps: 1, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10 }
+
+// Every shot in the legs makes the limp worse. Anybody badly hurt limps too.
+function limpLevel({ legWounds, health }) {
+  const weak = health <= 20 ? 2 : health <= 40 ? 1 : 0
+  return Math.min(LIMP_LEVELS, Math.max(legWounds, weak))
+}
+
+const ITEMS = {
+  ammo: { image: 'ammo', color: '#a6f08a', text: (n) => `+${n}` },
+  health: { image: 'health', color: '#ffffff', text: (n) => `+${n} health` },
+  grenade: { image: 'grenadeBox', color: '#ffd866', text: (n) => `+${n} grenade${n === 1 ? '' : 's'}` },
+  machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!' },
+}
+
 const lerp = (a, b, t) => a + (b - a) * t
 
 export class ArenaScene extends Phaser.Scene {
@@ -39,12 +53,14 @@ export class ArenaScene extends Phaser.Scene {
       this.add.rectangle(door.x + door.w / 2, door.y + door.h / 2, door.w + 6, door.h, 0x0a0f1e, 0.35).setDepth(DEPTH.steps)
       return {
         image: this.add.image(door.x, door.y, `door${i}`).setOrigin(0).setDepth(DEPTH.door),
+        lamp: this.add.circle(door.x + door.w / 2, door.y + door.h - 52, 4, 0xff3b30).setStrokeStyle(1.5, 0x0b1020).setDepth(DEPTH.door),
         open: state.doors[i] ? 1 : 0,
       }
     })
     this.players = new Map(state.players.map((p) => [p.id, this.makePlayer(p)]))
     this.bullets = new Map()
     this.pickups = new Map()
+    this.grenades = new Map()
     this.sparks = this.add.particles(0, 0, 'spark', {
       emitting: false, lifespan: 380, speed: { min: 40, max: 220 }, gravityY: 500, scale: { start: 0.9, end: 0 },
     }).setDepth(DEPTH.effect)
@@ -78,8 +94,9 @@ export class ArenaScene extends Phaser.Scene {
       color: you ? '#ffffff' : p.color, stroke: '#0b1020', strokeThickness: 4,
     }).setOrigin(0.5, 1).setDepth(DEPTH.label).setResolution(2)
     return {
-      sprite: this.add.sprite(0, 0, `player${p.color}`, 'idle0').setScale(1 / FRAME.scale)
+      sprite: this.add.sprite(0, 0, `player${p.color}`, 'idle0_0').setScale(1 / FRAME.scale)
         .setOrigin(FRAME.footX / FRAME.w, FRAME.footY / FRAME.h).setDepth(you ? DEPTH.you : DEPTH.player),
+      bigGun: this.add.image(0, 0, 'machineGun').setDepth(you ? DEPTH.you : DEPTH.player),
       shadow: this.add.image(0, 0, 'shadow').setDepth(DEPTH.shadow),
       label,
       barBack: this.add.rectangle(0, 0, 30, 5, 0x0b1020, 0.85).setDepth(DEPTH.label),
@@ -112,27 +129,37 @@ export class ArenaScene extends Phaser.Scene {
       // An open door slides up into the floor above.
       door.image.setCrop(0, door.image.height * door.open, door.image.width, door.image.height * (1 - door.open))
       door.image.y = this.geom.doors[i].y - door.image.height * door.open
+      // Red while it cannot be opened
+      const locked = state.doorLocks[i] > 0
+      door.lamp.setVisible(door.open < 0.1).setFillStyle(locked ? 0xff3b30 : 0x5be37d)
+      door.image.setTint(locked ? 0x9a8a8a : 0xffffff)
     })
     for (const p of state.players) this.drawPlayer(p, alpha, delta, time)
     this.drawBullets(state, alpha)
     this.drawPickups(state, time)
+    this.drawGrenades(state, alpha)
   }
 
   drawPlayer(p, alpha, delta, time) {
     const view = this.players.get(p.id)
     const parts = [view.sprite, view.shadow, view.label, view.barBack, view.bar, view.marker]
     for (const part of parts) part?.setVisible(p.alive)
+    view.bigGun.setVisible(p.alive && p.machineGunRounds > 0)
     if (!p.alive) return
     const before = this.session.previous.get(p.id) ?? p
     const x = lerp(before.x, p.x, alpha)
     const y = lerp(before.y, p.y, alpha)
 
     let frame
-    if (!p.grounded) frame = p.vy < 0 ? 'jump' : 'fall'
-    else if (Math.abs(p.vx) > 0.4) {
-      view.stride += (Math.abs(p.vx) * delta) / 16.7 / 7
-      frame = `run${Math.floor(view.stride) % RUN_FRAMES}`
-    } else frame = Math.floor(time / 32) % 2 ? 'idle1' : 'idle0'
+    const limp = limpLevel(p)
+    if (p.prone) {
+      if (Math.abs(p.vx) > 0.1) view.stride += (Math.abs(p.vx) * delta) / 16.7 / 5
+      frame = `crawl${Math.floor(view.stride) % CRAWL_FRAMES}`
+    } else if (!p.grounded) frame = p.vy < 0 ? 'jump' : 'fall'
+    else if (Math.abs(p.vx) > 0.2) {
+      view.stride += (Math.abs(p.vx) * delta) / 16.7 / (7 - limp)
+      frame = `run${limp}_${Math.floor(view.stride) % RUN_FRAMES}`
+    } else frame = Math.floor(time / 32) % 2 ? `idle${limp}_1` : `idle${limp}_0`
 
     // The feet are off-centre in the frame, so mirroring needs a mirrored origin.
     const flip = p.facing < 0
@@ -140,14 +167,17 @@ export class ArenaScene extends Phaser.Scene {
       .setOrigin(flip ? 1 - FRAME.footX / FRAME.w : FRAME.footX / FRAME.w, FRAME.footY / FRAME.h)
       .setPosition(x, y)
 
+    view.bigGun.setFlipX(flip).setPosition(x + p.facing * (p.prone ? 23 : 16), y - muzzleHeight(p.prone) + 2)
+
     const ground = this.groundBelow(x, y)
-    view.shadow.setPosition(x + 2, ground).setAlpha(Math.max(0, 1 - (ground - y) / 160))
-    view.label.setPosition(x, y - 47)
-    view.barBack.setPosition(x, y - 43)
-    view.bar.setPosition(x - 14, y - 43)
+    view.shadow.setPosition(x + 2, ground).setScale(p.prone ? 1.35 : 1, 1).setAlpha(Math.max(0, 1 - (ground - y) / 160))
+    const top = y - bodyHeight(p) - 8
+    view.label.setPosition(x, top - 4)
+    view.barBack.setPosition(x, top)
+    view.bar.setPosition(x - 14, top)
     view.bar.width = (28 * p.health) / CONFIG.health.start
     view.bar.setFillStyle(p.health > 60 ? 0x5be37d : p.health > 30 ? 0xffc145 : 0xff5050)
-    view.marker?.setPosition(x, y - 70 + Math.sin(time / 12) * 2)
+    view.marker?.setPosition(x, top - 27 + Math.sin(time / 12) * 2)
   }
 
   groundBelow(x, y) {
@@ -187,10 +217,22 @@ export class ArenaScene extends Phaser.Scene {
 
   drawPickups(state, time) {
     this.sync(this.pickups, state.pickups,
-      () => this.add.image(0, 0, 'ammo').setOrigin(0.45, 1).setDepth(DEPTH.ammo),
+      (p) => this.add.image(0, 0, ITEMS[p.kind].image).setOrigin(0.45, 1).setDepth(DEPTH.ammo),
       (view, p) => {
-        const point = this.geom.ammoPoints[p.point]
+        const point = this.geom.itemPoints[p.point]
         view.setPosition(point.x, point.y - 4 + Math.sin(time / 14) * 3)
+      })
+  }
+
+  drawGrenades(state, alpha) {
+    this.sync(this.grenades, state.grenades,
+      () => this.add.image(0, 0, 'grenade').setDepth(DEPTH.bullet),
+      (view, g) => {
+        const before = this.session.grenadesBefore.get(g.id) ?? g
+        const x = lerp(before.x, g.x, alpha)
+        // Flashes faster as it is about to go off.
+        const hot = g.fuse % (g.fuse < 35 ? 8 : 20) < 4
+        view.setPosition(x, lerp(before.y, g.y, alpha) - 6).setRotation(x / 14).setTint(hot ? 0xff8a7a : 0xffffff)
       })
   }
 
@@ -201,22 +243,26 @@ export class ArenaScene extends Phaser.Scene {
       const at = e.x === undefined && e.playerId ? find(e.playerId) : e
       const x = e.type === 'door' ? this.geom.doors[e.door].x : at?.x ?? W / 2
       const place = { x: x / W, gain: e.playerId === you ? 1 : 0.55 }
-      if (e.type === 'jump' || e.type === 'land' || e.type === 'empty') {
+      if (e.type === 'jump' || e.type === 'land' || e.type === 'empty' || e.type === 'locked') {
         if (e.playerId === you) playSound(e.type, place)
       } else if (e.type === 'shot') {
-        playSound('shot', place)
+        playSound(e.bullet.gun === 'machineGun' ? 'rapid' : 'shot', place)
         const p = find(e.playerId)
-        this.flash(p.x + p.facing * 21, p.y - CONFIG.gun.bulletHeight)
+        this.flash(p.x + p.facing * ((p.prone ? 30 : 23) + (e.bullet.gun === 'machineGun' ? 12 : 0)), e.bullet.y)
+      } else if (e.type === 'throw') playSound('throw', place)
+      else if (e.type === 'explosion') {
+        playSound('explosion', { ...place, gain: 1 })
+        this.explode(e.x, e.y)
       } else if (e.type === 'hit') {
         playSound('hit', { ...place, gain: e.playerId === you || e.by === you ? 1 : 0.5 })
         this.burst(e.x, e.y, 0xff8a7a, 8)
-        this.floatText(e.x, e.y - 24, `-${CONFIG.health.hitDamage}`, '#ff8a7a')
+        this.floatText(e.x, e.y - 24, e.part === 'legs' ? `-${e.damage} leg` : `-${e.damage}`, e.part === 'legs' ? '#ffc145' : '#ff8a7a')
       } else if (e.type === 'impact') {
         playSound('impact', place)
         this.burst(e.x, e.y, 0xffd98a, 5)
       } else if (e.type === 'pickup') {
         playSound('pickup', place)
-        this.floatText(e.x, e.y - 34, `+${CONFIG.ammo.amount}`, '#a6f08a')
+        this.floatText(e.x, e.y - 34, ITEMS[e.kind].text(e.amount), ITEMS[e.kind].color)
       } else if (e.type === 'eliminated') {
         playSound('eliminated', place)
         this.burst(e.x, e.y - 18, Phaser.Display.Color.HexStringToColor(find(e.playerId).color).color, 30)
@@ -228,6 +274,13 @@ export class ArenaScene extends Phaser.Scene {
   burst(x, y, tint, count) {
     this.sparks.setParticleTint(tint)
     this.sparks.explode(count, x, y)
+  }
+
+  explode(x, y) {
+    this.burst(x, y - 4, 0xffa040, 40)
+    // The ring grows to the size of the blast.
+    const ring = this.add.circle(x, y, CONFIG.grenade.radius, 0xffb648, 0.3).setStrokeStyle(3, 0xffe08a, 0.9).setScale(0.15).setDepth(DEPTH.effect)
+    this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() })
   }
 
   flash(x, y) {

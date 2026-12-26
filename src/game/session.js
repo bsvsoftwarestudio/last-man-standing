@@ -11,6 +11,7 @@ export function createSession({ transport, keyboard, onEvents, onStep }) {
     paused: false,
     alpha: 1, // how far the drawing is between the last two steps
     previous: new Map(), // player id -> position one step ago
+    grenadesBefore: new Map(), // the same for grenades
     get state() { return transport.state },
     update(deltaMs) {
       if (session.paused) return
@@ -18,6 +19,7 @@ export function createSession({ transport, keyboard, onEvents, onStep }) {
       while (spare >= STEP_MS) {
         spare -= STEP_MS
         for (const p of transport.state.players) session.previous.set(p.id, { x: p.x, y: p.y })
+        session.grenadesBefore = new Map(transport.state.grenades.map((g) => [g.id, { x: g.x, y: g.y }]))
         transport.sendInput(keyboard.read())
         const events = transport.advance()
         if (events.length) onEvents(events)

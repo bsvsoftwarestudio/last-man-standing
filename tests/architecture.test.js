@@ -10,7 +10,7 @@ import { randomInt } from '../src/sim/rng.js'
 const players = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#fff' }))
 
 function randomInputs(source) {
-  return Object.fromEntries(players.map((p) => [p.id, unpackInput(randomInt(source, 64))]))
+  return Object.fromEntries(players.map((p) => [p.id, unpackInput(randomInt(source, 128))]))
 }
 
 describe('determinism', () => {
@@ -41,7 +41,7 @@ describe('determinism', () => {
   })
 
   it('packs an input into one byte', () => {
-    for (let bits = 0; bits < 64; bits++) expect(packInput(unpackInput(bits))).toBe(bits)
+    for (let bits = 0; bits < 128; bits++) expect(packInput(unpackInput(bits))).toBe(bits)
   })
 })
 

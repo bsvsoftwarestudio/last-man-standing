@@ -1,12 +1,15 @@
 import { changeSettings } from './actions.js'
 import { useStore } from './store.js'
 
+const DOOR_KEY = /mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'
 const CONTROLS = [
-  ['Move', 'A D or ← →'],
-  ['Jump', 'W, ↑ or Space'],
-  ['Drop, or walk past stairs', 'S or ↓'],
-  ['Shoot', 'F or J'],
-  ['Open or close door', 'E or K'],
+  ['Move', '← → or A D'],
+  ['Jump', '↑ or W'],
+  ['Lie down and crawl', 'Hold ↓ or S'],
+  ['Drop off stairs', '↓ or S'],
+  ['Shoot', 'Space'],
+  ['Throw grenade', 'G'],
+  ['Open or close door', `${DOOR_KEY} or E`],
   ['Mute', 'M'],
   ['Pause', 'Esc or P'],
 ]

@@ -21,6 +21,7 @@ body { background: var(--ink); color: var(--text); overflow: hidden; }
 }
 .practice h2 { font-size: 1.2rem; }
 .practice p { margin: 0; font-size: 0.85rem; color: var(--quiet); }
+.practice .buttons { flex-wrap: wrap; }
 .practice hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 4px; font-size: 0.9rem; }
 .slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -92,6 +93,7 @@ tr.you { background: #ffffff17; }
 .health.low i { background: #d64545; }
 .health span { position: relative; display: block; text-align: center; font-weight: 800; line-height: 20px; text-shadow: 0 1px 2px #000; }
 .ammo, .left-count, .spectating { padding: 4px 10px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
+.ammo.special { color: var(--accent); }
 .ammo.low { color: #a6f08a; font-weight: 700; }
 .spectating { display: flex; align-items: center; gap: 12px; }
 .feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: center; font-size: 0.9rem; }

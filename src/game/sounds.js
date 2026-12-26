@@ -68,6 +68,10 @@ function noise(out, frequency, seconds, gain) {
 
 const SOUNDS = {
   shot: (o) => { noise(o, 2600, 0.12, 0.5); tone(o, 'square', 420, 90, 0.09, 0.22) },
+  rapid: (o) => { noise(o, 3200, 0.07, 0.35); tone(o, 'square', 520, 140, 0.05, 0.14) },
+  throw: (o) => tone(o, 'sine', 300, 520, 0.12, 0.2),
+  explosion: (o) => { noise(o, 700, 0.5, 1); tone(o, 'sine', 130, 32, 0.5, 0.8) },
+  locked: (o) => { tone(o, 'square', 170, 160, 0.07, 0.16); tone(o, 'square', 170, 160, 0.07, 0.16, 0.11) },
   empty: (o) => tone(o, 'square', 900, 700, 0.03, 0.15),
   hit: (o) => { tone(o, 'triangle', 260, 80, 0.16, 0.5); noise(o, 900, 0.08, 0.3) },
   impact: (o) => noise(o, 1500, 0.05, 0.15),

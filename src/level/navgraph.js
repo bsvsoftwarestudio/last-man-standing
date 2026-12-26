@@ -4,15 +4,18 @@ import { CONFIG } from '../config.js'
 import { activeSolids, bodyIsClear, bodyOverlaps, getGeometry, slopeY } from '../sim/collision.js'
 import { emptyInput } from '../sim/input.js'
 import { createBody, moveBody, moveSpeed, SUPPORT } from '../sim/movement.js'
-import { liftPeriod } from '../sim/movers.js'
+import { escalatorDx, liftPeriod } from '../sim/movers.js'
 
 const P = CONFIG.player
 const HALF = P.width / 2
 const LAUNCH_SPACING = 20
 const JOIN_GAP = 16 // gaps this small are walked straight across
 const MAX_FLIGHT = 240
-const SLOWEST = CONFIG.health.hitDamage // the lowest health anybody plays on with
+const FULL = CONFIG.health.start
+const SLOWEST = CONFIG.health.crippled // nobody ever moves worse than this
 const WALK = moveSpeed(SLOWEST)
+// Fitness levels every link is tried at, worst first. A link's `needs` is the least that manages it.
+const LEVELS = [0, 0.25, 0.5, 0.75, 1].map((part) => SLOWEST + (FULL - SLOWEST) * part)
 
 const cache = new WeakMap()
 
@@ -48,7 +51,7 @@ export function buildNavGraph(level) {
     }
   })
   geom.slopes.forEach((s, index) => {
-    if (slopeIsClear(s, solids)) add({ kind: 'slope', index, block: s.type, x0: s.x, x1: s.x + s.w, y: s.y })
+    if (slopeIsClear(s, solids)) add({ kind: 'slope', index, block: s.type, x0: s.x, x1: s.x + s.w, y: s.y, drift: escalatorDx(s) })
     else problems.push({ block: s, message: `The ${s.type} at x ${s.x}, y ${s.y} is blocked. Leave ${P.height} px of headroom all the way up.` })
   })
   geom.lifts.forEach((l, index) => {
@@ -100,8 +103,8 @@ const inside = (node, x, margin = 6) => {
 }
 
 function linkNeighbours(nodes, geom, link) {
-  const walk = (a, b, xa, xb) => {
-    link(a, b, { type: 'walk', x: xa, toX: xb, cost: 1 + Math.abs(xb - xa) / WALK })
+  const walk = (a, b, xa, xb, needs = SLOWEST) => {
+    link(a, b, { type: 'walk', x: xa, toX: xb, needs, cost: 1 + Math.abs(xb - xa) / WALK })
   }
   const floors = nodes.filter((n) => n.kind === 'floor')
   for (const a of floors) {
@@ -126,8 +129,13 @@ function linkNeighbours(nodes, geom, link) {
         // The floor has to carry on past the end of the slope, or lie beneath its foot.
         const beyond = inside(f, end.x + end.out * 12)
         if (high && (beyond - end.x) * end.out <= 0) continue
-        walk(s, f, end.x, beyond)
-        walk(f, s, clamp(end.x, f.x0, f.x1), end.x - end.out * 12)
+        // A badly hurt player is too slow to walk against most escalators.
+        const outward = escalatorDx(slope) * end.out
+        const fitFor = (carry) => LEVELS.find((level) => moveSpeed(level) + carry > 0.2)
+        const off = fitFor(outward)
+        const on = fitFor(-outward)
+        if (off) walk(s, f, end.x, beyond, off)
+        if (on) walk(f, s, clamp(end.x, f.x0, f.x1), end.x - end.out * 12, on)
       }
     }
   }
@@ -182,9 +190,11 @@ function linkFlights(nodes, geom, solids, link) {
     const body = createBody(x, y, health)
     body.support = start.kind === 'slope' ? SUPPORT.SLOPE : SUPPORT.SOLID
     body.supportIndex = start.index
-    const input = { ...emptyInput(), left: dir < 0, right: dir > 0, down, jump: kind === 'jump' }
+    const input = { ...emptyInput(), left: dir < 0, right: dir > 0, jump: kind === 'jump' }
     let flown = false
     for (let t = 1; t <= MAX_FLIGHT; t++) {
+      // On a floor, down would mean lying down, so it waits until the feet are off the ground.
+      input.down = down && (flown || (kind === 'fall' && start.kind === 'slope'))
       if (targetX !== null && (flown || kind === 'jump')) {
         const way = steer(body, targetX)
         input.left = way < 0
@@ -200,26 +210,31 @@ function linkFlights(nodes, geom, solids, link) {
     return null
   }
 
+  // found: the least fitness each kind of link has needed so far.
   const attempt = (start, height, x, kind, dir, found) => {
     const y = height(x)
-    for (const down of kind === 'fall' ? [true] : [false, true]) {
-      const weak = fly(start, x, y, kind, dir, down, SLOWEST)
+    for (const down of kind === 'fall' ? [true] : [false, true]) for (const needs of LEVELS) {
+      const weak = fly(start, x, y, kind, dir, down, needs)
       if (!weak) continue
       const key = `${weak.node.id}:${kind}:${dir}:${Math.round(x / 80)}`
-      if (found.has(key)) continue
-      // It must also work when steered, badly hurt or at full strength, and from slightly off the mark.
-      const works = (from, health) => fly(start, from, height(from), kind, dir, down, health, weak.x)?.node === weak.node
+      if (found.get(key) <= needs) continue
+      // It must also work when steered, for anybody at least this fit, and from slightly off the mark.
+      const fitter = LEVELS.filter((level) => level >= needs)
+      const works = (from, health, toX) => fly(start, from, height(from), kind, dir, down, health, toX)?.node === weak.node
       const marks = [x - 4, x + 4].filter((m) => m > start.x0 && m < start.x1 && bodyIsClear(solids, m, height(m)))
       if (!marks.length) marks.push(x)
-      if (!marks.every((m) => works(m, SLOWEST) && works(m, CONFIG.health.start))) continue
-      found.add(key)
-      link(start, weak.node, { type: kind, x, dir, down, toX: weak.x, cost: weak.time + (kind === 'jump' ? 15 : 0) })
+      // A landing right on an edge is easy to miss, so failing that, aim a little further in.
+      const toX = [weak.x, inside(weak.node, weak.x, 10)]
+        .find((to) => marks.every((m) => fitter.every((level) => works(m, level, to))))
+      if (toX === undefined) continue
+      found.set(key, needs)
+      link(start, weak.node, { type: kind, x, dir, down, toX, needs, cost: weak.time + (kind === 'jump' ? 15 : 0) })
     }
   }
 
   for (const start of nodes) {
     if (start.kind === 'lift') continue
-    const found = new Set()
+    const found = new Map()
     const slope = start.kind === 'slope' ? geom.slopes[start.index] : null
     const height = (x) => (slope ? slopeY(slope, x) : start.y)
     const xs = []
@@ -236,11 +251,12 @@ function linkFlights(nodes, geom, solids, link) {
   }
 }
 
-export function reachableFrom(graph, startId, reverse = false) {
-  let links = graph.links
+export function reachableFrom(graph, startId, reverse = false, fitness = FULL) {
+  let links = graph.links.map((list) => list.filter((l) => (l.needs ?? 0) <= fitness))
   if (reverse) {
+    const usable = links.flat()
     links = graph.nodes.map(() => [])
-    for (const l of graph.links.flat()) links[l.to].push({ to: l.from })
+    for (const l of usable) links[l.to].push({ to: l.from })
   }
   const seen = new Set([startId])
   const queue = [startId]
@@ -259,13 +275,21 @@ export function floorAt(graph, x, y) {
   return graph.nodes.find((n) => n.kind === 'floor' && Math.abs(n.y - y) <= 1 && x >= n.x0 && x <= n.x1) ?? null
 }
 
-// Cheapest route between two positions: { cost, links } or null.
-export function findRoute(graph, fromId, fromX, toId, toX, avoid = []) {
+// Steps needed to walk along a node, or Infinity against a faster escalator.
+function walkCost(node, from, to, walk) {
+  const speed = walk + (node.drift ?? 0) * Math.sign(to - from)
+  if (Math.abs(to - from) < 4) return 0
+  return speed > 0.2 ? Math.abs(to - from) / speed : Infinity
+}
+
+// Cheapest route between two positions for somebody this fit (see `mobility`): { cost, links } or null.
+export function findRoute(graph, fromId, fromX, toId, toX, avoid = [], fitness = FULL) {
+  const walk = moveSpeed(fitness)
   const best = new Map() // per link: cheapest cost of having taken it
   const previous = new Map()
   const open = []
   const push = (l, cost, before) => {
-    if (avoid.includes(linkKey(l)) || (best.get(l) ?? Infinity) <= cost) return
+    if (cost === Infinity || l.needs > fitness || avoid.includes(linkKey(l)) || (best.get(l) ?? Infinity) <= cost) return
     best.set(l, cost)
     previous.set(l, before)
     let i = open.length
@@ -277,17 +301,17 @@ export function findRoute(graph, fromId, fromX, toId, toX, avoid = []) {
     open[i] = { l, cost }
   }
 
-  let finish = fromId === toId ? { cost: Math.abs(toX - fromX) / WALK, link: null } : null
-  for (const l of graph.links[fromId]) push(l, Math.abs(l.x - fromX) / WALK + l.cost, null)
+  let finish = fromId === toId ? { cost: walkCost(graph.nodes[toId], fromX, toX, walk), link: null } : null
+  for (const l of graph.links[fromId]) push(l, walkCost(graph.nodes[fromId], fromX, l.x, walk) + l.cost, null)
   while (open.length) {
     const { l, cost } = open.pop()
     if (finish && finish.cost <= cost) break
     if (cost > best.get(l)) continue
     if (l.to === toId) {
-      const total = cost + Math.abs(toX - l.toX) / WALK
+      const total = cost + walkCost(graph.nodes[toId], l.toX, toX, walk)
       if (!finish || total < finish.cost) finish = { cost: total, link: l }
     }
-    for (const n of graph.links[l.to]) push(n, cost + Math.abs(n.x - l.toX) / WALK + n.cost, l)
+    for (const n of graph.links[l.to]) push(n, cost + walkCost(graph.nodes[l.to], l.toX, n.x, walk) + n.cost, l)
   }
   if (!finish) return null
   const links = []

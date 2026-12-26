@@ -229,6 +229,44 @@ export const PARTS = {
       c.fill()
     }
   }],
+  health: [30, 28, (c) => {
+    drawBlock(c, { x: 2, y: 10, w: 20, h: 16 }, { top: ['#ffffff', '#dfe5ee'], front: ['#f4f6fa', '#c3cbd8'], side: '#8f99aa' })
+    c.fillStyle = '#d8313a'
+    c.fillRect(10, 15, 4, 10)
+    c.fillRect(7, 18, 10, 4)
+  }],
+  grenade: [12, 14, (c) => {
+    c.fillStyle = '#20241a'
+    c.fillRect(4, 0, 4, 4)
+    c.fillRect(7, 1, 4, 2)
+    c.fillStyle = '#5f7a35'
+    c.beginPath()
+    c.ellipse(6, 9, 5, 5, 0, 0, 7)
+    c.fill()
+    c.fillStyle = 'rgba(255,255,255,0.35)'
+    c.fillRect(3, 6, 3, 2)
+  }],
+  grenadeBox: [30, 28, (c) => {
+    drawBlock(c, { x: 2, y: 14, w: 20, h: 12 }, { top: ['#8b8f5a', '#6f7345'], front: ['#5a5e36', '#393c22'], side: '#2a2c19' })
+    for (const x of [1, 9]) {
+      c.save()
+      c.translate(x + 1, 2)
+      PARTS.grenade[2](c)
+      c.restore()
+    }
+  }],
+  machineGun: [40, 16, (c) => {
+    c.fillStyle = '#17181c'
+    c.fillRect(0, 4, 9, 6)
+    c.fillRect(8, 3, 18, 6)
+    c.fillRect(26, 4.5, 13, 2.6)
+    c.fillRect(10, 8, 3.5, 6)
+    c.fillStyle = '#c99a3b'
+    c.fillRect(16, 9, 6, 6)
+    c.fillStyle = '#9aa4b5'
+    c.fillRect(9, 3, 16, 1.2)
+    c.fillRect(27, 4.5, 11, 0.8)
+  }],
   step: [18, 8, (c) => {
     c.fillStyle = '#b9c6de'
     c.fillRect(0, 0, 18, 3)

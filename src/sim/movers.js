@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js'
+import { bodyHeight, reachHalf } from './collision.js'
 
 // Lift position depends only on the step count, so every computer agrees on it.
 // Cycle: wait at the bottom, rise, wait at the top, descend.
@@ -26,26 +27,60 @@ export function escalatorDx(slope) {
   return slope.travel === 'up' ? uphill * slope.speed : -uphill * slope.speed
 }
 
+const inDoorway = (state, door) => state.players.some((p) => {
+  const half = reachHalf(p)
+  return p.alive && p.x + half > door.x && p.x - half < door.x + door.w &&
+    p.y > door.y && p.y - bodyHeight(p) < door.y + door.h
+})
+
+// Once somebody has gone through, a closed door cannot be opened again for a while.
+function closeDoor(state, i) {
+  state.doors[i] = false
+  state.doorTimers[i] = 0
+  state.doorLocks[i] = state.doorUsed[i] ? CONFIG.door.lockFor : 0
+  state.doorUsed[i] = false
+}
+
+// Opened doors close by themselves: soon after somebody has gone through, or later if nobody does.
+// A door that the level starts open stays open until it is first used.
+export function updateDoors(state, geom, events) {
+  geom.doors.forEach((door, i) => {
+    if (!state.doors[i]) {
+      if (state.doorLocks[i] > 0) state.doorLocks[i]--
+      return
+    }
+    if (inDoorway(state, door)) {
+      state.doorTimers[i] = CONFIG.door.closeDelay
+      state.doorUsed[i] = true
+    } else if (state.doorTimers[i] > 0 && --state.doorTimers[i] === 0) {
+      closeDoor(state, i)
+      events.push({ type: 'door', door: i, open: false, playerId: null })
+    }
+  })
+}
+
 export function interactWithDoor(state, geom, player, events) {
-  const { doorReach, height, width } = CONFIG.player
+  const { doorReach } = CONFIG.player
   let best = -1
   let bestDistance = doorReach
   geom.doors.forEach((door, i) => {
     const distance = Math.abs(door.x + door.w / 2 - player.x)
-    const level = player.y > door.y && player.y - height < door.y + door.h
+    const level = player.y > door.y && player.y - bodyHeight(player) < door.y + door.h
     if (level && distance <= bestDistance) {
       best = i
       bestDistance = distance
     }
   })
   if (best < 0) return
-  const door = geom.doors[best]
-  if (state.doors[best]) {
-    const blocked = state.players.some((p) => p.alive &&
-      p.x + width / 2 > door.x && p.x - width / 2 < door.x + door.w &&
-      p.y > door.y && p.y - height < door.y + door.h)
-    if (blocked) return
+  if (state.doors[best] && inDoorway(state, geom.doors[best])) return
+  if (state.doorLocks[best] > 0) {
+    events.push({ type: 'locked', door: best, playerId: player.id })
+    return
   }
-  state.doors[best] = !state.doors[best]
+  if (state.doors[best]) closeDoor(state, best)
+  else {
+    state.doors[best] = true
+    state.doorTimers[best] = CONFIG.door.openFor
+  }
   events.push({ type: 'door', door: best, open: state.doors[best], playerId: player.id })
 }

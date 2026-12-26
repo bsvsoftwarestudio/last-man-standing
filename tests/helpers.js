@@ -24,6 +24,7 @@ export function makeLevel(blocks = [], { spawns = 10 } = {}) {
 export function makeState(xs, blocks, options = {}) {
   const players = xs.map((_, i) => ({ id: 'abcdefghij'[i], name: `P${i}`, color: '#fff' }))
   const state = createState({ level: makeLevel(blocks), players, seed: 1, countdown: 0, ...options })
+  state.pickups = [] // tests put items where they need them
   state.players.forEach((p, i) => { p.x = xs[i]; p.y = FLOOR; p.facing = 1 })
   return state
 }

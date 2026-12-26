@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import { loadBuiltInLevel } from '../src/level/levels/index.js'
 import { Host } from '../src/net/host.js'
-import { bodyOverlaps, getGeometry } from '../src/sim/collision.js'
+import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 
 // Plays whole rounds between bots. One test file per difficulty, so they run in parallel.
 export function testRounds(difficulty) {
@@ -16,7 +16,7 @@ export function testRounds(difficulty) {
       host.step()
       for (const p of host.state.players) {
         const { width, height } = CONFIG.world
-        if (!(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) || solids.some((s) => bodyOverlaps(s, p.x, p.y))) bad ??= { ...p }
+        if (!(p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) || solids.some((s) => bodyOverlaps(s, p.x, p.y, bodyHeight(p)))) bad ??= { ...p }
       }
     }
     expect(bad, 'nobody leaves the arena or ends up inside something').toBeNull()

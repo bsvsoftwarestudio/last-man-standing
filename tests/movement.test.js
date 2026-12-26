@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
-import { jumpHeight, moveSpeed, SUPPORT } from '../src/sim/movement.js'
+import { jumpHeight, mobility, moveSpeed, SUPPORT } from '../src/sim/movement.js'
 import { FLOOR, makeState, press, run, typesOf } from './helpers.js'
 
 const HALF = CONFIG.player.width / 2
@@ -58,19 +58,20 @@ describe('jumping', () => {
   })
 
   it('lands on a platform within reach', () => {
-    const s = makeState([200, 1800], [{ type: 'platform', x: 230, y: FLOOR - 90, w: 200, h: 20 }])
+    const s = makeState([200, 1800], [{ type: 'platform', x: 230, y: FLOOR - 60, w: 200, h: 20 }])
     run(s, 60, { a: press('jump', 'right') })
-    expect(s.players[0].y).toBe(FLOOR - 90)
+    expect(s.players[0].y).toBe(FLOOR - 60)
   })
 })
 
 describe('health effects', () => {
-  it('falls to 60% speed and 75% jump height by the last hit', () => {
+  it('falls to the configured worst speed and jump height', () => {
     const { speed, jumpHeight: full } = CONFIG.player
+    const { minSpeedFactor, minJumpHeightFactor } = CONFIG.health
     expect(moveSpeed(100)).toBeCloseTo(speed)
-    expect(moveSpeed(20)).toBeCloseTo(speed * 0.6)
+    expect(moveSpeed(20)).toBeCloseTo(speed * minSpeedFactor)
     expect(jumpHeight(100)).toBeCloseTo(full)
-    expect(jumpHeight(20)).toBeCloseTo(full * 0.75)
+    expect(jumpHeight(20)).toBeCloseTo(full * minJumpHeightFactor)
     for (let h = 20; h < 100; h += 20) {
       expect(moveSpeed(h)).toBeLessThan(moveSpeed(h + 20))
       expect(jumpHeight(h)).toBeLessThan(jumpHeight(h + 20))
@@ -80,9 +81,48 @@ describe('health effects', () => {
   it('shows in real movement', () => {
     const s = makeState([200, 1800])
     s.players[0].health = 20
-    expect(highest(s, { a: press('jump') })).toBeCloseTo(FLOOR - CONFIG.player.jumpHeight * 0.75, 0)
+    expect(highest(s, { a: press('jump') })).toBeCloseTo(FLOOR - CONFIG.player.jumpHeight * CONFIG.health.minJumpHeightFactor, 0)
     run(s, 30, { a: press('right') })
-    expect(s.players[0].vx).toBeCloseTo(CONFIG.player.speed * 0.6)
+    expect(s.players[0].vx).toBeCloseTo(CONFIG.player.speed * CONFIG.health.minSpeedFactor)
+  })
+
+  it('leg wounds slow more than their damage alone, but never below the worst', () => {
+    const hurt = { health: 90, legWounds: 1 }
+    expect(mobility(hurt)).toBeLessThan(90)
+    expect(moveSpeed(mobility({ health: 50, legWounds: 5 }))).toBeCloseTo(moveSpeed(CONFIG.health.crippled))
+  })
+
+  it('a badly hurt player can still get over a half-height box', () => {
+    const s = makeState([250, 1800], [{ type: 'box', x: 300, y: FLOOR - 22, w: 50, h: 22 }])
+    s.players[0].health = CONFIG.health.crippled
+    run(s, 60, { a: press('right') })
+    expect(s.players[0].x).toBe(300 - HALF)
+    run(s, 30, { a: press('right', 'jump') })
+    expect(s.players[0].y).toBe(FLOOR - 22)
+  })
+})
+
+describe('crawling', () => {
+  it('is slower than walking, and ends when down is let go', () => {
+    const s = makeState([200, 1800])
+    run(s, 30, { a: press('right', 'down') })
+    expect(s.players[0].prone).toBe(true)
+    expect(s.players[0].vx).toBeCloseTo(CONFIG.player.speed * CONFIG.player.crawlFactor)
+    run(s, 2)
+    expect(s.players[0].prone).toBe(false)
+  })
+
+  it('fits under a low ceiling, where nobody can stand up or jump', () => {
+    const s = makeState([200, 1800], [{ type: 'platform', x: 230, y: FLOOR - 40, w: 200, h: 20 }])
+    run(s, 60, { a: press('right') })
+    expect(s.players[0].x).toBe(230 - HALF)
+    run(s, 60, { a: press('right', 'down') })
+    expect(s.players[0].x).toBeGreaterThan(240)
+    run(s, 10, { a: press('jump') })
+    expect(s.players[0]).toMatchObject({ prone: true, y: FLOOR })
+    run(s, 300, { a: press('right') })
+    expect(s.players[0].prone).toBe(false)
+    expect(s.players[0].x).toBeGreaterThan(430)
   })
 })
 
@@ -92,16 +132,16 @@ describe('stairs and escalators', () => {
 
   it('are climbed onto the floor above and walked back down', () => {
     const s = makeState([250, 1800], [stairs, upper])
-    run(s, 110, { a: press('right') })
+    run(s, 180, { a: press('right') })
     expect(s.players[0].y).toBe(FLOOR - 180)
-    const events = run(s, 110, { a: press('left') })
+    const events = run(s, 180, { a: press('left') })
     expect(s.players[0].y).toBe(FLOOR)
     expect(typesOf(events)).not.toContain('land') // feet never left the steps
   })
 
   it('are walked past, or dropped through, with down held', () => {
     const s = makeState([250, 1800], [stairs, upper])
-    run(s, 110, { a: press('right', 'down') })
+    run(s, 260, { a: press('right', 'down') })
     expect(s.players[0].x).toBeGreaterThan(540)
     expect(s.players[0].y).toBe(FLOOR)
 
@@ -114,7 +154,7 @@ describe('stairs and escalators', () => {
 
   it('an escalator carries a player who stands still', () => {
     const s = makeState([250, 1800], [{ ...stairs, type: 'escalator', travel: 'up', speed: 1 }, upper])
-    run(s, 25, { a: press('right') })
+    run(s, 35, { a: press('right') })
     const { x, y } = s.players[0]
     run(s, 60)
     expect(s.players[0].x).toBeGreaterThan(x + 50)

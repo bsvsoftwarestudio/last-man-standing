@@ -12,6 +12,7 @@ const y = int(0, H)
 
 // Every block type and its adjustable properties. x and y are the top-left corner,
 // except for spawns and ammo points, where they mark the feet of whoever stands there.
+// Every kind of item (ammo, health, grenades, machine guns) appears at the ammo points.
 // `fallback` marks optional properties. The level editor can build its forms from this.
 export const BLOCKS = {
   platform: { x, y, w: int(20, W), h: int(20, 400) },

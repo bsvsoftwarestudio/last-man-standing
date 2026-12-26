@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js'
-import { bodyIsClear, bodyOverlaps, slopeY } from './collision.js'
+import { bodyHeight, bodyIsClear, bodyOverlaps, slopeY } from './collision.js'
 import { escalatorDx, liftY } from './movers.js'
 
 const P = CONFIG.player
@@ -9,10 +9,13 @@ const EPS = 0.01
 // What a character is standing on.
 export const SUPPORT = { NONE: 0, SOLID: 1, SLOPE: 2, LIFT: 3 }
 
-// 0 at the last hit before elimination, 1 at full health.
+// The health a character moves as if it had: leg wounds count extra.
+export const mobility = (body) => body.health - body.legWounds * CONFIG.health.legSlowdown
+
+// 0 when crippled, 1 at full health.
 function fitness(health) {
-  const { start, hitDamage } = CONFIG.health
-  return Math.min(1, Math.max(0, (health - hitDamage) / (start - hitDamage)))
+  const { start, crippled } = CONFIG.health
+  return Math.min(1, Math.max(0, (health - crippled) / (start - crippled)))
 }
 
 export function moveSpeed(health) {
@@ -33,7 +36,7 @@ export function jumpSpeed(health) {
 
 export function createBody(x, y, health = CONFIG.health.start) {
   return {
-    x, y, vx: 0, vy: 0, facing: 1, health,
+    x, y, vx: 0, vy: 0, facing: 1, health, legWounds: 0, prone: false,
     grounded: true, support: SUPPORT.NONE, supportIndex: -1,
     airTime: 0, jumpBuffer: 0, jumpHeld: false,
   }
@@ -41,10 +44,11 @@ export function createBody(x, y, health = CONFIG.health.start) {
 
 function moveX(body, dx, solids) {
   if (!dx) return
+  const height = bodyHeight(body)
   body.x = Math.min(CONFIG.world.width - HALF, Math.max(HALF, body.x + dx))
   for (const s of solids) {
-    if (!bodyOverlaps(s, body.x, body.y)) continue
-    if (body.grounded && body.y - s.y <= P.stepUp && bodyIsClear(solids, body.x, s.y)) {
+    if (!bodyOverlaps(s, body.x, body.y, height)) continue
+    if (body.grounded && body.y - s.y <= P.stepUp && bodyIsClear(solids, body.x, s.y, height)) {
       body.y = s.y
       continue
     }
@@ -57,7 +61,7 @@ function ride(body, geom, solids, tick) {
   if (body.support === SUPPORT.LIFT) {
     const lift = geom.lifts[body.supportIndex]
     const y = body.y + liftY(lift, tick) - liftY(lift, tick - 1)
-    if (bodyIsClear(solids, body.x, y)) body.y = y
+    if (bodyIsClear(solids, body.x, y, bodyHeight(body))) body.y = y
   } else if (body.support === SUPPORT.SLOPE) {
     moveX(body, escalatorDx(geom.slopes[body.supportIndex]), solids)
   }
@@ -73,16 +77,25 @@ function stand(body, y, support, index) {
 }
 
 // Highest surface within reach of the feet of somebody already on the ground.
+// Where a lift is level with the floor, whoever is on either one stays on it.
 function findFooting(body, geom, solids, down, tick) {
   let best = null
   const offer = (y, support, index) => {
     if (y > body.y + P.snapDown) return
-    if (!best || y < best.y || (y === best.y && support === SUPPORT.LIFT)) best = { y, support, index }
+    if (!best || y < best.y || (y === best.y && support === SUPPORT.LIFT && body.support !== SUPPORT.SOLID)) best = { y, support, index }
   }
   solids.forEach((s, i) => {
     if (body.x + HALF > s.x && body.x - HALF < s.x + s.w && s.y >= body.y - EPS) offer(s.y, SUPPORT.SOLID, i)
   })
-  if (down) return best
+  if (down) {
+    // Down drops through slopes, but on a lift it means lying down.
+    if (body.support === SUPPORT.LIFT) {
+      const l = geom.lifts[body.supportIndex]
+      const y = liftY(l, tick)
+      if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && (!best || y < best.y - EPS)) offer(y, SUPPORT.LIFT, body.supportIndex)
+    }
+    return best
+  }
   geom.slopes.forEach((s, i) => {
     const y = slopeY(s, body.x)
     if (y !== null && y >= body.y - P.slopeCatch) offer(y, SUPPORT.SLOPE, i)
@@ -95,18 +108,19 @@ function findFooting(body, geom, solids, down, tick) {
 }
 
 function fall(body, geom, solids, down, tick, before) {
+  const height = bodyHeight(body)
   body.vy = Math.min(P.maxFall, body.vy + P.gravity)
   body.y += body.vy
-  if (body.y - P.height < 0) {
-    body.y = P.height
+  if (body.y - height < 0) {
+    body.y = height
     body.vy = Math.max(0, body.vy)
   }
 
   let landing = null
   solids.forEach((s, i) => {
-    if (!bodyOverlaps(s, body.x, body.y)) return
+    if (!bodyOverlaps(s, body.x, body.y, height)) return
     if (body.vy < 0) {
-      body.y = s.y + s.h + P.height
+      body.y = s.y + s.h + height
       body.vy = 0
     } else if (!landing || s.y < landing.y) {
       landing = { y: s.y, support: SUPPORT.SOLID, index: i }
@@ -116,7 +130,7 @@ function fall(body, geom, solids, down, tick, before) {
   if (!down) {
     const offer = (was, now, support, index) => {
       if (before.y > was + EPS || body.y < now || (landing && now >= landing.y)) return
-      if (bodyIsClear(solids, body.x, now)) landing = { y: now, support, index }
+      if (bodyIsClear(solids, body.x, now, height)) landing = { y: now, support, index }
     }
     geom.slopes.forEach((s, i) => {
       const now = slopeY(s, body.x)
@@ -128,11 +142,17 @@ function fall(body, geom, solids, down, tick, before) {
       }
     })
   }
-  if (landing && bodyIsClear(solids, body.x, landing.y)) {
+  if (landing && bodyIsClear(solids, body.x, landing.y, height)) {
     stand(body, landing.y, landing.support, landing.index)
     return true
   }
   return false
+}
+
+// Down lies down, except on a slope, where it drops through. Getting up needs headroom.
+function chooseStance(body, down, solids) {
+  if (down && body.grounded && body.support !== SUPPORT.SLOPE) body.prone = true
+  else if (body.prone && !(down && body.grounded)) body.prone = !bodyIsClear(solids, body.x, body.y)
 }
 
 // Moves one character by one step. Used by the game and by the route finder,
@@ -143,10 +163,11 @@ export function moveBody(body, input, geom, solids, tick) {
   const wasGrounded = body.grounded
 
   if (body.grounded) ride(body, geom, solids, tick)
+  chooseStance(body, input.down, solids)
 
   const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0)
   if (direction) body.facing = direction
-  const target = direction * moveSpeed(body.health)
+  const target = direction * moveSpeed(mobility(body)) * (body.prone ? P.crawlFactor : 1)
   const accel = body.grounded ? P.groundAccel : P.airAccel
   body.vx += Math.max(-accel, Math.min(accel, target - body.vx))
   const ridden = { x: body.x, y: body.y }
@@ -157,8 +178,8 @@ export function moveBody(body, input, geom, solids, tick) {
   body.jumpHeld = !!input.jump
 
   let jumped = false
-  if (body.jumpBuffer > 0 && (body.grounded || body.airTime <= P.coyote)) {
-    body.vy = -jumpSpeed(body.health)
+  if (body.jumpBuffer > 0 && !body.prone && (body.grounded || body.airTime <= P.coyote)) {
+    body.vy = -jumpSpeed(mobility(body))
     body.jumpBuffer = 0
     body.airTime = P.coyote + 1
     body.grounded = false
@@ -167,7 +188,7 @@ export function moveBody(body, input, geom, solids, tick) {
 
   if (body.grounded) {
     const footing = findFooting(body, geom, solids, input.down, tick)
-    if (footing && bodyIsClear(solids, body.x, footing.y)) {
+    if (footing && bodyIsClear(solids, body.x, footing.y, bodyHeight(body))) {
       stand(body, footing.y, footing.support, footing.index)
       return null
     }

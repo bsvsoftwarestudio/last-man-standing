@@ -1,20 +1,27 @@
 import { CONFIG } from '../config.js'
-import { lineDistance } from './collision.js'
+import { bodyHeight, lineDistance, muzzleHeight, reachHalf } from './collision.js'
+
+// The machine gun takes over for as long as it has rounds.
+export const weapon = (player) => (player.machineGunRounds > 0 ? 'machineGun' : 'gun')
+export const canShoot = (player) => player.ammo > 0 || player.machineGunRounds > 0
 
 export function shoot(state, player, pressed, events) {
   if (player.cooldown > 0) return
-  if (player.ammo <= 0) {
+  if (!canShoot(player)) {
     if (pressed) events.push({ type: 'empty', playerId: player.id })
     return
   }
-  player.ammo--
+  const gun = weapon(player)
+  if (gun === 'machineGun') player.machineGunRounds--
+  else player.ammo--
   player.shots++
-  player.cooldown = CONFIG.gun.cooldown
+  player.cooldown = CONFIG[gun].cooldown
   const bullet = {
     id: state.nextId++,
     owner: player.id,
+    gun,
     x: player.x,
-    y: player.y - CONFIG.gun.bulletHeight,
+    y: player.y - muzzleHeight(player.prone),
     vx: player.facing * CONFIG.gun.bulletSpeed,
   }
   state.bullets.push(bullet)
@@ -32,7 +39,6 @@ export function eliminate(state, player, byId, events) {
 // Bullets are resolved in the order they were fired. When two would eliminate the last
 // two players on the same step, the older bullet decides, so there is always one winner.
 export function moveBullets(state, solids, events) {
-  const half = CONFIG.player.width / 2
   const kept = []
   for (const b of state.bullets) {
     const next = b.x + b.vx
@@ -41,9 +47,10 @@ export function moveBullets(state, solids, events) {
     let nearest = Math.min(Math.abs(b.vx), wall)
     for (const p of state.players) {
       if (!p.alive || p.id === b.owner) continue
-      if (b.y >= p.y || b.y <= p.y - CONFIG.player.height) continue
+      if (b.y >= p.y || b.y <= p.y - bodyHeight(p)) continue
+      const half = reachHalf(p)
       const edge = b.vx > 0 ? p.x - half - b.x : b.x - (p.x + half)
-      if (edge < -CONFIG.player.width) continue // already behind the bullet
+      if (edge < -2 * half) continue // already behind the bullet
       const distance = Math.max(0, edge)
       if (distance <= nearest && (!victim || distance < nearest)) {
         victim = p
@@ -63,14 +70,31 @@ export function moveBullets(state, solids, events) {
   state.bullets = kept
 }
 
+// Standing, height decides. Lying down, a shot from behind reaches the legs first.
+function partHit(bullet, victim) {
+  const legs = victim.prone ? bullet.vx * victim.facing > 0 : victim.y - bullet.y < CONFIG.player.legHeight
+  return legs ? 'legs' : 'body'
+}
+
 function hit(state, bullet, victim, events) {
-  victim.health = Math.max(0, victim.health - CONFIG.health.hitDamage)
+  const part = partHit(bullet, victim)
+  const { legDamage, bodyDamage, legWound } = CONFIG[bullet.gun]
+  if (part === 'legs') victim.legWounds += legWound
   const shooter = state.players.find((p) => p.id === bullet.owner)
   if (shooter) shooter.hits++
-  events.push({ type: 'hit', playerId: victim.id, by: bullet.owner, health: victim.health, x: victim.x, y: bullet.y, bulletId: bullet.id })
+  damage(state, victim, bullet.owner, part === 'legs' ? legDamage : bodyDamage, { part, x: victim.x, y: bullet.y, bulletId: bullet.id }, events)
+}
+
+// Takes health away, whatever the cause. `about` is added to the event for drawing.
+export function damage(state, victim, byId, amount, about, events) {
+  // Somebody practising alone can be hurt by their own grenade, but never out of the round.
+  const least = state.players.length === 1 ? CONFIG.health.crippled : 0
+  victim.health = Math.max(least, victim.health - amount)
+  events.push({ type: 'hit', playerId: victim.id, by: byId, damage: amount, health: victim.health, ...about })
   if (victim.health > 0) return
-  if (shooter) shooter.kills++
-  eliminate(state, victim, bullet.owner, events)
+  const killer = state.players.find((p) => p.id === byId)
+  if (killer && killer !== victim) killer.kills++
+  eliminate(state, victim, byId, events)
   checkWinner(state, events)
 }
 
@@ -82,5 +106,6 @@ export function checkWinner(state, events) {
   state.winnerId = alive[0]?.id ?? null
   if (alive[0]) alive[0].place = 1
   state.bullets = []
+  state.grenades = []
   events.push({ type: 'over', winnerId: state.winnerId })
 }

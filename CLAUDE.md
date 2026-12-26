@@ -25,10 +25,18 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 
 - Practice mode (one player, no ending) changes `CONFIG.player` live through `src/game/tuning.js`. That is the only place allowed to alter config; it resets before every real round.
 
+- Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
+- Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
+
+- Items (ammo, health, grenades, machine guns) all use the level's `ammo` points. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
+- All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
+- A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
+
 ## Levels
 - Plain JSON, never code. Block types, properties and ranges are in `src/level/schema.js`.
 - `validateLevel` / `parseLevel` is the only gate. Treat every imported or received level as untrusted, and use only the clean copy it returns.
-- `navgraph.js` finds routes by running the real movement code at minimum health, then rechecking at full health. The validator and bots share it. Never hard-code paths.
+- `navgraph.js` finds routes by running the real movement code at several fitness levels; a link's `needs` is the least fitness that manages it, and bots only plan links they are fit for. The validator and bots share it. Never hard-code paths.
+- Levels need only be fully reachable by a healthy player. A badly hurt one jumps about 24 px (over a half-height box, 22, not a full one, 44), is slower than an escalator, and may have to go round. The built-in arena keeps a way round to every platform, so no round gets stuck.
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 

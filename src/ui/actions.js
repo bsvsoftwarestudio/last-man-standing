@@ -59,7 +59,7 @@ export function setPaused(paused) {
   setStore({ paused })
 }
 
-export const setPracticeHealth = (health) => game.setPracticeHealth(health)
+export const setPracticeCondition = (changes) => game.setPracticeCondition(changes)
 
 export function backToMenu() {
   game?.stopRound()

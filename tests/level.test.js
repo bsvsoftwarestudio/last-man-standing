@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import foundry from '../src/level/levels/foundry.json'
+import { findRoute, floorAt, getNavGraph, reachableFrom } from '../src/level/navgraph.js'
 import { parseLevel, validateLevel } from '../src/level/validate.js'
 import { FLOOR, makeLevel } from './helpers.js'
 
@@ -13,6 +14,15 @@ describe('valid levels', () => {
     expect(messages(makeLevel())).toBe('')
   })
 
+  it('the built-in arena never walls off the badly hurt, so every round can be finished', () => {
+    const graph = getNavGraph(validateLevel(foundry).level)
+    const platforms = graph.nodes.filter((n) => n.block === 'platform')
+    for (const reverse of [false, true]) {
+      const reached = reachableFrom(graph, platforms[0].id, reverse, CONFIG.health.crippled)
+      expect(platforms.filter((n) => !reached.has(n.id))).toEqual([])
+    }
+  })
+
   it('fills in optional properties', () => {
     const { level } = validateLevel(withBlock({ type: 'lift', x: 160, y: FLOOR - 200, w: 80, travel: 200 }))
     expect(level.blocks.at(-1)).toMatchObject({ speed: 1.5, pause: 90, direction: 'up' })
@@ -20,18 +30,33 @@ describe('valid levels', () => {
 
   it.each([
     ['stairs', { type: 'stairs', x: 400, y: 700, w: 300, h: 300, direction: 'right' }],
-    ['an escalator', { type: 'escalator', x: 400, y: 700, w: 300, h: 300, direction: 'right', travel: 'down' }],
+    ['an escalator', { type: 'escalator', x: 400, y: 700, w: 300, h: 300, direction: 'right', travel: 'up' }],
     ['a lift', { type: 'lift', x: 620, y: 700, w: 80, travel: 300 }],
-    ['a platform within reach', { type: 'platform', x: 590, y: 910, w: 80, h: 20 }],
+    ['platform steps within reach', [1480, 1780].map((x) => ({ type: 'platform', x, y: 980, w: 60, h: 20 }))],
   ])('accepts an upper floor reached by %s', (name, block) => {
-    const y = name.includes('platform') ? 820 : 700
-    expect(messages(makeLevel([{ type: 'platform', x: 700, y, w: 400, h: 20 }, block]))).toBe('')
+    const [x, y] = name.includes('platform') ? [1540, 960] : [700, 700]
+    expect(messages(makeLevel([{ type: 'platform', x, y, w: 240, h: 20 }].concat(block)))).toBe('')
+  })
+
+  it('knows only a fitter player can climb a down escalator', () => {
+    const escalator = { type: 'escalator', x: 400, y: 700, w: 300, h: 300, direction: 'right', travel: 'down' }
+    const { ok, level } = validateLevel(makeLevel([{ type: 'platform', x: 700, y: 700, w: 300, h: 20 }, escalator]))
+    expect(ok).toBe(true)
+    const graph = getNavGraph(level)
+    const route = (fitness) => findRoute(graph, floorAt(graph, 100, FLOOR).id, 100, floorAt(graph, 800, 700).id, 800, [], fitness)
+    expect(route(CONFIG.health.start)).not.toBeNull()
+    expect(route(CONFIG.health.crippled)).toBeNull()
   })
 })
 
 describe('unreachable floors and traps', () => {
-  it('rejects a floor beyond a badly hurt player\'s jump, but within a healthy one\'s', () => {
-    const height = CONFIG.player.jumpHeight - 10
+  it('accepts a floor only a healthy player can jump to', () => {
+    const height = CONFIG.player.jumpHeight - 5 // high enough to walk under
+    expect(messages(withBlock({ type: 'platform', x: 700, y: FLOOR - height, w: 200, h: 20 }))).toBe('')
+  })
+
+  it('rejects a floor beyond even a healthy player\'s jump', () => {
+    const height = CONFIG.player.jumpHeight + 10
     const result = validateLevel(withBlock({ type: 'platform', x: 700, y: FLOOR - height, w: 200, h: 20 }))
     expect(result.ok).toBe(false)
     expect(result.errors[0].message).toMatch(/cannot be reached/)

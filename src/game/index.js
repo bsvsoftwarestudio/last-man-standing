@@ -29,6 +29,11 @@ function getGame(parent) {
   })
 }
 
+// Ctrl opens doors and W jumps, but together they close the tab, which a page cannot prevent. So ask first.
+window.addEventListener('beforeunload', (e) => {
+  if (session?.state.phase === 'playing') e.preventDefault()
+})
+
 // round: what the transport needs. onHud gets a small summary whenever a step changes it;
 // onOver gets the final standings.
 export async function startRound(parent, round, { onHud, onFeed, onOver }) {
@@ -50,7 +55,7 @@ export async function startRound(parent, round, { onHud, onFeed, onOver }) {
       }
       const me = state.players.find((p) => p.id === transport.playerId)
       onHud({
-        health: me.health, ammo: me.ammo, alive: me.alive, countdown,
+        health: me.health, legWounds: me.legWounds, ammo: me.ammo, machineGunRounds: me.machineGunRounds, grenades: me.grenades, alive: me.alive, countdown,
         playersLeft: state.players.filter((p) => p.alive).length,
       })
       if (state.phase === 'over' && ++overFor === OUTRO_STEPS) {
@@ -72,9 +77,10 @@ export function setPaused(paused) {
 }
 
 // Practice only. A referee elsewhere would never accept this.
-export function setPracticeHealth(health) {
+// changes: any of health, legWounds, machineGunRounds and grenades.
+export function setPracticeCondition(changes) {
   const { state, playerId } = session.transport
-  if (state.players.length === 1) state.players.find((p) => p.id === playerId).health = health
+  if (state.players.length === 1) Object.assign(state.players.find((p) => p.id === playerId), changes)
 }
 
 export function stopRound() {

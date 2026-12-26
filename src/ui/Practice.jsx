@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CONFIG } from '../config.js'
 import { applyTuning, defaultTuning, loadTuning, saveTuning, TUNABLE, tuningText } from '../game/tuning.js'
-import { setPracticeHealth } from './actions.js'
+import { setPracticeCondition } from './actions.js'
 import { useStore } from './store.js'
 
 // Hand the keyboard back to the game once the mouse lets go.
@@ -21,6 +21,7 @@ export function Practice() {
   const [values, setValues] = useState(loadTuning)
   const [copied, setCopied] = useState('')
   const health = useStore((s) => s.hud?.health ?? CONFIG.health.start)
+  const legWounds = useStore((s) => s.hud?.legWounds ?? 0)
 
   const change = (next) => {
     setValues(next)
@@ -47,10 +48,16 @@ export function Practice() {
           onChange={(value) => change({ ...values, [key]: value })} />
       ))}
       <hr />
-      <Slider label="Your health" value={health} min={CONFIG.health.hitDamage} max={CONFIG.health.start} step={CONFIG.health.hitDamage}
-        onChange={setPracticeHealth} />
-      <p>Lower it to feel how a hurt player moves.</p>
+      <Slider label="Your health" value={health} min={CONFIG.health.crippled} max={CONFIG.health.start} step={1}
+        onChange={(value) => setPracticeCondition({ health: value })} />
+      <Slider label="Shots in the legs" value={legWounds} min={0} max={5} step={0.5}
+        onChange={(value) => setPracticeCondition({ legWounds: value })} />
+      <p>Change these to feel how a hurt player moves.</p>
       <div className="buttons">
+        <button type="button" className="small" onClick={(e) => {
+          release(e)
+          setPracticeCondition({ machineGunRounds: CONFIG.items.machineGun.amount, grenades: CONFIG.grenade.maxCarried })
+        }}>Machine gun and grenades</button>
         <button type="button" className="small" onClick={(e) => { release(e); change(defaultTuning()) }}>Reset</button>
         <button type="button" className="small" onClick={copy}>Copy values</button>
       </div>

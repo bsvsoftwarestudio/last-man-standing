@@ -7,7 +7,7 @@ function Name({ id }) {
   return <b style={{ color }}>{name}</b>
 }
 
-// Buttons give up focus so that Space goes on jumping instead of pressing them again.
+// Buttons give up focus so that Space goes on shooting instead of pressing them again.
 const press = (action) => (e) => {
   e.currentTarget.blur()
   action()
@@ -19,7 +19,7 @@ export function Hud() {
   const muted = useStore((s) => s.settings.muted)
   const practice = useStore((s) => s.practice)
   if (!hud) return null
-  const { health, ammo, alive, playersLeft, countdown } = hud
+  const { health, ammo, machineGunRounds, grenades, alive, playersLeft, countdown } = hud
   return (
     <div className={`hud ${practice ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -30,6 +30,8 @@ export function Hud() {
               <span>{health}</span>
             </div>
             <div className={`ammo ${ammo === 0 ? 'low' : ''}`}>{ammo === 0 ? 'No ammo: find a green box' : <><b>{ammo}</b> bullets</>}</div>
+            {machineGunRounds > 0 && <div className="ammo special">Machine gun: <b>{machineGunRounds}</b></div>}
+            {grenades > 0 && <div className="ammo special"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : (
           <div className="spectating">
@@ -40,7 +42,7 @@ export function Hud() {
       </div>
       <ul className="feed" aria-live="polite">
         {feed.map((e) => (
-          <li key={e.id}>{e.by ? <><Name id={e.by} /> took out <Name id={e.playerId} /></> : <><Name id={e.playerId} /> left</>}</li>
+          <li key={e.id}>{e.by === e.playerId ? <><Name id={e.playerId} /> blew up</> : e.by ? <><Name id={e.by} /> took out <Name id={e.playerId} /></> : <><Name id={e.playerId} /> left</>}</li>
         ))}
       </ul>
       <div className="hud-right">

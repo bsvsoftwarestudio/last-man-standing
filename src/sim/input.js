@@ -1,8 +1,8 @@
 // The only way anything (human, bot, remote player) controls a character.
-const KEYS = ['left', 'right', 'down', 'jump', 'shoot', 'interact']
+const KEYS = ['left', 'right', 'down', 'jump', 'shoot', 'interact', 'throw']
 
 export function emptyInput() {
-  return { left: false, right: false, down: false, jump: false, shoot: false, interact: false }
+  return { left: false, right: false, down: false, jump: false, shoot: false, interact: false, throw: false }
 }
 
 // One byte per input, ready for network messages.

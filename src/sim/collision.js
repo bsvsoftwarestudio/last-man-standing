@@ -16,7 +16,7 @@ export function getGeometry(level) {
     lifts: of('lift'),
     doors: of('door').map((d) => ({ ...d, w: CONFIG.door.width })),
     spawns: of('spawn'),
-    ammoPoints: of('ammo'),
+    itemPoints: of('ammo'),
   }
   cache.set(level, geom)
   return geom
@@ -36,15 +36,23 @@ export function slopeY(slope, x) {
   return slope.y + slope.h * (1 - rise)
 }
 
+export const bodyHeight = (body) => (body.prone ? CONFIG.player.proneHeight : CONFIG.player.height)
+
+// Half the length a bullet or a closing door can touch. Walking into things always uses
+// the standing width, so lying down never pushes anybody into a wall.
+export const reachHalf = (body) => (body.prone ? CONFIG.player.proneLength : CONFIG.player.width) / 2
+
+export const muzzleHeight = (prone) => (prone ? CONFIG.gun.proneBulletHeight : CONFIG.gun.bulletHeight)
+
 // Does a character with its feet at (x, y) overlap this block?
-export function bodyOverlaps(block, x, y) {
+export function bodyOverlaps(block, x, y, height = CONFIG.player.height) {
   const half = CONFIG.player.width / 2
   return x + half > block.x && x - half < block.x + block.w &&
-    y > block.y && y - CONFIG.player.height < block.y + block.h
+    y > block.y && y - height < block.y + block.h
 }
 
-export function bodyIsClear(solids, x, y) {
-  for (const s of solids) if (bodyOverlaps(s, x, y)) return false
+export function bodyIsClear(solids, x, y, height = CONFIG.player.height) {
+  for (const s of solids) if (bodyOverlaps(s, x, y, height)) return false
   return true
 }
 
@@ -58,4 +66,24 @@ export function lineDistance(solids, x0, x1, y) {
     nearest = Math.min(nearest, Math.max(0, d))
   }
   return nearest
+}
+
+// Is there nothing solid on the straight line between two points?
+export function lineIsClear(solids, x0, y0, x1, y1) {
+  return !solids.some((s) => {
+    let enter = 0
+    let leave = 1
+    for (const [from, to, low, high] of [[x0, x1, s.x, s.x + s.w], [y0, y1, s.y, s.y + s.h]]) {
+      const d = to - from
+      if (d === 0) {
+        if (from <= low || from >= high) return false
+        continue
+      }
+      const a = (low - from) / d
+      const b = (high - from) / d
+      enter = Math.max(enter, Math.min(a, b))
+      leave = Math.min(leave, Math.max(a, b))
+    }
+    return enter < leave
+  })
 }
