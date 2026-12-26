@@ -1,4 +1,4 @@
-import { backToMenu, setPaused } from './actions.js'
+import { backToMenu, resume } from './actions.js'
 import { Controls, SoundSettings } from './Settings.jsx'
 
 export function PauseMenu() {
@@ -9,7 +9,7 @@ export function PauseMenu() {
         <SoundSettings />
         <Controls />
         <div className="buttons">
-          <button type="button" className="primary" autoFocus onClick={() => setPaused(false)}>Resume</button>
+          <button type="button" className="primary" autoFocus onClick={resume}>Resume</button>
           <button type="button" onClick={backToMenu}>Leave round</button>
         </div>
       </div>

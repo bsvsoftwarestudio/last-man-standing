@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--ink); color: var(--text); overflow: hidden; }
+body { background: var(--ink); color: var(--text); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 #arena { position: fixed; inset: 0; }
 .hidden { visibility: hidden; }
@@ -70,6 +70,7 @@ button.small { padding: 5px 11px; font-size: 0.85rem; }
 .error { margin: 0; color: #ff9d92; }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font-size: 1.3rem; }
 
+.version { margin: 0; color: var(--quiet); font-size: 0.85rem; }
 .controls { margin: 0; display: grid; gap: 10px; }
 .controls div { display: flex; justify-content: space-between; gap: 16px; }
 .controls dt { color: var(--quiet); }
@@ -103,3 +104,65 @@ tr.you { background: #ffffff17; }
 @media (prefers-reduced-motion: reduce) { .countdown { animation: none; } }
 @media (max-width: 800px) { .feed { display: none; } .hud { grid-template-columns: auto auto; } }
 #arena.beside-panel, .hud.beside-panel { right: 260px; }
+
+/* Touch screens. --edge keeps things clear of notches and rounded corners. */
+:root {
+  --edge-l: max(14px, env(safe-area-inset-left)); --edge-r: max(14px, env(safe-area-inset-right));
+  --edge-t: max(10px, env(safe-area-inset-top)); --edge-b: max(14px, env(safe-area-inset-bottom));
+}
+.touch { position: fixed; inset: 0; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stick-area { position: absolute; left: 0; bottom: 0; width: 45%; height: 72%; pointer-events: auto; touch-action: none; }
+.stick {
+  position: absolute; left: calc(var(--edge-l) + 66px); top: calc(100% - var(--edge-b) - 62px);
+  width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%;
+  background: #0b102059; border: 2px solid #ffffff40; color: #ffffff99; font-size: 0.8rem; opacity: 0.8;
+}
+.stick.held { opacity: 1; border-color: #ffffff80; }
+.stick span { position: absolute; }
+.stick .hint-left { left: 8px; top: 50%; translate: 0 -50%; }
+.stick .hint-right { right: 8px; top: 50%; translate: 0 -50%; }
+.stick .hint-down { bottom: 5px; left: 50%; translate: -50% 0; font-weight: 700; font-size: 0.7rem; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: #ffffff59; }
+.touch-buttons { position: absolute; right: var(--edge-r); bottom: var(--edge-b); width: 226px; height: 190px; }
+.touch-button {
+  position: absolute; display: grid; place-content: center; justify-items: center; border-radius: 50%;
+  width: 62px; height: 62px; font-weight: 800; font-size: 0.72rem; line-height: 1.2; color: #fff;
+  background: #0b102080; border: 2px solid #ffffff66; pointer-events: auto; touch-action: none;
+}
+.touch-button.held { background: #ffffff66; }
+.touch-button.shoot { right: 0; bottom: 0; width: 98px; height: 98px; font-size: 1.05rem; background: #d6454599; }
+.touch-button.jump { right: 110px; bottom: 0; width: 82px; height: 82px; font-size: 0.95rem; }
+.touch-button.interact { right: 22px; bottom: 110px; }
+.touch-button.throw { right: 98px; bottom: 96px; background: #5f7a3599; }
+.touch-button.shoot.held, .touch-button.throw.held { background: #ffb648b3; }
+.touch-button.none { opacity: 0.4; }
+.touch-button.ready { background: var(--accent); border-color: #fff; color: #221500; }
+.touch-button.locked { background: #7a2c1cb3; }
+.turn { display: none; }
+
+@media (pointer: coarse) {
+  #arena canvas { width: 100% !important; height: 100% !important; }
+  .hud { padding: var(--edge-t) var(--edge-r) 0 var(--edge-l); font-size: 0.85rem; }
+  .hud-left { flex-wrap: wrap; gap: 6px 10px; }
+  .health { width: 130px; }
+  .hud button.small { min-height: 40px; background: #1a2440cc; }
+  .practice { padding-right: max(16px, env(safe-area-inset-right)); width: calc(260px + env(safe-area-inset-right)); }
+  .screen { padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); }
+  .choice span { padding: 10px 14px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .turn { position: fixed; inset: 0; margin: 0; padding: 24px; display: grid; place-items: center; text-align: center; font-size: 1.4rem; font-weight: 800; background: var(--ink); }
+}
+/* A phone on its side: little height, plenty of width */
+@media (max-height: 500px) {
+  .screen { gap: 12px; }
+  h1 { font-size: 2rem; }
+  h1 span { display: inline; }
+  .panels { flex-wrap: nowrap; width: 100%; max-width: 860px; gap: 12px; }
+  .panels .panel { flex: 1; min-width: 0; }
+  .panel { gap: 10px; padding: 14px 16px; }
+  .row > label:first-child, legend { width: 70px; }
+  .controls { gap: 6px; font-size: 0.9rem; }
+  .overlay .panel { width: min(520px, 90vw); }
+  th, td { padding: 2px 8px; }
+}

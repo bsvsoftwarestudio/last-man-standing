@@ -1,3 +1,4 @@
+import { view } from '../game/view.js'
 import { changeSettings } from './actions.js'
 import { useStore } from './store.js'
 
@@ -12,6 +13,14 @@ const CONTROLS = [
   ['Open or close door', `${DOOR_KEY} or E`],
   ['Mute', 'M'],
   ['Pause', 'Esc or P'],
+]
+
+const TOUCH_CONTROLS = [
+  ['Move', 'Left thumb: slide'],
+  ['Lie down and crawl', 'Slide down and hold'],
+  ['Drop off stairs', 'Slide down'],
+  ['Everything else', 'Buttons on the right'],
+  ['See more of the arena', 'Wide view'],
 ]
 
 export function SoundSettings() {
@@ -31,7 +40,7 @@ export function SoundSettings() {
 export function Controls() {
   return (
     <dl className="controls">
-      {CONTROLS.map(([action, keys]) => (
+      {(view.touch ? TOUCH_CONTROLS : CONTROLS).map(([action, keys]) => (
         <div key={action}><dt>{action}</dt><dd>{keys}</dd></div>
       ))}
     </dl>

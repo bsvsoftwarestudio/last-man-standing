@@ -6,6 +6,7 @@ import { escalatorDx, liftY } from '../sim/movers.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_TOP, PARTS } from './arenaArt.js'
 import { CRAWL_FRAMES, createCharacterTexture, FRAME, LIMP_LEVELS, RUN_FRAMES } from './characterArt.js'
 import { playSound } from './sounds.js'
+import { frameArena, MARGIN, view } from './view.js'
 
 const { width: W, height: H } = CONFIG.world
 const DEPTH = { arena: 0, steps: 1, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10 }
@@ -23,6 +24,8 @@ const ITEMS = {
   machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!' },
 }
 
+const ARENA_SCALE = view.touch ? 1.5 : 1 // the camera comes closer on a touch screen
+
 const lerp = (a, b, t) => a + (b - a) * t
 
 export class ArenaScene extends Phaser.Scene {
@@ -38,7 +41,9 @@ export class ArenaScene extends Phaser.Scene {
     const { state } = this.session
     this.geom = getGeometry(state.level)
     this.makeTextures()
-    this.add.image(0, 0, 'arena').setOrigin(0).setDepth(DEPTH.arena)
+    this.add.image(0, 0, 'arena').setOrigin(0).setDepth(DEPTH.arena).setScale(1 / ARENA_SCALE)
+    if (view.touch) this.drawSurround()
+    this.look = null // where the camera is looking
 
     this.steps = this.geom.slopes.filter((s) => s.type === 'escalator').flatMap((slope) => {
       const count = Math.max(2, Math.round(slope.w / 15))
@@ -67,6 +72,36 @@ export class ArenaScene extends Phaser.Scene {
     this.draw(0)
   }
 
+  // Solid ground below the arena and walls beside it, which a following camera can see.
+  drawSurround() {
+    const { below, beside } = MARGIN
+    const g = this.add.graphics().setDepth(DEPTH.label)
+    g.fillStyle(0x1b2236).fillRect(-beside, H, W + beside * 2, below)
+    g.fillStyle(0x26304a).fillRect(-beside, 0, beside, H).fillRect(W, 0, beside, H)
+    g.fillStyle(0x1b2236)
+    for (let y = 0; y < H; y += 36) g.fillRect(-beside, y, beside, 3).fillRect(W, y, beside, 3)
+    for (let y = H + 30; y < H + below; y += 36) g.fillStyle(0x141a2b).fillRect(-beside, y, W + beside * 2, 3)
+    g.fillStyle(0x8fa3c4).fillRect(-4, 0, 4, H).fillRect(W, 0, 4, H)
+  }
+
+  // Follows the player, looking a little ahead. Once they are out, follows whoever is left.
+  moveCamera(state, delta, alpha) {
+    const alive = (id) => state.players.find((p) => p.id === id && p.alive)
+    const you = state.players.find((p) => p.id === this.session.transport.playerId)
+    const target = (you.alive && you) || alive(this.watching) || alive(you.eliminatedBy) || state.players.find((p) => p.alive) || you
+    this.watching = target.id
+    const before = this.session.previous.get(target.id) ?? target
+    const goal = {
+      x: lerp(before.x, target.x, alpha) + target.facing * 70,
+      y: lerp(before.y, target.y, alpha) - 40,
+    }
+    const ease = this.look ? 1 - Math.exp(-delta / 160) : 1
+    this.look = { x: lerp(this.look?.x ?? 0, goal.x, ease), y: lerp(this.look?.y ?? 0, goal.y, ease) }
+    const { width, height } = this.scale
+    const { zoom, x, y } = frameArena(width, height, this.look.x, this.look.y, view.wide)
+    this.cameras.main.setZoom(zoom).centerOn(x, y)
+  }
+
   // Draws onto a canvas once and keeps the result as a texture.
   canvas(key, w, h, scale, draw) {
     if (this.textures.exists(key)) this.textures.remove(key)
@@ -78,7 +113,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   makeTextures() {
-    this.canvas('arena', W, H, 1, (c) => drawArena(c, this.geom))
+    this.canvas('arena', W, H, ARENA_SCALE, (c) => drawArena(c, this.geom))
     for (const [name, [w, h, draw]] of Object.entries(PARTS)) {
       if (!this.textures.exists(name)) this.canvas(name, w, h, 1, draw)
     }
@@ -92,7 +127,7 @@ export class ArenaScene extends Phaser.Scene {
     const label = this.add.text(0, 0, p.name, {
       fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold',
       color: you ? '#ffffff' : p.color, stroke: '#0b1020', strokeThickness: 4,
-    }).setOrigin(0.5, 1).setDepth(DEPTH.label).setResolution(2)
+    }).setOrigin(0.5, 1).setDepth(DEPTH.label).setResolution(2).setScale(view.touch ? 1.3 : 1)
     return {
       sprite: this.add.sprite(0, 0, `player${p.color}`, 'idle0_0').setScale(1 / FRAME.scale)
         .setOrigin(FRAME.footX / FRAME.w, FRAME.footY / FRAME.h).setDepth(you ? DEPTH.you : DEPTH.player),
@@ -135,6 +170,7 @@ export class ArenaScene extends Phaser.Scene {
       door.image.setTint(locked ? 0x9a8a8a : 0xffffff)
     })
     for (const p of state.players) this.drawPlayer(p, alpha, delta, time)
+    if (view.touch) this.moveCamera(state, delta, alpha)
     this.drawBullets(state, alpha)
     this.drawPickups(state, time)
     this.drawGrenades(state, alpha)
@@ -177,7 +213,7 @@ export class ArenaScene extends Phaser.Scene {
     view.bar.setPosition(x - 14, top)
     view.bar.width = (28 * p.health) / CONFIG.health.start
     view.bar.setFillStyle(p.health > 60 ? 0x5be37d : p.health > 30 ? 0xffc145 : 0xff5050)
-    view.marker?.setPosition(x, top - 27 + Math.sin(time / 12) * 2)
+    view.marker?.setPosition(x, top - (view.touch ? 34 : 27) + Math.sin(time / 12) * 2)
   }
 
   groundBelow(x, y) {

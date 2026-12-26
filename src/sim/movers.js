@@ -59,7 +59,8 @@ export function updateDoors(state, geom, events) {
   })
 }
 
-export function interactWithDoor(state, geom, player, events) {
+// The nearest door a player could use from here, or -1.
+export function doorInReach(geom, player) {
   const { doorReach } = CONFIG.player
   let best = -1
   let bestDistance = doorReach
@@ -71,6 +72,11 @@ export function interactWithDoor(state, geom, player, events) {
       bestDistance = distance
     }
   })
+  return best
+}
+
+export function interactWithDoor(state, geom, player, events) {
+  const best = doorInReach(geom, player)
   if (best < 0) return
   if (state.doors[best] && inDoorway(state, geom.doors[best])) return
   if (state.doorLocks[best] > 0) {
