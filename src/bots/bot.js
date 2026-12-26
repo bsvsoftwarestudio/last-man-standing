@@ -34,6 +34,8 @@ export function createBot(id, difficulty, seed) {
     judged: {}, // bullet id -> tick at which to dodge, or -1
     still: { x: 0, y: 0, since: 0 },
     wanderUntil: 0,
+    backUntil: 0, // stepping back from somebody too close
+    backAgain: 0, // not again before this, so there is time to shoot
   }
 }
 
@@ -65,9 +67,10 @@ export function botInput(bot, state) {
 
   const solids = activeSolids(geom, state.doors)
   const enemy = enemyInSights(bot, state, me, solids)
-  travel(bot, state, me, geom, graph, input, enemy)
+  const stance = keepDistance(bot, state, me, geom, graph, solids, input)
+  if (!stance) travel(bot, state, me, geom, graph, input)
   openDoors(state, me, geom, input)
-  if (enemy) attack(bot, state, me, enemy, skill, input)
+  if (enemy && stance !== 'back') attack(bot, state, me, enemy, skill, input)
   dodge(bot, state, me, skill, input)
   fleeGrenades(bot, state, me, input)
   return input
@@ -185,7 +188,42 @@ function atSlopeFoot(geom, me, wanted) {
   }))
 }
 
-function travel(bot, state, me, geom, graph, input, enemy) {
+// Once somebody is in the line of fire there is no need to go nearer, and room to spare gives
+// both sides time to dodge. Returns 'hold', 'back' or null when it is free to travel.
+function keepDistance(bot, state, me, geom, graph, solids, input) {
+  if (bot.leaving || usingLift(bot) || !canShoot(me) || bot.goal?.item) return null
+  const here = graph.nodes[bot.nodeId]
+  if (here.kind !== 'floor') return null
+  let near = null
+  for (const p of state.players) {
+    if (p.alive && bot.spotted[p.id] !== undefined && (!near || Math.abs(p.x - me.x) < Math.abs(near.x - me.x))) near = p
+  }
+  const distance = near ? Math.abs(near.x - me.x) : Infinity
+  if (distance > B.preferredDistance) return null
+  // Standing here is deliberate, not being stuck.
+  bot.still = { x: me.x, y: me.y, since: state.tick }
+  bot.link.since = state.tick
+  if (!me.grounded || distance >= B.minDistance) return 'hold'
+
+  const way = near.x > me.x ? -1 : near.x < me.x ? 1 : -me.facing
+  const edge = way > 0 ? here.x1 - me.x : me.x - here.x0
+  const room = Math.min(edge, lineDistance(solids, me.x, me.x + way * 200, me.y - P.height / 2))
+  if (room < 30) {
+    bot.backUntil = 0
+    return 'hold' // cornered: stand and fight
+  }
+  if (state.tick >= bot.backAgain) {
+    bot.backUntil = state.tick + 30 + randomInt(bot, 20)
+    bot.backAgain = bot.backUntil + 40 + randomInt(bot, 30)
+  }
+  if (state.tick >= bot.backUntil) return 'hold'
+  input.left = way < 0
+  input.right = way > 0
+  input.down = atSlopeFoot(geom, me, -1)
+  return 'back'
+}
+
+function travel(bot, state, me, geom, graph, input) {
   const link = bot.route[0]
   const here = graph.nodes[bot.nodeId]
   const next = link && graph.nodes[link.to]
@@ -211,8 +249,6 @@ function travel(bot, state, me, geom, graph, input, enemy) {
         bot.replanAt = 0
         return
       }
-      const distance = Math.abs(target.x - me.x)
-      if (enemy && distance < B.preferredDistance) return
       walkTo(me, target.x, input, 40)
     } else if (walkTo(me, bot.goal.x, input) && bot.goal.kind === 'wander') bot.replanAt = 0
     return

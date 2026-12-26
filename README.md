@@ -37,9 +37,9 @@ Open the address it prints. The "Network" address works from other devices on th
 | Pause | Esc or P |
 
 ### On a phone or tablet
-Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
+Hold it sideways. Slide your left thumb to move, slide up to jump, and slide down to crawl or drop off stairs. The buttons on the right fire, throw grenades and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
-For full screen, install the game: on Android use "Install app" in Chrome's menu, on an iPhone use Share, then "Add to Home Screen". An app installed before version 1.1.0 may need removing and installing again.
+For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install: on Android use "Install app" in Chrome's menu, on an iPhone use Share, then "Add to Home Screen". An app installed before version 1.1.0 may need removing and installing again.
 
 You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 

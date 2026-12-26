@@ -97,7 +97,8 @@ export const CONFIG = {
     normal: { reaction: 24, missChance: 0.3, dodgeChance: 0.4 },
     hard: { reaction: 11, missChance: 0.08, dodgeChance: 0.75 },
     range: 640,
-    preferredDistance: 260,
+    preferredDistance: 330, // comes no closer than this to somebody it can shoot
+    minDistance: 200, // and backs away from anybody nearer than this
     lowAmmo: 10, // goes looking for ammo below this
     lowHealth: 60, // and for health at or below this
     grenadeRange: [150, 330],
