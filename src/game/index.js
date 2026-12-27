@@ -21,6 +21,7 @@ let game = null
 let booted = null
 let session = null
 let stopTicking = null
+let count = null // tells what this player did in the round, unless it has been told
 
 function getGame(parent) {
   booted ??= new Promise((resolve) => {
@@ -75,20 +76,40 @@ export async function prepare(parent, level) {
 }
 
 // online: keep going while the page is hidden. onHud gets a small summary whenever a step
-// changes it; blood: how much of it to show ('none', 'some' or 'lots'); onOver gets the final standings. Resolves once the arena has been drawn.
-export function startRound(transport, { online, blood, onHud, onFeed, onOver }) {
+// changes it; blood: how much of it to show ('none', 'some' or 'lots'); onOver gets the final standings; onCounted what this
+// player did, once: when the round ends, or when they leave it after being knocked out. Resolves once the arena has been drawn.
+export function startRound(transport, { online, blood, onHud, onFeed, onOver, onCounted }) {
   const g = game
   stopRound()
   const scene = g.scene.getScene('arena')
   let drawn = false
   let overFor = 0
+  let beaten = null // who was out before this player, once this player is
+  let kills = 0
+  count = () => {
+    const { players, winnerId, phase } = transport.state
+    const over = phase === 'over'
+    if (!over && !beaten) return // left while still in it
+    const me = players.find((p) => p.id === transport.playerId)
+    count = null
+    onCounted({
+      won: over && winnerId === me.id,
+      beaten: over ? players.filter((p) => p.place > me.place).map((p) => p.id) : beaten,
+      kills: over ? me.kills : kills, shots: me.shots, hits: me.hits,
+    })
+  }
   const current = createSession({
     transport,
     keyboard: createControls(),
     online,
     onEvents(events) {
       if (drawn) scene.onEvents(events)
-      for (const e of events) if (e.type === 'eliminated') onFeed(e)
+      for (const e of events) {
+        if (e.type !== 'eliminated') continue
+        onFeed(e)
+        if (e.by === transport.playerId && e.playerId !== e.by) kills++
+        if (e.playerId === transport.playerId) beaten = transport.state.players.filter((p) => !p.alive && p.id !== e.playerId).map((p) => p.id)
+      }
     },
     onStep(state) {
       const countdown = Math.max(0, Math.ceil((state.startTick - state.tick) / CONFIG.stepsPerSecond))
@@ -103,6 +124,7 @@ export function startRound(transport, { online, blood, onHud, onFeed, onOver }) 
         stalled: !!transport.stalled,
         playersLeft: state.players.filter((p) => p.alive).length,
       })
+      if (state.phase === 'over') count?.()
       if (state.phase === 'over' && ++overFor === OUTRO_STEPS) {
         onOver({
           winnerId: state.winnerId,
@@ -137,6 +159,8 @@ export function setPracticeCondition(changes) {
 
 export function stopRound() {
   if (!session) return
+  count?.()
+  count = null
   stopTicking?.()
   stopTicking = null
   game.scene.stop('arena')

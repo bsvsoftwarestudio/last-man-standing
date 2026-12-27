@@ -1,9 +1,11 @@
 import { useState, useSyncExternalStore } from 'react'
 import { install, installWay, onInstallChange } from '../pwa/install.js'
 import { changeSettings, play, practise } from './actions.js'
+import { ArenaChoice } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
 import { createRoom, invitedTo, joinRoom } from './online.js'
-import { ArenaChoice, Blood, Controls, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { Blood, Controls, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { Ranking } from './Ranking.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { useStore } from './store.js'
 import { Version } from './Version.jsx'
@@ -17,9 +19,10 @@ const BY_HAND = {
 
 export function Menu() {
   const { name, bots } = useStore((s) => s.settings)
+  const { handle, me } = useStore((s) => s.ranking)
   const error = useStore((s) => s.error)
   const [code, setCode] = useState(invitation)
-  const [dialog, setDialog] = useState(null) // 'settings' | 'controls' | 'install'
+  const [dialog, setDialog] = useState(null) // 'ranking' | 'settings' | 'controls' | 'install'
   const way = useSyncExternalStore(onInstallChange, installWay)
   const close = () => setDialog(null)
   return (
@@ -30,7 +33,7 @@ export function Menu() {
         <form className="panel" onSubmit={(e) => { e.preventDefault(); play() }}>
           <div className="row">
             <label htmlFor="name">Name</label>
-            <input id="name" type="text" maxLength={12} value={name} autoComplete="off"
+            <input id="name" type="text" maxLength={12} value={handle ?? name} autoComplete="off" readOnly={!!handle} title={handle ? 'Your handle in the ranking' : undefined}
               onChange={(e) => changeSettings({ name: e.target.value })} />
           </div>
           <div className="row">
@@ -59,12 +62,14 @@ export function Menu() {
         </form>
       </div>
       <div className="buttons extra">
+        <button type="button" onClick={() => setDialog('ranking')}>Ranking{me?.place ? <b className="place"> #{me.place}</b> : null}</button>
         <button type="button" onClick={() => setDialog('settings')}>Settings</button>
         <button type="button" onClick={() => setDialog('controls')}>Show controls</button>
         <ShareButton label="Share the game" text="Play Last Man Standing with me" url={`${window.location.origin}/`} />
         {way && <button type="button" onClick={way === 'ask' ? install : () => setDialog('install')}>Install the app</button>}
       </div>
       <Version />
+      {dialog === 'ranking' && <Ranking onClose={close} />}
       {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Dangers explain /><Blood /><SoundSettings /></Dialog>}
       {dialog === 'controls' && <Dialog title="Controls" onClose={close}><Controls /></Dialog>}
       {dialog === 'install' && way in BY_HAND && (

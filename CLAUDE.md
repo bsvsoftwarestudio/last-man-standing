@@ -5,14 +5,14 @@
 
 ## Commands
 npm only (never yarn, pnpm or bun); commit `package-lock.json`.
-`npm run dev` (also on the local network), `npm run build`, `npm run preview`, `npm test`, `npm run lint`, `npm run icons`, `npm run deploy`.
+`npm run dev` (also on the local network), `npm run build`, `npm run preview`, `npm test`, `npm run lint`, `npm run icons`, `npm run thumbnails`, `npm run deploy`.
 Run `npm test` and `npm run build` before calling anything finished.
 
 ## Never without asking
 Create a Firebase project, deploy, push to GitHub, or use anything needing Firebase's Blaze plan. Never commit secrets.
 
 ## Architecture rules
-- `src/sim`, `src/level`, `src/bots`, `src/net` are pure: no Phaser, React or browser APIs. `tests/architecture.test.js` enforces it.
+- `src/sim`, `src/level`, `src/bots`, `src/net`, `src/score` are pure: no Phaser, React or browser APIs. `tests/architecture.test.js` enforces it.
 - All rules live in the simulation: `step(state, inputsByPlayerId)` at a fixed 60 steps per second. It changes the state in place and returns events.
 - Phaser (`src/game`) only draws, animates and plays sounds. It never decides hits, health or pickups. No Phaser physics.
 - React (`src/ui`) does menus and HUD. Never re-render it every frame: `setHud` drops unchanged values.
@@ -58,7 +58,16 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 
-- A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), and a `tests/arena-*.test.js`. Themes only change looks.
+- A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
+
+## Global ranking
+- Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count.
+- Rounds wait in `src/score/outbox.js` (in the browser's storage) until sent, never lost or counted twice. `src/ui/ranking.js` ties it to the screens.
+- `src/online/ranking.js` is the only file that knows Firebase's libraries; it is loaded only when needed. Settings: `firebaseSettings.js`; `null` means the ranking is not open yet.
+- A handle is a Firebase account with a made-up address (unique), and the private code is its password. Never add real e-mail addresses.
+- No server: `firestore.rules` is the only referee. Its numbers (405 points and 20 seconds a round, 50 rounds at once) must match `points.js` and `outbox.js`. Test changes to it in Firebase's emulator (needs Java 25), with a build made with `VITE_RANKING_EMULATOR=1`.
+- Stay inside the free Spark plan: a list is kept for 10 minutes, and a round costs 2 writes and a few reads.
+- `Dialog` is drawn outside the page's forms (a portal).
 
 ## Updates
 Raise `version` in `package.json` in every pull request that changes the game. The menu shows it; the build writes it, with the commit, to `version.json`.

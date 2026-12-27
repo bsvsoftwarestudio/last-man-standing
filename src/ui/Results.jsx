@@ -1,4 +1,5 @@
 import { backToMenu, isYou, play } from './actions.js'
+import { ScoreLine } from './Ranking.jsx'
 import { RoomButtons } from './Room.jsx'
 import { useStore } from './store.js'
 
@@ -23,6 +24,7 @@ export function Results() {
             ))}
           </tbody>
         </table>
+        <ScoreLine />
         {room ? <RoomButtons /> : (
           <div className="buttons">
             <button type="button" className="primary" onClick={play}>Rematch</button>

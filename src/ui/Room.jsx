@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { CONFIG, PLAYER_COLORS } from '../config.js'
+import { BUILT_IN } from '../level/levels/index.js'
 import { changeSettings, showRoom } from './actions.js'
+import { ArenaChoice, ArenaPicture } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
-import { ArenaChoice, Blood, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { Blood, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { describeConnection } from './connection.js'
 import { changeArena, changeRules, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
@@ -44,6 +46,7 @@ export function Room() {
   const { code, host, playerId, members, arena, rules } = useStore((s) => s.room)
   const onlineBots = useStore((s) => s.settings.onlineBots)
   const [settings, setSettings] = useState(false)
+  const picture = BUILT_IN.find((level) => level.name === arena)?.id
   const space = maxPlayers - members.length
   const bots = Math.min(onlineBots, space)
   const total = members.length + bots
@@ -71,7 +74,7 @@ export function Room() {
           ) : (
             <>
               <p role="status">Waiting for {members[0].name} to start the round.</p>
-              {arena && <p className="quiet">Arena: {arena}</p>}
+              {arena && <p className="quiet arena-shown">{picture && <ArenaPicture id={picture} />}Arena: {arena}</p>}
               <p className="quiet">Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
               <Quality />
             </>

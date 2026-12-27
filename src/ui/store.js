@@ -39,6 +39,8 @@ let state = {
   hud: null,
   feed: [],
   results: null,
+  score: null, // points of the round just played: { points, sent }
+  ranking: { handle: null, waiting: 0, me: null, problem: null }, // see ranking.js. me: this month's { points, place }
   settings: loadSettings(),
 }
 const listeners = new Set()

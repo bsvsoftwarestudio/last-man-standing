@@ -212,6 +212,17 @@ describe('a room', () => {
     expect(guests[0].members).toHaveLength(2)
   })
 
+  it('says how good the bots are, for the points, and takes nonsense for easy ones', () => {
+    const net = createNetwork(HOME)
+    const { room, guests } = openRoom(net, 1)
+    const { transport } = room.start({ bots: 2, difficulty: 'hard', seed: 1 })
+    play(net, transport, guests, 30)
+    expect(guests[0].rounds[0].players.map((p) => p.bot)).toEqual([undefined, undefined, 'hard', 'hard'])
+    const again = room.start({ bots: 1, difficulty: { toString: 'x' }, seed: 1 })
+    play(net, again.transport, guests, 30)
+    expect(guests[0].rounds[1].players[2].bot).toBe('easy')
+  })
+
   it('can change arenas between rounds, even while the new one is being checked', () => {
     const net = createNetwork(HOME)
     const names = []

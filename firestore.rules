@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// The global ranking. Browsers write their own scores, so these rules are the only referee: they cannot
+// tell whether a round was really played, but they refuse what no round could give.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwn(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The handle is part of the account's address, which is what makes it unique.
+    function isHandle(name) {
+      return name is string && name.matches('^[A-Za-z0-9_]{3,12}$')
+        && request.auth.token.email == name.lower() + '@players.last-man-standing-2026.web.app';
+    }
+
+    function counts(d) {
+      return d.points is int && d.rounds is int && d.wins is int && d.kills is int && d.shots is int && d.hits is int;
+    }
+
+    // From what was there (`was`) to what is there now (`d`), by playing `n` rounds.
+    function possible(d, was, n) {
+      return n >= 1 && n <= 50
+        && d.points >= was.points && d.points <= was.points + 405 * n
+        && d.wins >= was.wins && d.wins <= was.wins + n
+        && d.kills >= was.kills && d.kills <= was.kills + 9 * n
+        && d.shots >= was.shots && d.shots <= was.shots + 500 * n
+        && d.hits >= was.hits && d.hits - was.hits <= d.shots - was.shots;
+    }
+
+    function valid(d) {
+      return d.keys().hasAll(['name', 'points', 'rounds', 'wins', 'kills', 'shots', 'hits', 'time', 'last'])
+        && d.keys().size() == 9
+        && isHandle(d.name) && counts(d)
+        && d.time == request.time
+        && d.last is string && d.last.size() <= 40;
+    }
+
+    function isFirst() {
+      return valid(request.resource.data)
+        && possible(request.resource.data, {'points': 0, 'wins': 0, 'kills': 0, 'shots': 0, 'hits': 0}, request.resource.data.rounds);
+    }
+
+    // No faster than a round every 20 seconds.
+    function isNext() {
+      let n = request.resource.data.rounds - resource.data.rounds;
+      return valid(request.resource.data)
+        && possible(request.resource.data, resource.data, n)
+        && request.time >= resource.data.time + duration.value(20 * n, 's');
+    }
+
+    function thisMonth() {
+      let m = request.time.month();
+      return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m);
+    }
+
+    match /players/{uid} {
+      allow read: if true;
+      allow create: if isOwn(uid) && isFirst();
+      allow update: if isOwn(uid) && isNext();
+      allow delete: if isOwn(uid);
+    }
+
+    match /months/{month}/players/{uid} {
+      allow read: if true;
+      allow create: if isOwn(uid) && month == thisMonth() && isFirst();
+      allow update: if isOwn(uid) && month == thisMonth() && isNext();
+      allow delete: if isOwn(uid);
+    }
+  }
+}

@@ -122,6 +122,14 @@ export const CONFIG = {
   // Whoever comes this near to a portal, across and above its foot, comes out of the other one.
   portal: { reach: 12, height: 40 },
 
+  // The global ranking. Change firestore.rules as well if the most possible in a round changes.
+  points: {
+    worth: { person: 20, hard: 10, normal: 6, easy: 2 }, // for outlasting one opponent
+    knockout: 0.5, // a knockout, as a part of what the average opponent is worth
+    accuracy: 0.5, // how much more a round is worth when every shot hits
+    fewestShots: 5, // fewer count as this many, so one lucky shot is not perfect accuracy
+  },
+
   net: {
     maxDelay: 45, // steps: how far behind a player may see others and still have hits judged by what they saw
   },
