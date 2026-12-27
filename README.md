@@ -59,7 +59,7 @@ Choose the arena on the menu, or in the room if you opened one:
 
 Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 
-Walk into a portal and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
+Portals are glowing doorways in the arena's side walls. Walk into one and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 
 ## Play online
 To tell others about the game, choose "Share the game" on the menu. To play together:

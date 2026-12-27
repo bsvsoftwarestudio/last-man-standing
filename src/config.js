@@ -119,8 +119,9 @@ export const CONFIG = {
     lockFor: 300, // then stays shut this long, giving whoever went through time to escape
   },
 
-  // Whoever comes this near to a portal, across and above its foot, comes out of the other one.
-  portal: { reach: 12, height: 40 },
+  // Portals are doorways in the arena's side walls. Whoever comes this near to one, across and above its
+  // foot, comes out of the other one. More than half a player's width, so nobody fits between it and the wall.
+  portal: { reach: 24, height: 64 },
 
   // The global ranking. Change firestore.rules as well if the most possible in a round changes.
   points: {

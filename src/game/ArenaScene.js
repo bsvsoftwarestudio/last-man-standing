@@ -97,13 +97,15 @@ export class ArenaScene extends Phaser.Scene {
 
   makePortal({ x, y, pair }) {
     const tint = PORTAL_COLORS[pair - 1]
-    const swirls = [1, 0.62].map((size) => this.part(0, 0, 'swirl').setTint(size === 1 ? tint : 0xffffff).setScale((size * 80) / this.textures.getFrame('swirl').width).setAlpha(size === 1 ? 0.95 : 0.4))
-    return {
-      swirls,
-      glow: this.add.image(x, y - 28, 'glow').setTint(tint).setScale(1.3).setDepth(DEPTH.steps),
-      // Turned a little away, so the turning circle looks like a doorway.
-      door: this.add.container(x, y - 28, [...swirls, this.part(0, 0, 'portalRing').setTint(tint)]).setScale(0.42, 0.72).setDepth(DEPTH.door),
-    }
+    const h = PARTS.portal[1]
+    const right = x > 0
+    // The wall side of the picture is its left.
+    const image = (name) => this.part(x, y, name).setOrigin(right ? 1 : 0, 1).setFlipX(right).setDepth(DEPTH.door)
+    const glow = this.add.image(x, y - h / 2, 'glow').setTint(tint).setScale(1.1, 1.4).setDepth(DEPTH.steps)
+    image('portal').setTint(tint)
+    const waves = Array.from({ length: 4 }, (_, i) => ({ offset: i / 4, y, image: image('portalWave') }))
+    image('portalFrame')
+    return { glow, waves, climb: h - PARTS.portalWave[1] }
   }
 
   // Where somebody was one step ago, unless they have gone through a portal since.
@@ -249,8 +251,12 @@ export class ArenaScene extends Phaser.Scene {
       image.setPosition(slope.x + along, slopeY(slope, slope.x + along) - 2)
       image.alpha = Math.min(1, along / 10, (slope.w - along) / 10)
     }
-    for (const { swirls, glow } of this.portals) {
-      swirls.forEach((image, i) => image.setRotation((time / 26) * (i ? -1.6 : 1)))
+    for (const { waves, glow, climb } of this.portals) {
+      for (const { image, offset, y } of waves) {
+        const up = (time / 90 + offset) % 1
+        image.y = y - up * climb
+        image.alpha = Math.sin(up * Math.PI) * 0.8
+      }
       glow.setAlpha(0.6 + Math.sin(time / 16) * 0.2)
     }
     this.doors.forEach((door, i) => {
@@ -424,7 +430,7 @@ export class ArenaScene extends Phaser.Scene {
       } else if (e.type === 'portal') {
         playSound('portal', { ...place, gain: e.playerId === you ? 1 : 0.4 })
         const out = this.geom.portals[e.portal]
-        for (const p of [out, this.geom.portals[out.to]]) this.effects.burst(p.x, p.y - 28, PORTAL_COLORS[p.pair - 1], 16)
+        for (const p of [out, this.geom.portals[out.to]]) this.effects.burst(p.x, p.y - PARTS.portal[1] / 2, PORTAL_COLORS[p.pair - 1], 16)
       } else if (e.type === 'throw') playSound('throw', place)
       else if (e.type === 'explosion') {
         playSound('explosion', { ...place, gain: 1 })

@@ -78,19 +78,19 @@ describe('unreachable floors and traps', () => {
 })
 
 describe('portals', () => {
-  const ledge = { type: 'platform', x: 1000, y: FLOOR - 400, w: 300, h: 20 }
-  const pair = [{ type: 'portal', x: 24, y: FLOOR, pair: 1 }, { type: 'portal', x: 1286, y: FLOOR - 400, pair: 1 }]
+  const ledge = { type: 'platform', x: 1620, y: FLOOR - 400, w: 300, h: 20 }
+  const pair = [{ type: 'portal', x: 0, y: FLOOR, pair: 1 }, { type: 'portal', x: 1920, y: FLOOR - 400, pair: 1 }]
 
   it('make a floor reachable that nothing else leads to', () => {
     expect(messages(makeLevel([ledge]))).toMatch(/cannot be reached/)
     expect(messages(makeLevel([ledge, ...pair]))).toBe('')
   })
 
-  it('must come in twos, at the end of a floor', () => {
+  it('must come in twos, in a side wall', () => {
     expect(messages(makeLevel([ledge, pair[0]]))).toMatch(/exactly one other/)
     expect(messages(makeLevel([ledge, ...pair, { ...pair[0], x: 1896 }]))).toMatch(/exactly one other/)
-    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], x: 1150 }]))).toMatch(/very end of a floor/)
-    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], y: FLOOR - 300 }]))).toMatch(/very end of a floor/)
+    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], x: 1150 }]))).toMatch(/must be in a side wall/)
+    expect(messages(makeLevel([ledge, pair[0], { ...pair[1], y: FLOOR - 300 }]))).toMatch(/must be in a side wall/)
   })
 })
 

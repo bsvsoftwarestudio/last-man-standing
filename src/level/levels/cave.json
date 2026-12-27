@@ -85,12 +85,12 @@
     { "type": "hazard", "x": 1194, "y": 534, "w": 36, "h": 136, "kind": "drop", "every": 480, "offset": 360 },
     { "type": "hazard", "x": 1000, "y": 370, "w": 36, "h": 120, "kind": "drop", "every": 540, "offset": 472 },
 
-    { "type": "portal", "x": 24, "y": 690, "pair": 1 },
-    { "type": "portal", "x": 1896, "y": 320, "pair": 1 },
-    { "type": "portal", "x": 24, "y": 340, "pair": 2 },
-    { "type": "portal", "x": 1896, "y": 840, "pair": 2 },
-    { "type": "portal", "x": 1896, "y": 670, "pair": 3 },
-    { "type": "portal", "x": 654, "y": 194, "pair": 3 },
+    { "type": "portal", "x": 0, "y": 690, "pair": 1 },
+    { "type": "portal", "x": 1920, "y": 320, "pair": 1 },
+    { "type": "portal", "x": 0, "y": 340, "pair": 2 },
+    { "type": "portal", "x": 1920, "y": 840, "pair": 2 },
+    { "type": "portal", "x": 1920, "y": 670, "pair": 3 },
+    { "type": "portal", "x": 0, "y": 180, "pair": 3 },
 
     { "type": "spawn", "x": 30, "y": 1030 },
     { "type": "spawn", "x": 560, "y": 1030 },

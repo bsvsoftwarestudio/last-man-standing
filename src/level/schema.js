@@ -45,7 +45,7 @@ export const BLOCKS = {
     every: { ...int(240, 1800), fallback: 480 }, // steps from one strike to the next
     offset: { ...int(0, 1800), fallback: 0 }, // so that they do not all strike together
   },
-  portal: { x, y, pair: int(1, 8) }, // the two with the same number lead to each other
+  portal: { x, y, pair: int(1, 8) }, // in a side wall, so x is 0 or the arena's width; the two with the same number lead to each other
 }
 
 // What a level looks like. It changes nothing about how it plays.

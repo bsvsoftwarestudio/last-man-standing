@@ -176,7 +176,7 @@ function passPortal(body, geom) {
   }
   body.portal = geom.portals[entered].to
   const exit = geom.portals[body.portal]
-  body.x = exit.x
+  body.x = Math.min(CONFIG.world.width - HALF, Math.max(HALF, exit.x))
   stand(body, exit.y, SUPPORT.SOLID, exit.floor)
   return true
 }
