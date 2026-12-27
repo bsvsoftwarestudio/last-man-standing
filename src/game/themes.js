@@ -1,370 +1,430 @@
-// What each theme looks like: colours, the scenery behind the arena, and what boxes turn into.
-// Scenery stays dark and dull enough that players, bullets and items stand out against it.
-import { CONFIG } from '../config.js'
-import { FRONT, gradient, line, polygon } from './draw.js'
+// What each theme is made of. A theme only changes looks.
+// floor, ground: draw a platform. box: a crate or whatever it turns into. lamp: a light under a floor.
+import { BACKDROPS } from './backdrops.js'
+import { BACK, bolt, disc, FRONT, glow, gradient, grain, inside, polygon, rect, scatter, shade, stroke, topSurface } from './draw.js'
 
-const { width: W, height: H } = CONFIG.world
+const corners = ({ x, y, w, h }) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+const front = ({ x, y, w, h }) => ({ x, y: y + FRONT, w, h: h - FRONT })
 
-function sky(ctx, colors) {
-  const g = ctx.createLinearGradient(0, 0, 0, H)
-  colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c))
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
+// The bright line along the front edge of a surface, and the shadow under its lip.
+function lip(ctx, { x, y, w }, bright) {
+  rect(ctx, bright, x, y + FRONT - 0.8, w, 1.5)
+  rect(ctx, gradient(ctx, y + FRONT + 0.6, y + FRONT + 5, ['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']), x, y + FRONT + 0.7, w, 4.4)
 }
 
-function disc(ctx, x, y, r, fill) {
-  ctx.fillStyle = fill
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, 7)
-  ctx.fill()
-}
-
-function glow(ctx, x, y, r, rgb, strength) {
-  const g = ctx.createRadialGradient(x, y, 2, x, y, r)
-  g.addColorStop(0, `rgba(${rgb},${strength})`)
-  g.addColorStop(1, `rgba(${rgb},0)`)
-  ctx.fillStyle = g
-  ctx.fillRect(x - r, y - r, r * 2, r * 2)
-}
-
-function darken(ctx, rgb, middle, edge) {
-  const g = ctx.createRadialGradient(W / 2, H / 2, 420, W / 2, H / 2, 1150)
-  g.addColorStop(0, `rgba(${rgb},${middle})`)
-  g.addColorStop(1, `rgba(${rgb},${edge})`)
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
-}
-
-// The same number every time for the same place, so an arena always looks the same.
-const scatter = (n) => ((n * 7919 + 104729) % 1009) / 1009
-
-const wideFloors = (geom) => geom.solids.filter((s) => s.type === 'platform' && s.w >= 150)
-
-function foundry(ctx) {
-  ctx.fillStyle = gradient(ctx, 0, H, ['#24365c', '#121a30'])
-  ctx.fillRect(0, 0, W, H)
-  // Wall panels
-  for (let row = 0, y = 0; y < H; row++, y += 90) {
-    for (let x = row % 2 ? -80 : 0; x < W; x += 160) {
-      const shade = ((x * 7 + y * 13) % 97) / 97
-      ctx.fillStyle = `rgba(150,180,235,${0.015 + shade * 0.035})`
-      ctx.fillRect(x + 2, y + 2, 156, 86)
-    }
-  }
-  // Tall windows with light falling from them
-  for (let x = 130; x < W; x += 340) {
-    for (let y = 60; y < H - 150; y += 180) {
-      const glow = ctx.createRadialGradient(x + 40, y + 45, 5, x + 40, y + 45, 130)
-      glow.addColorStop(0, 'rgba(120,190,255,0.16)')
-      glow.addColorStop(1, 'rgba(120,190,255,0)')
-      ctx.fillStyle = glow
-      ctx.fillRect(x - 100, y - 90, 280, 270)
-      ctx.fillStyle = gradient(ctx, y, y + 90, ['#4c7bb0', '#2c4a78'])
-      ctx.fillRect(x, y, 80, 90)
-      ctx.fillStyle = '#18233f'
-      ctx.fillRect(x + 38, y, 4, 90)
-      ctx.fillRect(x, y + 43, 80, 4)
-      ctx.strokeStyle = '#18233f'
-      ctx.lineWidth = 4
-      ctx.strokeRect(x, y, 80, 90)
-    }
-  }
-  // Columns
-  for (let x = 40; x < W; x += 340) {
-    const g = ctx.createLinearGradient(x, 0, x + 26, 0)
-    g.addColorStop(0, '#1a2440')
-    g.addColorStop(0.4, '#33466f')
-    g.addColorStop(1, '#141c33')
-    ctx.fillStyle = g
-    ctx.fillRect(x, 0, 26, H)
-  }
-  const vignette = ctx.createRadialGradient(W / 2, H / 2, 420, W / 2, H / 2, 1150)
-  vignette.addColorStop(0, 'rgba(8,12,24,0.25)')
-  vignette.addColorStop(1, 'rgba(8,12,24,0.68)')
-  ctx.fillStyle = vignette
-  ctx.fillRect(0, 0, W, H)
-}
-
-function rivets(ctx, { x, y, w, h }) {
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'
-  for (let i = x + 12; i < x + w - 6; i += 32) disc(ctx, i, y + FRONT + (h > 30 ? 12 : 8), 1.8, ctx.fillStyle)
-}
-
-function crate(ctx, { x, y, w, h }) {
-  ctx.strokeStyle = 'rgba(60,34,12,0.6)'
-  ctx.lineWidth = 3
-  ctx.strokeRect(x + 4, y + 9, w - 8, h - 14)
-  line(ctx, x + 5, y + 10, x + w - 5, y + h - 6)
-}
-
-// Plain on purpose: one dark colour, with the outlines of shop fronts only just showing.
-function mall(ctx, geom) {
-  sky(ctx, ['#2b303b', '#22262f', '#1a1d25'])
-  ctx.fillStyle = 'rgba(255,255,255,0.022)'
-  for (let x = 60; x < W; x += 300) ctx.fillRect(x, 0, 34, H)
-  for (const floor of wideFloors(geom)) {
-    const count = Math.floor(floor.w / 140)
-    const width = floor.w / count
-    for (let i = 0; i < count; i++) {
-      const [x, y, w] = [floor.x + i * width + 14, floor.y - 112, width - 28]
-      ctx.fillStyle = 'rgba(200,215,240,0.035)'
-      ctx.fillRect(x, y, w, 112)
-      ctx.strokeStyle = 'rgba(200,215,240,0.075)'
-      ctx.lineWidth = 2
-      ctx.strokeRect(x, y, w, 112)
-      line(ctx, x, y + 20, x + w, y + 20)
-    }
-  }
-  darken(ctx, '10,12,18', 0.05, 0.4)
-}
-
-function park(ctx) {
-  sky(ctx, ['#1c1b47', '#4a2f6b', '#8a4a6d', '#5b3350'])
-  for (let i = 0; i < 90; i++) disc(ctx, scatter(i) * W, scatter(i + 400) * 420, 0.8 + scatter(i + 90), 'rgba(255,255,255,0.55)')
-  // Ferris wheel
-  const [cx, cy, r] = [1330, 520, 330]
-  ctx.strokeStyle = 'rgba(205,190,255,0.30)'
-  ctx.lineWidth = 7
-  line(ctx, cx, cy, cx - 190, H)
-  line(ctx, cx, cy, cx + 190, H)
-  ctx.lineWidth = 5
-  for (const ring of [r, r - 34]) {
-    ctx.beginPath()
-    ctx.arc(cx, cy, ring, 0, 7)
-    ctx.stroke()
-  }
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8
-    const [x, y] = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]
-    ctx.lineWidth = 2
-    line(ctx, cx, cy, x, y)
-    const color = ['255,120,120', '255,205,95', '110,215,190', '150,150,255'][i % 4]
-    glow(ctx, x, y, 34, color, 0.35)
-    ctx.fillStyle = `rgba(${color},0.5)`
-    ctx.beginPath()
-    ctx.roundRect(x - 15, y + 4, 30, 24, 8)
-    ctx.fill()
-  }
-  // The big dipper in the distance
-  ctx.strokeStyle = 'rgba(255,190,150,0.28)'
-  ctx.lineWidth = 6
-  ctx.beginPath()
-  for (let x = 0; x <= 1100; x += 10) ctx.lineTo(x, 640 - Math.sin(x / 105) * 130 - Math.sin(x / 260) * 90)
-  ctx.stroke()
-  ctx.lineWidth = 2
-  for (let x = 0; x <= 1100; x += 44) line(ctx, x, 640 - Math.sin(x / 105) * 130 - Math.sin(x / 260) * 90, x, H)
-  // Striped tents
-  for (const [x, w, h, color] of [[60, 330, 190, '#b8485c'], [520, 260, 150, '#4b79b8'], [860, 300, 180, '#b8863f'], [1580, 320, 200, '#7a56b0']]) {
-    ctx.globalAlpha = 0.5
-    for (let k = 0; k < 8; k++) {
-      const [a, b] = [x + (k * w) / 8, x + ((k + 1) * w) / 8]
-      polygon(ctx, k % 2 ? '#e6d8cf' : color, [[x + w / 2, H - 50 - h], [a, H - 50 - h * 0.45], [a + 8, H - 40], [b - 4, H - 40], [b, H - 50 - h * 0.45]])
-    }
-    ctx.globalAlpha = 1
-  }
-  // Strings of lights
-  for (const y of [90, 400, 760]) {
-    for (let x = 0; x < W; x += 240) {
-      ctx.strokeStyle = 'rgba(20,12,40,0.6)'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.quadraticCurveTo(x + 120, y + 60, x + 240, y)
-      ctx.stroke()
-      for (let k = 1; k < 8; k++) {
-        const t = k / 8
-        const [bx, by] = [x + t * 240, y + 4 * 30 * t * (1 - t) + 4]
-        glow(ctx, bx, by, 16, '255,215,130', 0.4)
-        disc(ctx, bx, by, 3, 'rgba(255,232,170,0.85)')
+// A steel girder: two flanges and a recessed web with stiffeners and rivets.
+function girder(ctx, p, { top, edge, light, mid, dark, worn }) {
+  const f = front(p)
+  const [y0, y1] = [f.y, f.y + f.h]
+  topSurface(ctx, p, top)
+  // Raised tread pattern
+  inside(ctx, [[p.x + 3, p.y - BACK], [p.x + p.w - 3, p.y - BACK], [p.x + p.w, y0], [p.x, y0]], () => {
+    for (let row = 0; row < 3; row++) {
+      for (let x = p.x + (row % 2) * 6; x < p.x + p.w; x += 12) {
+        stroke(ctx, row % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.2)', 1, [[x, p.y - 4 + row * 3], [x + 4.5, p.y - 5 + row * 3]])
       }
     }
+  })
+  rect(ctx, gradient(ctx, y0, y1, [mid, dark]), f.x, y0, f.w, f.h)
+  rect(ctx, gradient(ctx, y0 + 4, y1 - 4, [shade(dark, -0.35), mid]), f.x + 2, y0 + 4, f.w - 4, f.h - 8)
+  for (let x = f.x + 40; x < f.x + f.w - 20; x += 80) {
+    rect(ctx, 'rgba(0,0,0,0.35)', x + 5, y0 + 4, 3, f.h - 8)
+    rect(ctx, gradient(ctx, y0, y1, [light, dark]), x, y0 + 4, 5, f.h - 8)
+    for (const dx of [-7, 12]) bolt(ctx, x + dx, (y0 + y1) / 2, 1.4, light)
   }
-  darken(ctx, '18,10,36', 0.22, 0.52)
+  rect(ctx, gradient(ctx, y1 - 4.4, y1, [light, dark]), f.x, y1 - 4.4, f.w, 4.4)
+  rect(ctx, 'rgba(255,255,255,0.22)', f.x, y1 - 4.4, f.w, 0.8)
+  rect(ctx, gradient(ctx, y0, y0 + 4, [light, mid]), f.x, y0, f.w, 4)
+  for (let i = 0; i < f.w / 60; i++) {
+    const x = f.x + scatter(i * 3 + p.y + p.x) * (f.w - 20)
+    rect(ctx, worn, x, y0 + 1, 5 + scatter(i) * 14, 2 + scatter(i * 5) * 9, 1)
+  }
+  grain(ctx, f.x, y0, f.w, f.h, 0.55)
+  lip(ctx, p, edge)
 }
 
-function cave(ctx, geom) {
-  sky(ctx, ['#16242b', '#1d3038', '#141c26'])
-  // Layers of rock
-  for (let layer = 0; layer < 3; layer++) {
-    ctx.fillStyle = ['rgba(60,88,96,0.35)', 'rgba(38,58,68,0.55)', 'rgba(24,38,48,0.7)'][layer]
-    for (const top of [true, false]) {
-      ctx.beginPath()
-      ctx.moveTo(0, top ? 0 : H)
-      for (let x = 0; x <= W; x += 60) {
-        const depth = 60 + layer * 30 + scatter(x + layer * 77 + (top ? 0 : 500)) * (210 - layer * 50)
-        ctx.lineTo(x, top ? depth : H - depth)
-      }
-      ctx.lineTo(W, top ? 0 : H)
-      ctx.fill()
-    }
+// Poured concrete, with joints, cracks and stains.
+function concrete(ctx, p, { top, edge, light, dark }) {
+  topSurface(ctx, p, top)
+  const f = front(p)
+  rect(ctx, gradient(ctx, f.y, f.y + f.h, [light, dark]), f.x, f.y, f.w, f.h)
+  for (let x = f.x + 120; x < f.x + f.w - 30; x += 120) {
+    rect(ctx, 'rgba(0,0,0,0.4)', x, f.y, 2, f.h)
+    rect(ctx, 'rgba(255,255,255,0.1)', x + 2, f.y, 1, f.h)
   }
-  // Pools of light, and crystals growing on the walls
-  for (let i = 0; i < 26; i++) {
-    const [x, y] = [scatter(i * 3) * W, 130 + scatter(i * 5 + 1) * 830]
-    const color = ['95,225,215', '165,125,255', '110,170,255'][i % 3]
-    glow(ctx, x, y, 150, color, 0.20)
-    for (let k = 0; k < 4; k++) {
-      const lean = (k - 1.5) * 9
-      const tall = 22 + scatter(i * 11 + k) * 34
-      polygon(ctx, `rgba(${color},${0.22 + k * 0.07})`, [[x + lean - 6, y], [x + lean * 2 - 5, y - tall], [x + lean * 2, y - tall - 9], [x + lean * 2 + 5, y - tall], [x + lean + 6, y]])
-    }
+  for (let i = 0; i < f.w / 70; i++) {
+    let x = f.x + scatter(i * 7 + p.y) * f.w
+    let y = f.y + 3
+    const crack = [[x, y]]
+    for (let k = 0; k < 4; k++) crack.push([x += (scatter(i + k * 3) - 0.5) * 14, y += 4 + scatter(i * 3 + k) * 6])
+    inside(ctx, corners(f), () => stroke(ctx, 'rgba(0,0,0,0.3)', 0.9, crack))
+    rect(ctx, gradient(ctx, f.y, f.y + f.h, ['rgba(0,0,0,0.16)', 'rgba(0,0,0,0)']), f.x + scatter(i * 11) * f.w, f.y, 10 + scatter(i) * 26, f.h)
   }
-  // Stalactites under the rock floors
-  for (const floor of wideFloors(geom)) {
-    if (floor.h >= 50) continue
-    for (let x = floor.x + 18; x < floor.x + floor.w - 20; x += 34) {
-      const long = 8 + scatter(x + floor.y) * 24
-      polygon(ctx, '#37474d', [[x - 9, floor.y + floor.h - 2], [x + 9, floor.y + floor.h - 2], [x + 1, floor.y + floor.h + long]])
-    }
-  }
-  darken(ctx, '6,12,18', 0.1, 0.55)
+  grain(ctx, f.x, f.y, f.w, f.h, 1)
+  grain(ctx, p.x + 3, p.y - BACK, p.w - 6, BACK + FRONT, 0.5)
+  lip(ctx, p, edge)
 }
 
-function construction(ctx) {
-  sky(ctx, ['#2f4a6d', '#6f7088', '#b0806b', '#7a5a57'])
-  glow(ctx, 1500, 700, 520, '255,200,130', 0.35)
-  // The city beyond
-  for (let layer = 0; layer < 2; layer++) {
-    for (let i = 0, x = -20; x < W; i++) {
-      const w = 70 + scatter(i * 13 + layer * 50) * 90
-      const h = 230 + scatter(i * 29 + layer * 91) * 420 - layer * 110
-      ctx.fillStyle = layer ? '#39425a' : '#59607a'
-      ctx.fillRect(x, H - h, w, h)
-      ctx.fillStyle = 'rgba(255,220,150,0.20)'
-      for (let wy = H - h + 16; wy < H - 60; wy += 26) for (let wx = x + 10; wx < x + w - 12; wx += 20) if (scatter(wx * 3 + wy) > 0.6) ctx.fillRect(wx, wy, 8, 12)
-      x += w + 6
+// Natural rock: facets, cracks, and an uneven underside hanging below the straight one.
+function rock(ctx, p, colors, hanging) {
+  const f = front(p)
+  const bottom = []
+  const drop = hanging ? 1 : 0
+  for (let x = f.x + f.w; x > f.x; x -= 13) bottom.push([Math.max(f.x, x), f.y + f.h + drop * (scatter(x + f.y) * 7 - 1)])
+  const shape = [[f.x, f.y], [f.x + f.w, f.y], ...bottom, [f.x + 2, f.y + f.h]]
+  // Little stalactites
+  if (hanging) {
+    for (let x = f.x + 16; x < f.x + f.w - 14; x += 19) {
+      const [w, long] = [3 + scatter(x * 3) * 5, 4 + scatter(x + f.y) ** 2 * 30]
+      const y = f.y + f.h - 2
+      polygon(ctx, colors.dark, [[x - w, y], [x + w, y], [x + 0.6, y + long]])
+      polygon(ctx, colors.mid, [[x - w, y], [x - w * 0.1, y], [x + 0.4, y + long]])
     }
   }
-  // Tower crane
-  ctx.strokeStyle = 'rgba(235,180,70,0.42)'
-  ctx.lineWidth = 4
-  line(ctx, 1235, 40, 1235, H)
-  line(ctx, 1271, 40, 1271, H)
-  line(ctx, 760, 52, 1560, 52)
-  line(ctx, 800, 80, 1500, 80)
-  ctx.lineWidth = 2
-  for (let y = 80; y < H; y += 36) line(ctx, 1235, y, 1271, y + 36)
-  for (let x = 800; x < 1500; x += 28) line(ctx, x, x % 56 ? 52 : 80, x + 28, x % 56 ? 80 : 52)
-  line(ctx, 1253, 4, 800, 52)
-  line(ctx, 1253, 4, 1530, 52)
-  // The steel frame being built
-  for (let x = 60; x < W; x += 300) {
-    ctx.fillStyle = 'rgba(66,42,40,0.55)'
-    ctx.fillRect(x, 0, 16, H)
-    ctx.fillStyle = 'rgba(190,110,80,0.35)'
-    ctx.fillRect(x, 0, 3, H)
-  }
-  darken(ctx, '20,16,28', 0.22, 0.5)
+  polygon(ctx, gradient(ctx, f.y, f.y + f.h, [colors.light, colors.mid, colors.dark]), shape)
+  inside(ctx, shape, () => {
+    const size = 15
+    for (let i = 0; i < (f.w * f.h) / 120; i++) {
+      const x = f.x + scatter(i * 3 + f.y) * f.w
+      const y = f.y + scatter(i * 7 + f.x) * f.h
+      const s = size * (0.5 + scatter(i))
+      const lit = scatter(i * 5) > 0.5
+      const facet = [[x, y], [x + s, y - s * 0.35], [x + s * 1.4, y + s * 0.3], [x + s * 0.5, y + s * 0.65]]
+      polygon(ctx, lit ? 'rgba(215,240,235,0.08)' : 'rgba(0,0,0,0.15)', facet)
+      if (lit) stroke(ctx, 'rgba(225,245,240,0.12)', 0.8, facet.slice(0, 3))
+    }
+    for (let x = f.x + 22; x < f.x + f.w; x += 38 + scatter(x) * 40) {
+      stroke(ctx, 'rgba(0,0,0,0.45)', 1.2, [[x, f.y], [x + 5, f.y + f.h * 0.35], [x - 2, f.y + f.h * 0.6], [x + 6, f.y + f.h + 6]])
+    }
+    grain(ctx, f.x, f.y, f.w, f.h + 8, 1)
+  })
 }
 
-const FOUNDRY = {
-  backdrop: foundry,
-  trim: rivets,
-  decorate: crate,
-  floor: { top: ['#8fa3c4', '#6d82a6'], front: ['#4d5f82', '#2f3b58'], side: '#26304a' },
-  ground: { top: ['#7d8ca8', '#5f6f8e'], front: ['#3c4865', '#1b2236'], side: '#1b2236' },
-  box: { top: ['#e2b06a', '#c8924c'], front: ['#a8733a', '#7a4f25'], side: '#5f3c1b' },
-  beam: '#2e3a56',
-  step: ['#93a6c8', '#50628a'],
-  handrail: '#ffb648',
-  banister: 'rgba(170,190,225,0.55)',
-  rail: '#5d6f94',
-  // Around the arena, where a following camera can see it: earth, its lines, the walls and their edge.
-  around: { earth: 0x1b2236, line: 0x141a2b, wall: 0x26304a, edge: 0x8fa3c4 },
+// Grass, moss or weeds along a front edge.
+function tufts(ctx, { x, y, w }, tones, density, tall) {
+  for (let i = 0; i < w * density; i++) {
+    const at = x + 1 + scatter(i * 3 + y) * (w - 2)
+    const long = tall * (0.35 + scatter(i * 7 + x) * 0.65)
+    const down = scatter(i * 11) > 0.45
+    stroke(ctx, tones[Math.floor(scatter(i * 5) * tones.length)], 1.3, down
+      ? [[at, y + FRONT - 1.5], [at + (scatter(i) - 0.5) * 2.5, y + FRONT + long]]
+      : [[at, y + FRONT + 1], [at + (scatter(i) - 0.5) * 4, y + FRONT - long * 0.7]])
+  }
 }
+
+// A wooden crate: a frame of boards around planks, with a brace, nails and a mark.
+function crate(ctx, b, { light, mid, dark }) {
+  const f = front(b)
+  topSurface(ctx, b, [mid, light], 2)
+  for (let x = b.x + 9; x < b.x + b.w - 3; x += 9) stroke(ctx, 'rgba(50,25,8,0.45)', 0.8, [[x + (x < b.x + b.w / 2 ? 1 : -1), b.y - BACK + 0.5], [x, b.y + FRONT]])
+  rect(ctx, gradient(ctx, f.y, f.y + f.h, [mid, dark]), f.x, f.y, f.w, f.h)
+  const rows = Math.max(2, Math.round(f.h / 9))
+  for (let i = 0; i < rows; i++) {
+    const y = f.y + (i * f.h) / rows
+    rect(ctx, `rgba(${scatter(i + b.x) > 0.5 ? '255,215,160' : '40,18,4'},${0.05 + scatter(i * 3 + b.x) * 0.1})`, f.x, y, f.w, f.h / rows)
+    rect(ctx, 'rgba(35,15,4,0.55)', f.x, y, f.w, 1)
+    for (let k = 0; k < 3; k++) {
+      const gx = f.x + 5 + scatter(i * 7 + k + b.x) * (f.w - 24)
+      stroke(ctx, 'rgba(50,24,8,0.32)', 0.6, [[gx, y + 3 + k * 1.7], [gx + 8, y + 2.6 + k * 1.7], [gx + 17, y + 3.2 + k * 1.7]])
+    }
+  }
+  const board = (points) => {
+    polygon(ctx, 'rgba(0,0,0,0.35)', points.map(([x, y]) => [x + 0.8, y + 1.4]))
+    polygon(ctx, gradient(ctx, f.y, f.y + f.h, [light, mid]), points)
+    stroke(ctx, 'rgba(255,230,185,0.35)', 0.7, points.slice(0, 2))
+  }
+  const t = f.h > 24 ? 6 : 4
+  const [l, r, u, d] = [f.x, f.x + f.w, f.y, f.y + f.h]
+  if (f.h > 24) board([[l + t, d - t - 5], [r - t - 5, u + t], [r - t, u + t + 5], [l + t + 5, d - t]])
+  board([[l, u], [r, u], [r, u + t], [l, u + t]])
+  board([[l, d - t], [r, d - t], [r, d], [l, d]])
+  board([[l, u], [l + t, u], [l + t, d], [l, d]])
+  board([[r - t, u], [r, u], [r, d], [r - t, d]])
+  for (const x of [l + t / 2, r - t / 2]) for (const y of [u + t / 2, d - t / 2]) bolt(ctx, x, y, 1, '#8c8e94')
+  grain(ctx, f.x, f.y, f.w, f.h, 0.7)
+  rect(ctx, 'rgba(255,225,175,0.5)', b.x, b.y + FRONT - 0.7, b.w, 1.2)
+}
+
+function stripes(ctx, area, colors, width, slant) {
+  inside(ctx, corners(area), () => {
+    for (let i = 0, x = area.x - Math.abs(slant); x < area.x + area.w + Math.abs(slant); i++, x += width) {
+      polygon(ctx, colors[i % colors.length], [[x, area.y + area.h], [x + slant, area.y], [x + slant + width + 0.5, area.y], [x + width + 0.5, area.y + area.h]])
+    }
+  })
+}
+
+// A shade on a short stem, with its light falling on the wall behind.
+function hangingLamp(rgb, shadeColor) {
+  return (ctx, x, y) => {
+    const g = ctx.createLinearGradient(0, y + 12, 0, y + 150)
+    g.addColorStop(0, `rgba(${rgb},0.26)`)
+    g.addColorStop(1, `rgba(${rgb},0)`)
+    polygon(ctx, g, [[x - 8, y + 12], [x + 8, y + 12], [x + 74, y + 150], [x - 74, y + 150]])
+    glow(ctx, x, y + 14, 34, rgb, 0.5)
+    rect(ctx, '#14161c', x - 1.2, y - 1, 2.4, 7)
+    polygon(ctx, '#0d0f14', [[x - 11, y + 13], [x - 5, y + 4.6], [x + 5, y + 4.6], [x + 11, y + 13]])
+    polygon(ctx, gradient(ctx, y + 5, y + 12, [shade(shadeColor, 0.25), shadeColor]), [[x - 9.6, y + 12], [x - 4.4, y + 5.4], [x + 4.4, y + 5.4], [x + 9.6, y + 12]])
+    rect(ctx, '#fff6dc', x - 6.5, y + 12, 13, 2.4, 1)
+  }
+}
+
+const WOOD = { light: '#c99a62', mid: '#9a6c3c', dark: '#5f3e20' }
 
 export const LOOKS = {
-  foundry: FOUNDRY,
+  foundry: {
+    backdrop: BACKDROPS.foundry,
+    floor: (ctx, p) => girder(ctx, p, { top: ['#5b6a87', '#96a6c3'], edge: '#c9d6ec', light: '#7787a6', mid: '#4a5876', dark: '#28324a', worn: 'rgba(150,84,48,0.28)' }),
+    ground: (ctx, p) => concrete(ctx, p, { top: ['#56617a', '#8d99b0'], edge: '#b9c4d8', light: '#4a5469', dark: '#1d2331' }),
+    box: (ctx, b) => crate(ctx, b, WOOD),
+    lamp: hangingLamp('255,214,150', '#3f6a5c'),
+    stairs: { tread: ['#66758f', '#aebbd2'], side: ['#55647f', '#2b354c'], edge: '#d4def0', rail: '#e0a43a' },
+    escalator: { side: ['#4d5a75', '#232b3f'], glass: '150,200,255', rail: '#23262e' },
+    steel: ['#4a5672', '#8a99b8', '#2c354b'],
+    lift: '#e2a83c',
+    door: '#b5523a',
+    around: { earth: '#232a3b', dark: '#141927', wall: '#2a344c', edge: '#8fa3c4' },
+  },
   mall: {
-    ...FOUNDRY,
-    backdrop: mall,
-    trim() {},
-    decorate(ctx, { x, y, w, h }) {
-      ctx.fillStyle = 'rgba(20,24,32,0.35)'
-      ctx.fillRect(x + 5, y + FRONT + 5, w - 10, h - FRONT - 9)
+    backdrop: BACKDROPS.mall,
+    // Pale stone with a dark fascia: plain, so that people stand out.
+    floor(ctx, p) {
+      topSurface(ctx, p, ['#8d94a2', '#cfd4dd'])
+      const f = front(p)
+      rect(ctx, gradient(ctx, f.y, f.y + 6, ['#a9afbb', '#7e8593']), f.x, f.y, f.w, 6)
+      rect(ctx, gradient(ctx, f.y + 6, f.y + f.h, ['#4a505d', '#333843']), f.x, f.y + 6, f.w, f.h - 6)
+      rect(ctx, 'rgba(0,0,0,0.35)', f.x, f.y + 6, f.w, 1.2)
+      rect(ctx, 'rgba(214,190,140,0.55)', f.x, f.y + f.h - 2.4, f.w, 1.2)
+      for (let x = f.x + 90; x < f.x + f.w - 20; x += 90) {
+        rect(ctx, 'rgba(0,0,0,0.25)', x, f.y, 1, f.h)
+        stroke(ctx, 'rgba(60,66,80,0.3)', 0.9, [[x, p.y - BACK], [x + (x < p.x + p.w / 2 ? -1 : 1), p.y + FRONT]])
+      }
+      lip(ctx, p, '#eceff4')
     },
-    floor: { top: ['#c3c9d4', '#a2a9b7'], front: ['#6a7180', '#434957'], side: '#383e4a' },
-    ground: { top: ['#b4bac6', '#949baa'], front: ['#4a505e', '#262a34'], side: '#262a34' },
-    box: { top: ['#b9a88c', '#9d8c71'], front: ['#83745d', '#5d5242'], side: '#4a4134' },
-    beam: '#353b47',
-    step: ['#b7bdc9', '#697080'],
-    handrail: '#8fa3bd',
-    rail: '#7b8496',
-    around: { earth: 0x262a34, line: 0x1e222a, wall: 0x383e4a, edge: 0xa2a9b7 },
+    ground(ctx, p) {
+      topSurface(ctx, p, ['#868d9b', '#c3c8d2'])
+      const f = front(p)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#565d6b', '#282c36']), f.x, f.y, f.w, f.h)
+      for (let x = f.x + 80; x < f.x + f.w; x += 80) rect(ctx, 'rgba(0,0,0,0.28)', x, f.y, 1.4, f.h)
+      rect(ctx, 'rgba(0,0,0,0.28)', f.x, f.y + 22, f.w, 1.4)
+      grain(ctx, f.x, f.y, f.w, f.h, 0.4)
+      lip(ctx, p, '#e2e6ee')
+    },
+    // Low ones are benches of stone and wood, tall ones planters.
+    box(ctx, b) {
+      const f = front(b)
+      if (b.h > 30) {
+        rect(ctx, '#2a2119', b.x + 2, b.y - BACK, b.w - 4, BACK + FRONT, 2)
+        for (let i = 0; i < b.w * 0.9; i++) {
+          const x = b.x + 4 + scatter(i * 3 + b.x) * (b.w - 8)
+          stroke(ctx, ['#3f6b48', '#54865a', '#2f5238'][i % 3], 1.8, [[x, b.y], [x + (scatter(i * 7) - 0.5) * 9, b.y - 4 - scatter(i * 5) * 8]])
+        }
+      } else {
+        topSurface(ctx, b, ['#7d6245', '#b8946a'], 2)
+        for (const dy of [-3.6, 0]) stroke(ctx, 'rgba(50,30,12,0.5)', 0.8, [[b.x + 2, b.y + dy], [b.x + b.w - 2, b.y + dy]])
+      }
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#8f95a1', '#565c69']), f.x, f.y, f.w, f.h, 1.5)
+      rect(ctx, gradient(ctx, f.y, f.y + 5, ['#c0c5ce', '#969ca8']), f.x - 1, f.y - 1, f.w + 2, 5, 1.5)
+      rect(ctx, 'rgba(0,0,0,0.3)', f.x, f.y + 4.4, f.w, 1.2)
+      rect(ctx, 'rgba(255,255,255,0.09)', f.x + 6, f.y + 9, f.w - 12, Math.max(2, f.h - 15), 2)
+      grain(ctx, f.x, f.y, f.w, f.h, 0.6)
+    },
+    lamp(ctx, x, y) {
+      const g = ctx.createLinearGradient(0, y, 0, y + 130)
+      g.addColorStop(0, 'rgba(235,240,255,0.13)')
+      g.addColorStop(1, 'rgba(235,240,255,0)')
+      polygon(ctx, g, [[x - 12, y], [x + 12, y], [x + 56, y + 130], [x - 56, y + 130]])
+      rect(ctx, '#20242c', x - 14, y - 1, 28, 3, 1)
+      rect(ctx, '#f4f6ff', x - 11, y + 0.8, 22, 1.8, 0.9)
+    },
+    stairs: { tread: ['#8f95a2', '#d2d6de'], side: ['#6e7583', '#3c424e'], edge: '#f0f2f6', rail: '#a9b2c0' },
+    escalator: { side: ['#6a7180', '#343944'], glass: '200,220,245', rail: '#1e2127' },
+    steel: ['#525965', '#9aa2b0', '#363b46'],
+    lift: '#9fb0c6',
+    door: '#5e7288',
+    around: { earth: '#2c313b', dark: '#1d2028', wall: '#3a404c', edge: '#a2a9b7' },
   },
   park: {
-    ...FOUNDRY,
-    backdrop: park,
-    // Bunting along the front of every floor
-    trim(ctx, { x, y, w, h }) {
-      if (h >= 50) return
-      for (let i = 0; i * 18 < w - 14; i++) polygon(ctx, ['#ff6b6b', '#ffd45e', '#5fd0b5', '#7f8cff'][i % 4], [[x + i * 18 + 3, y + h - 1], [x + i * 18 + 17, y + h - 1], [x + i * 18 + 10, y + h + 11]])
+    backdrop: BACKDROPS.park,
+    // A boardwalk with a painted front, bulbs and bunting
+    floor(ctx, p) {
+      topSurface(ctx, p, ['#94694a', '#d9a877'])
+      for (let x = p.x + 14; x < p.x + p.w - 3; x += 14) {
+        const lean = ((p.x + p.w / 2 - x) / p.w) * 6
+        stroke(ctx, 'rgba(60,28,20,0.55)', 1, [[x + lean, p.y - BACK], [x, p.y + FRONT]])
+      }
+      const f = front(p)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#b0485c', '#7a2f49', '#4d2039']), f.x, f.y, f.w, f.h)
+      rect(ctx, 'rgba(255,215,130,0.75)', f.x, f.y + 2.4, f.w, 1.2)
+      rect(ctx, 'rgba(255,215,130,0.75)', f.x, f.y + f.h - 2.6, f.w, 1.4)
+      grain(ctx, f.x, f.y, f.w, f.h, 0.5)
+      for (let x = f.x + 12, i = 0; x < f.x + f.w - 6; x += 24, i++) {
+        polygon(ctx, ['#e8636b', '#f0c354', '#55bfa6', '#7d86ea'][i % 4], [[x - 9, f.y + f.h - 1], [x + 9, f.y + f.h - 1], [x, f.y + f.h + 12]])
+        polygon(ctx, 'rgba(0,0,0,0.18)', [[x, f.y + f.h - 1], [x + 9, f.y + f.h - 1], [x, f.y + f.h + 12]])
+        glow(ctx, x, f.y + f.h / 2, 11, '255,205,110', 0.5)
+        disc(ctx, x, f.y + f.h / 2, 2.4, '#ffe9b0')
+      }
+      lip(ctx, p, '#ffd9a8')
     },
-    decorate(ctx, { x, y, w, h }) {
-      ctx.fillStyle = 'rgba(255,240,220,0.8)'
-      for (let i = x + 5; i < x + w - 5; i += 14) ctx.fillRect(i, y + FRONT, 6, h - FRONT)
+    ground(ctx, p) {
+      topSurface(ctx, p, ['#41613f', '#7ba063'])
+      const f = front(p)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#5d4636', '#3b2c2c', '#261e28']), f.x, f.y, f.w, f.h)
+      for (let i = 0; i < f.w / 14; i++) {
+        const [x, y, r] = [f.x + scatter(i * 3) * f.w, f.y + 12 + scatter(i * 7) * (f.h - 14), 1.6 + scatter(i) * 4]
+        ctx.fillStyle = scatter(i * 5) > 0.5 ? '#75655a' : '#4a3c3c'
+        ctx.beginPath()
+        ctx.ellipse(x, y, r * 1.4, r, 0, 0, 7)
+        ctx.fill()
+      }
+      grain(ctx, f.x, f.y, f.w, f.h, 1)
+      tufts(ctx, p, ['#5c8a4b', '#86ae66', '#446b3e', '#9cc074'], 0.75, 8)
     },
-    floor: { top: ['#e9b98a', '#c98f62'], front: ['#8d4d5c', '#542c48'], side: '#432340' },
-    ground: { top: ['#8fae74', '#66865a'], front: ['#4b4436', '#2a2430'], side: '#2a2430' },
-    box: { top: ['#ff8d7a', '#dd6455'], front: ['#c8483f', '#8f2c30'], side: '#6a2029' },
-    beam: '#5a3556',
-    step: ['#ffd9a0', '#a0596a'],
-    banister: 'rgba(255,214,140,0.7)',
-    rail: '#ff9b6a',
-    around: { earth: 0x2a2430, line: 0x201a27, wall: 0x432340, edge: 0xffd45e },
+    // Circus podiums
+    box(ctx, b) {
+      topSurface(ctx, b, ['#a8864f', '#ecc987'], 2)
+      const f = front(b)
+      stripes(ctx, f, b.h > 30 ? ['#c4424c', '#ecdcc4'] : ['#3f6fb0', '#ecdcc4'], b.w / 6, 0)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['rgba(255,255,255,0.12)', 'rgba(30,8,30,0.5)']), f.x, f.y, f.w, f.h)
+      for (const y of [f.y, f.y + f.h - 4]) {
+        rect(ctx, gradient(ctx, y, y + 4, ['#ffe09a', '#b27d2c']), f.x - 1, y, f.w + 2, 4, 1)
+        rect(ctx, 'rgba(0,0,0,0.3)', f.x, y + 4, f.w, 1)
+      }
+      if (b.h > 30) {
+        const [cx, cy] = [b.x + b.w / 2, f.y + f.h / 2]
+        disc(ctx, cx, cy + 1, 11.5, 'rgba(0,0,0,0.35)')
+        disc(ctx, cx, cy, 11, '#2f4f86')
+        polygon(ctx, '#ffd566', Array.from({ length: 10 }, (_, i) => {
+          const a = (i * Math.PI) / 5 - Math.PI / 2
+          return [cx + Math.cos(a) * (i % 2 ? 3.7 : 8.8), cy + Math.sin(a) * (i % 2 ? 3.7 : 8.8)]
+        }))
+      }
+      grain(ctx, f.x, f.y, f.w, f.h, 0.5)
+    },
+    lamp: null,
+    stairs: { tread: ['#a87c55', '#eebf8c'], side: ['#a2465c', '#542441'], edge: '#ffe0b0', rail: '#ffcf70' },
+    escalator: { side: ['#8c4460', '#42213f'], glass: '255,200,230', rail: '#2a1a2c' },
+    steel: ['#6b3f63', '#c98a8f', '#45284a'],
+    lift: '#f0b64e',
+    door: '#3d7f8f',
+    around: { earth: '#33272c', dark: '#1f1822', wall: '#4a2a44', edge: '#ffd45e' },
   },
   cave: {
-    ...FOUNDRY,
-    backdrop: cave,
-    // Moss
-    trim(ctx, { x, y, w }) {
-      for (let i = x + 3; i < x + w - 5; i += 9) {
-        ctx.fillStyle = scatter(i + y) > 0.45 ? '#5f8f63' : '#47714f'
-        ctx.fillRect(i, y + FRONT - 1, 8, 3 + scatter(i * 3 + y) * 7)
-      }
+    backdrop: BACKDROPS.cave,
+    floor(ctx, p) {
+      topSurface(ctx, p, ['#55676a', '#9fb0a9'])
+      grain(ctx, p.x + 3, p.y - BACK, p.w - 6, BACK + FRONT, 1)
+      rock(ctx, p, { light: '#71827f', mid: '#4a5a5c', dark: '#273337' }, true)
+      rect(ctx, 'rgba(215,235,225,0.35)', p.x, p.y + FRONT - 0.7, p.w, 1.2)
+      tufts(ctx, p, ['#5f8f63', '#47714f', '#7aa86f', '#36583f'], 0.45, 9)
     },
-    decorate(ctx, { x, y, w, h }) {
-      ctx.strokeStyle = 'rgba(10,18,22,0.5)'
-      ctx.lineWidth = 2
-      line(ctx, x + w * 0.3, y + FRONT, x + w * 0.45, y + h * 0.6)
-      line(ctx, x + w * 0.45, y + h * 0.6, x + w * 0.35, y + h)
-      line(ctx, x + w * 0.45, y + h * 0.6, x + w * 0.8, y + h * 0.75)
+    ground(ctx, p) {
+      topSurface(ctx, p, ['#4d5f61', '#8b9d96'])
+      grain(ctx, p.x + 3, p.y - BACK, p.w - 6, BACK + FRONT, 1)
+      rock(ctx, p, { light: '#5b6c6b', mid: '#36454a', dark: '#192227' }, false)
+      tufts(ctx, p, ['#5f8f63', '#47714f', '#7aa86f', '#36583f'], 0.35, 8)
     },
-    floor: { top: ['#93a59d', '#6d8079'], front: ['#4c5b5c', '#2c383d'], side: '#253035' },
-    ground: { top: ['#83958d', '#5e7069'], front: ['#3b494b', '#1b2428'], side: '#1b2428' },
-    box: { top: ['#a9b2ae', '#848e8b'], front: ['#6a7473', '#454e50'], side: '#363e40' },
-    beam: '#35444a',
-    step: ['#a8a48c', '#5f5f55'],
-    banister: 'rgba(190,160,110,0.6)',
-    rail: '#7d6a4a',
-    around: { earth: 0x1b2428, line: 0x141b1f, wall: 0x253035, edge: 0x5f8f63 },
+    // Hewn boulders
+    box(ctx, b) {
+      topSurface(ctx, b, ['#6b7a7b', '#b7c3bd'], 4)
+      rock(ctx, b, { light: '#8d9a98', mid: '#64716f', dark: '#39464a' }, false)
+      const f = front(b)
+      stroke(ctx, 'rgba(230,245,240,0.4)', 1.2, [[f.x + 0.6, f.y + f.h - 2], [f.x + 0.6, f.y], [f.x + f.w - 1, f.y]])
+      stroke(ctx, 'rgba(0,0,0,0.4)', 1.4, [[f.x + f.w - 0.7, f.y + 1], [f.x + f.w - 0.7, f.y + f.h]])
+      tufts(ctx, b, ['#5f8f63', '#47714f', '#7aa86f'], 0.22, 7)
+    },
+    lamp(ctx, x, y) { // a miner's lantern
+      glow(ctx, x, y + 18, 110, '255,190,110', 0.34)
+      stroke(ctx, '#0f1518', 1.2, [[x, y - 2], [x, y + 9]])
+      rect(ctx, '#1c1712', x - 5, y + 9, 10, 3, 1)
+      rect(ctx, '#ffd890', x - 4, y + 12, 8, 9, 1.5)
+      disc(ctx, x, y + 17, 2.4, '#fff7dd')
+      for (const dx of [-4, 0, 4]) stroke(ctx, '#1c1712', 0.9, [[x + dx, y + 12], [x + dx, y + 21]])
+      rect(ctx, '#1c1712', x - 5.4, y + 21, 10.8, 2.6, 1)
+    },
+    stairs: { tread: ['#7b6241', '#bd9b6c'], side: ['#7a5e3c', '#3d2f20'], edge: '#ddc293', rail: '#a98a58', rope: true },
+    escalator: { side: ['#4a5a5e', '#253136'], glass: '150,225,220', rail: '#1c2326' },
+    steel: ['#5c4a30', '#9a7d50', '#3a2e1e'],
+    lift: '#b98a4a',
+    door: '#7a5a38',
+    around: { earth: '#222d31', dark: '#141b1e', wall: '#2c3a3f', edge: '#5f8f63' },
   },
   construction: {
-    ...FOUNDRY,
-    backdrop: construction,
-    // The web of a steel girder
-    trim(ctx, { x, y, w, h }) {
-      if (h >= 50) return
-      ctx.fillStyle = 'rgba(40,16,8,0.45)'
-      for (let i = x + 10; i < x + w - 14; i += 26) polygon(ctx, ctx.fillStyle, [[i, y + h - 4], [i + 8, y + FRONT + 4], [i + 16, y + h - 4]])
+    backdrop: BACKDROPS.construction,
+    floor: (ctx, p) => girder(ctx, p, { top: ['#8c8a86', '#c9c5bc'], edge: '#efeae0', light: '#d9764a', mid: '#a94e2c', dark: '#5c2716', worn: 'rgba(70,26,12,0.35)' }),
+    ground(ctx, p) {
+      concrete(ctx, p, { top: ['#7a6450', '#b59a78'], edge: '#d3ba96', light: '#6a5443', dark: '#2c2329' })
+      for (let i = 0; i < p.w / 9; i++) {
+        const x = p.x + scatter(i * 3) * p.w
+        const r = 1 + scatter(i) * 2
+        disc(ctx, x, p.y - 4 + scatter(i * 7) * 6, r, ['#8d7a66', '#c5b196', '#6b5a4b'][i % 3])
+      }
     },
-    decorate(ctx, box) {
-      if (box.h > 30) return crate(ctx, box)
-      // A barrier
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(box.x, box.y + FRONT, box.w, box.h - FRONT)
-      ctx.clip()
-      for (let i = box.x - 20; i < box.x + box.w; i += 20) polygon(ctx, 'rgba(25,22,20,0.85)', [[i, box.y + box.h], [i + 18, box.y], [i + 28, box.y], [i + 10, box.y + box.h]])
-      ctx.restore()
+    // Low ones are concrete barriers, tall ones pallets of bricks.
+    box(ctx, b) {
+      const f = front(b)
+      if (b.h <= 30) {
+        topSurface(ctx, b, ['#8f8d88', '#d6d2c8'], 2)
+        rect(ctx, '#d8a62a', f.x, f.y, f.w, f.h)
+        stripes(ctx, f, ['#e9b52f', '#24211f'], 9, 10)
+        rect(ctx, gradient(ctx, f.y, f.y + f.h, ['rgba(255,255,255,0.22)', 'rgba(20,10,0,0.42)']), f.x, f.y, f.w, f.h)
+        rect(ctx, gradient(ctx, f.y + f.h - 5, f.y + f.h, ['#a5a19a', '#67635f']), f.x, f.y + f.h - 5, f.w, 5)
+        grain(ctx, f.x, f.y, f.w, f.h, 0.9)
+        lip(ctx, b, '#fff1c4')
+        return
+      }
+      topSurface(ctx, b, ['#8a4631', '#c87251'], 2)
+      rect(ctx, '#4d2a20', f.x, f.y, f.w, f.h)
+      const rows = 5
+      const tall = (f.h - 7) / rows
+      for (let row = 0; row < rows; row++) {
+        for (let x = f.x - (row % 2 ? 6 : 0); x < f.x + f.w; x += 12) {
+          const [l, r] = [Math.max(f.x, x), Math.min(f.x + f.w, x + 11.2)]
+          if (r <= l) continue
+          const y = f.y + row * tall
+          rect(ctx, gradient(ctx, y, y + tall, [shade('#c05f40', (scatter(x + row * 7) - 0.4) * 0.35), '#8c3f2a']), l, y, r - l, tall - 0.9, 0.6)
+        }
+      }
+      for (const x of [f.x + f.w * 0.25, f.x + f.w * 0.75]) rect(ctx, 'rgba(230,235,240,0.5)', x - 1, f.y, 2, f.h - 7)
+      rect(ctx, '#1f1511', f.x, f.y + f.h - 7, f.w, 7)
+      rect(ctx, '#b98a55', f.x, f.y + f.h - 7, f.w, 2.4)
+      for (const x of [f.x, f.x + f.w / 2 - 4, f.x + f.w - 8]) rect(ctx, '#a17443', x, f.y + f.h - 5, 8, 5)
+      grain(ctx, f.x, f.y, f.w, f.h, 0.8)
+      lip(ctx, b, '#efa284')
     },
-    floor: { top: ['#f0a070', '#cf7848'], front: ['#a8502f', '#6b2d1d'], side: '#552417' },
-    ground: { top: ['#b39a7c', '#8f775d'], front: ['#5f4d40', '#302730'], side: '#302730' },
-    box: { top: ['#ffd76a', '#efb936'], front: ['#e0a526', '#a87412'], side: '#7d560c' },
-    beam: '#5b4a4a',
-    step: ['#d5d2c8', '#7d7a78'],
-    banister: 'rgba(255,205,90,0.7)',
-    rail: '#e0a526',
-    around: { earth: 0x302730, line: 0x251d26, wall: 0x552417, edge: 0xefb936 },
+    lamp: hangingLamp('255,226,170', '#c98f22'),
+    stairs: { tread: ['#8f8d88', '#d9d5ca'], side: ['#d09a35', '#6d4a14'], edge: '#f4efe2', rail: '#f0c04a' },
+    escalator: { side: ['#6b6460', '#352f31'], glass: '255,220,170', rail: '#231f20' },
+    steel: ['#7d5b22', '#d8a23a', '#4e3714'],
+    lift: '#f0b32e',
+    door: '#c1762c',
+    around: { earth: '#3b3033', dark: '#231c22', wall: '#4d2f28', edge: '#efb936' },
   },
 }
+
+// The ground below the arena and the walls beside it, which a following camera can see.
+export function drawEarth(ctx, theme, w, h) {
+  const { earth, dark } = LOOKS[theme].around
+  rect(ctx, gradient(ctx, 0, h, [earth, dark]), 0, 0, w, h)
+  for (let i = 0; i < (w * h) / 2600; i++) {
+    const [x, y, r] = [scatter(i * 3) * w, scatter(i * 7) * h, 2 + scatter(i) * 8]
+    polygon(ctx, scatter(i * 5) > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)', [[x - r, y], [x - r * 0.3, y - r * 0.6], [x + r, y - r * 0.2], [x + r * 0.6, y + r * 0.6], [x - r * 0.5, y + r * 0.5]])
+  }
+  grain(ctx, 0, 0, w, h, 1)
+}
+
+export function drawWall(ctx, theme, w, h) {
+  const { wall, dark, edge } = LOOKS[theme].around
+  rect(ctx, wall, 0, 0, w, h)
+  for (let row = 0, y = 0; y < h; row++, y += 24) {
+    for (let x = row % 2 ? -24 : 0; x < w; x += 48) {
+      rect(ctx, `rgba(${scatter(x + y * 3) > 0.5 ? '255,255,255' : '0,0,0'},${scatter(x * 3 + y) * 0.09})`, x + 1, y + 1, 46, 22, 1)
+      rect(ctx, 'rgba(255,255,255,0.05)', x + 1, y + 1, 46, 1)
+    }
+    rect(ctx, dark, 0, y - 1, w, 2)
+    for (let x = row % 2 ? 24 : 48; x < w; x += 48) rect(ctx, dark, x - 1, y, 2, 24)
+  }
+  grain(ctx, 0, 0, w, h, 0.8)
+  rect(ctx, edge, w - 3, 0, 3, h)
+  rect(ctx, 'rgba(0,0,0,0.4)', w - 9, 0, 6, h)
+}
+

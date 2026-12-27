@@ -61,6 +61,7 @@ Long lifts only go up. Several platforms follow each other, and each one starts 
 Walk into a portal and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 
 ## Play online
+To tell others about the game, choose "Share the game" on the menu. To play together:
 1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".
 2. The others type the code on their menu and choose "Join", or open the link. Everybody must have the same version of the game: the menu shows it.
 3. The person who opened the room can add bots, and starts each round. Anybody who joins during a round waits for the next one.
@@ -88,16 +89,19 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
 
 ## Fall damage and arena hazards
-Both are off at first. Turn them on under Settings on the menu. In a room, whoever opened it decides for everybody.
+Both are off at first. Turn them on under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
 - **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave and loose bricks in High Rise. The place lights up red for just over a second before it strikes.
+
+## Blood
+Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody is hit, stays on the ground and fades away after about 12 seconds. Everybody chooses for their own screen, also online, and it changes nothing in play.
 
 ## Practice alone
 "Practice alone" on the menu starts a round with no bots and no ending, to explore the arenas and get used to the controls. For trying out other movement values, set `SHOW_TUNING` to `true` in `src/game/tuning.js`: practice then shows sliders for speed, jumping and gravity. To keep values you like, choose "Copy values" and paste them over the same lines in the `player` section of `src/config.js`, then run `npm test`.
 
 ## Changing the game
 - Rules and tuning: `src/config.js`
-- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js`. `npm test` reports what is wrong with a broken level.
+- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js` (what they are made of) and `src/game/backdrops.js` (the scenery). `npm test` reports what is wrong with a broken level.
 - How the code is organised: `CLAUDE.md`
 
 ## Deploy to Firebase Hosting
@@ -113,6 +117,6 @@ Then, for every release:
 npm run deploy
 ```
 
-Raise `version` in `package.json` for each release (`npm version minor --no-git-tag-version`). The menu shows it with the commit it was built from, and says whether it is up to date.
+Raise `version` in `package.json` for each release (`npm version minor --no-git-tag-version`). The menu shows it, and says whether it is up to date. `version.json` on the site also has the commit it was built from.
 
 Players get the new version the next time they are on the menu. A round is never interrupted. The first visit downloads about 0.5 MB.

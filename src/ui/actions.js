@@ -84,6 +84,7 @@ export async function playRound({ transport, players, practice = false }) {
     if (mine !== latest) return
     await game.startRound(transport, {
       online: !!getStore().room,
+      blood: getStore().settings.blood,
       onHud: setHud,
       onFeed: addToFeed,
       onOver: (results) => setStore({ screen: 'results', paused: false, results }),

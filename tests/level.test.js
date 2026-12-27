@@ -42,7 +42,7 @@ describe('valid levels', () => {
 
 describe('unreachable floors and traps', () => {
   it('accepts a floor only a healthy player can jump to', () => {
-    const height = CONFIG.player.jumpHeight - 5 // high enough to walk under
+    const height = CONFIG.player.jumpHeight - 2 // high enough to walk under
     expect(messages(withBlock({ type: 'platform', x: 700, y: FLOOR - height, w: 200, h: 20 }))).toBe('')
   })
 

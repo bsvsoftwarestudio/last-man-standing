@@ -27,21 +27,25 @@ const TOUCH_CONTROLS = [
   ['See more of the arena', 'Wide view'],
 ]
 
-const LEVELS = ['easy', 'normal', 'hard']
-
-export function Difficulty({ value }) {
+function Choice({ setting, label, options }) {
+  const value = useStore((s) => s.settings[setting])
   return (
     <fieldset className="row">
-      <legend>Difficulty</legend>
-      {LEVELS.map((level) => (
-        <label key={level} className="choice">
-          <input type="radio" name="difficulty" checked={value === level} onChange={() => changeSettings({ difficulty: level })} />
-          <span>{level[0].toUpperCase() + level.slice(1)}</span>
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <label key={option} className="choice">
+          <input type="radio" name={setting} checked={value === option} onChange={() => changeSettings({ [setting]: option })} />
+          <span>{option[0].toUpperCase() + option.slice(1)}</span>
         </label>
       ))}
     </fieldset>
   )
 }
+
+export const Difficulty = () => <Choice setting="difficulty" label="Difficulty" options={['easy', 'normal', 'hard']} />
+
+// Only what this player sees: everybody chooses for themselves, also in a room.
+export const Blood = () => <Choice setting="blood" label="Blood" options={['none', 'some', 'lots']} />
 
 export function ArenaChoice({ onChange }) {
   const arena = useStore((s) => s.settings.arena)

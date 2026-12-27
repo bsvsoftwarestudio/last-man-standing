@@ -6,27 +6,27 @@
   "blocks": [
     { "type": "platform", "x": 0, "y": 1030, "w": 1920, "h": 50 },
 
-    { "type": "platform", "x": 0, "y": 850, "w": 462, "h": 20 },
+    { "type": "platform", "x": 0, "y": 850, "w": 457, "h": 20 },
     { "type": "platform", "x": 540, "y": 850, "w": 380, "h": 20 },
     { "type": "platform", "x": 1000, "y": 850, "w": 380, "h": 20 },
-    { "type": "platform", "x": 1458, "y": 850, "w": 462, "h": 20 },
+    { "type": "platform", "x": 1463, "y": 850, "w": 457, "h": 20 },
 
     { "type": "platform", "x": 0, "y": 670, "w": 160, "h": 20 },
-    { "type": "platform", "x": 238, "y": 670, "w": 682, "h": 20 },
-    { "type": "platform", "x": 1000, "y": 670, "w": 722, "h": 20 },
+    { "type": "platform", "x": 243, "y": 670, "w": 677, "h": 20 },
+    { "type": "platform", "x": 1000, "y": 670, "w": 717, "h": 20 },
     { "type": "platform", "x": 1800, "y": 670, "w": 120, "h": 20 },
 
     { "type": "platform", "x": 0, "y": 490, "w": 480, "h": 20 },
     { "type": "platform", "x": 560, "y": 490, "w": 120, "h": 20 },
     { "type": "platform", "x": 790, "y": 580, "w": 80, "h": 20 },
-    { "type": "platform", "x": 900, "y": 490, "w": 362, "h": 20 },
+    { "type": "platform", "x": 900, "y": 490, "w": 357, "h": 20 },
     { "type": "platform", "x": 1340, "y": 490, "w": 580, "h": 20 },
 
     { "type": "platform", "x": 0, "y": 310, "w": 100, "h": 20 },
-    { "type": "platform", "x": 178, "y": 310, "w": 302, "h": 20 },
-    { "type": "platform", "x": 560, "y": 310, "w": 606, "h": 20 },
+    { "type": "platform", "x": 183, "y": 310, "w": 297, "h": 20 },
+    { "type": "platform", "x": 560, "y": 310, "w": 601, "h": 20 },
     { "type": "platform", "x": 1110, "y": 400, "w": 80, "h": 20 },
-    { "type": "platform", "x": 1240, "y": 310, "w": 402, "h": 20 },
+    { "type": "platform", "x": 1240, "y": 310, "w": 397, "h": 20 },
     { "type": "platform", "x": 1720, "y": 310, "w": 200, "h": 20 },
     { "type": "platform", "x": 700, "y": 220, "w": 200, "h": 20 },
 

@@ -14,7 +14,7 @@ import { random, randomInt } from '../sim/rng.js'
 const P = CONFIG.player
 const B = CONFIG.bots
 const STUCK_AFTER = 100
-const DODGE_JUMP = 45 // a jump lower than this will not clear a bullet at chest height
+const DODGE_JUMP = 48 // a jump lower than this will not clear a bullet at chest height
 
 export function createBot(id, difficulty, seed) {
   return {

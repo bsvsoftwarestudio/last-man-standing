@@ -10,7 +10,7 @@ import { doorInReach } from '../sim/movers.js'
 import { createSession } from './session.js'
 import { playSound } from './sounds.js'
 import { clearTouch, readTouch } from './touch.js'
-import { view } from './view.js'
+import { SHARP, view } from './view.js'
 
 const OUTRO_STEPS = 100 // time to see the last hit before the results
 
@@ -34,7 +34,7 @@ function getGame(parent) {
       // On a computer the whole arena is fitted in. On a touch screen the canvas is the screen, and a camera follows.
       scale: view.touch
         ? { mode: Phaser.Scale.NONE, width: parent.clientWidth * PIXELS, height: parent.clientHeight * PIXELS, zoom: 1 / PIXELS }
-        : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: CONFIG.world.width, height: CONFIG.world.height },
+        : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: Math.round(CONFIG.world.width * SHARP), height: Math.round(CONFIG.world.height * SHARP) },
       callbacks: { postBoot: (g) => resolve(g) },
     })
     game.scene.add('arena', ArenaScene, false)
@@ -75,8 +75,8 @@ export async function prepare(parent, level) {
 }
 
 // online: keep going while the page is hidden. onHud gets a small summary whenever a step
-// changes it; onOver gets the final standings. Resolves once the arena has been drawn.
-export function startRound(transport, { online, onHud, onFeed, onOver }) {
+// changes it; blood: how much of it to show ('none', 'some' or 'lots'); onOver gets the final standings. Resolves once the arena has been drawn.
+export function startRound(transport, { online, blood, onHud, onFeed, onOver }) {
   const g = game
   stopRound()
   const scene = g.scene.getScene('arena')
@@ -120,7 +120,7 @@ export function startRound(transport, { online, onHud, onFeed, onOver }) {
       drawn = true
       resolve()
     })
-    g.scene.start('arena', { session: current })
+    g.scene.start('arena', { session: current, blood })
   })
 }
 

@@ -1,25 +1,13 @@
 import { useEffect, useState } from 'react'
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { changeSettings, showRoom } from './actions.js'
-import { ArenaChoice, Dangers, Difficulty } from './Settings.jsx'
-import { changeArena, changeRules, connectionQuality, invite, leaveRoom, startOnline } from './online.js'
+import { Dialog } from './Dialog.jsx'
+import { ArenaChoice, Blood, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { ShareButton } from './ShareButton.jsx'
+import { changeArena, changeRules, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
 import { useStore } from './store.js'
 
 const { maxPlayers, minPlayers } = CONFIG.match
-
-function InviteButton({ code }) {
-  const [note, setNote] = useState('')
-  const press = async () => {
-    const result = await invite(code)
-    setNote({ copied: 'Link copied', failed: 'Could not copy. Give them the code instead.' }[result] ?? '')
-  }
-  return (
-    <>
-      <button type="button" onClick={press}>Invite with a link</button>
-      <span className="note" role="status">{note}</span>
-    </>
-  )
-}
 
 // How good the connection to the host is, for everybody but the host.
 export function Quality() {
@@ -53,7 +41,8 @@ export function Connecting() {
 
 export function Room() {
   const { code, host, playerId, members, arena, rules } = useStore((s) => s.room)
-  const { onlineBots, difficulty } = useStore((s) => s.settings)
+  const onlineBots = useStore((s) => s.settings.onlineBots)
+  const [settings, setSettings] = useState(false)
   const space = maxPlayers - members.length
   const bots = Math.min(onlineBots, space)
   const total = members.length + bots
@@ -62,20 +51,21 @@ export function Room() {
       <div className="panels">
         <section className="panel" aria-label="Room">
           <h2>Room <span className="code">{code}</span></h2>
-          <p className="quiet">Others join by typing this code on their menu, or with a link.</p>
-          <div className="invite"><InviteButton code={code} /></div>
+          <p className="quiet hint">Others join by typing this code on their menu, or with a link.</p>
+          <div className="buttons extra">
+            <ShareButton label="Invite with a link" text={`Join my room: ${code}`} url={inviteLink(code)} />
+            <button type="button" onClick={() => setSettings(true)}>Settings</button>
+          </div>
           {host ? (
             <>
               <ArenaChoice onChange={changeArena} />
-              <Dangers onChange={changeRules} />
               <div className="row">
                 <label htmlFor="online-bots">Bots</label>
                 <input id="online-bots" type="range" min="0" max={Math.max(space, 1)} value={bots} disabled={!space}
                   onChange={(e) => changeSettings({ onlineBots: Number(e.target.value) })} />
                 <output htmlFor="online-bots">{bots}</output>
               </div>
-              {bots > 0 && <Difficulty value={difficulty} />}
-              <p className="quiet">The game runs on this device, so keep this page open. If you leave, the room closes.</p>
+              {bots > 0 && <Difficulty />}
             </>
           ) : (
             <>
@@ -97,9 +87,17 @@ export function Room() {
               <li key={m.id}><b style={{ color: PLAYER_COLORS[m.color] }}>{m.name}</b>{m.id === playerId ? ' (you)' : i === 0 ? ' (host)' : ''}</li>
             ))}
           </ul>
+          {host && <p className="quiet">The game runs on this device, so keep this page open. If you leave, the room closes.</p>}
           {total < minPlayers && <p className="quiet">Waiting for at least one more player.</p>}
         </section>
       </div>
+      {settings && (
+        <Dialog title="Settings" onClose={() => setSettings(false)}>
+          {host && <Dangers explain onChange={changeRules} />}
+          <Blood />
+          <SoundSettings />
+        </Dialog>
+      )}
     </main>
   )
 }
