@@ -11,23 +11,43 @@ import { random, randomInt } from '../src/sim/rng.js'
 import { FLOOR, makeLevel, press } from './helpers.js'
 
 // Two ends of a connection. Time is counted in steps; `deliver` moves it on.
-function createNetwork({ delay = 0, jitter = 0, loss = 0, seed = 5 } = {}) {
+// hold, every: now and then, about `every` steps apart, each direction holds everything back for about
+// `hold` steps and then lets it all go at once, as mobile data does. few: of the fast messages only the
+// first three of those are sent at all, as in peer.js.
+function createNetwork({ delay = 0, jitter = 0, loss = 0, hold = 0, every = 0, few = false, seed = 5 } = {}) {
   const dice = { rng: seed }
   const queue = []
   const net = { now: 0, loss, delay, jitter }
-  const arrive = () => net.now + net.delay + randomInt(dice, net.jitter + 1)
+  const arrive = (from = net.now) => from + net.delay + randomInt(dice, net.jitter + 1)
+  const about = (steps) => Math.round(steps * (0.5 + random(dice)))
   net.connect = () => {
     const ends = [{}, {}]
     ends.forEach((end, i) => {
       const other = ends[1 - i]
       let last = 0
       let open = true
+      let next = hold ? about(every) : Infinity
+      let until = -1
+      let waiting = 0
+      // When what is sent now sets off.
+      const leaves = () => {
+        if (net.now >= next) {
+          until = net.now + about(hold)
+          next = until + about(every)
+          waiting = 0
+        }
+        return Math.max(net.now, until)
+      }
       Object.assign(end, {
         send: (text) => {
-          last = Math.max(last, arrive() + (random(dice) < net.loss ? net.delay * 2 + 3 : 0)) // a lost one is sent again
+          last = Math.max(last, arrive(leaves()) + (random(dice) < net.loss ? net.delay * 2 + 3 : 0)) // a lost one is sent again
           if (open) queue.push({ at: last, to: () => other.onText?.(text) })
         },
-        sendFast: (bytes) => { if (open && random(dice) >= net.loss) queue.push({ at: arrive(), to: () => other.onFast?.(bytes) }) },
+        sendFast: (bytes) => {
+          const from = leaves()
+          if (from > net.now && ++waiting > 3 && few) return
+          if (open && random(dice) >= net.loss) queue.push({ at: arrive(from), to: () => other.onFast?.(bytes) })
+        },
         close: () => {
           if (open) queue.push({ at: arrive(), to: () => other.onClose?.() })
           open = false
@@ -300,6 +320,48 @@ describe('a round over the internet', () => {
     const jumps = xs.slice(1).map((x, i) => Math.abs(x - xs[i]))
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200)
     expect(Math.max(...jumps)).toBeLessThan(8) // two steps' worth, when catching up
+  })
+
+  const MOBILE = { delay: 5, jitter: 2, loss: 0.02 }
+  it.each([
+    ['home', HOME], ['far', FAR],
+    ['mobile, held up 0.2 s', { ...MOBILE, hold: 12, every: 120 }],
+    ['mobile, held up 0.4 s', { ...MOBILE, hold: 24, every: 300 }],
+    ['mobile, held up 0.4 s, old updates left out', { ...MOBILE, hold: 24, every: 300, few: true }],
+    ['far relay, held up 0.2 s', { ...MOBILE, delay: 9, jitter: 3, hold: 12, every: 120 }],
+  ])('has no jerks on an uneven connection (%s)', (_, conditions) => {
+    const { net, host, guests } = setUp(conditions)
+    const source = { rng: 8 }
+    const walk = () => press(...[['left'], ['left', 'jump'], [], ['right'], ['right', 'jump']][randomInt(source, 5)])
+    let [theirs, mine] = [walk(), walk()]
+    const jerks = [0, 0]
+    let [clockJumps, steps] = [0, 0]
+    let before = null
+    play(net, host, guests, 5400, {
+      hostKeys: (i) => { if (i % 30 === 0) theirs = walk(); return theirs },
+      keys: (i) => { if (i % 30 === 11) mine = walk(); return mine },
+      each: (i) => {
+        const { state } = guests[0].transport ?? {}
+        if (!state) return
+        const now = { tick: state.tick, xs: state.players.map((p) => p.x) }
+        // Several steps may have been played since; more than two is a jump.
+        const played = now.tick - before?.tick
+        if (i > 600) {
+          steps++
+          if (played < 0 || played > 2) clockJumps++
+          else now.xs.forEach((x, k) => { if (Math.abs(x - before.xs[k]) > CONFIG.player.speed * (played + 1)) jerks[k]++ })
+        }
+        before = now
+      },
+    })
+    const seconds = steps / CONFIG.stepsPerSecond
+    expect(jerks[0] / seconds, 'others').toBeLessThan(0.05)
+    expect(jerks[1] / seconds, 'you').toBeLessThan(0.05)
+    expect(clockJumps / (seconds / 60), 'clock').toBeLessThan(1)
+    const { uneven, late } = guests[0].transport.connection
+    if (conditions.hold) expect(uneven).toBeGreaterThan(conditions.hold / 3)
+    else expect(uneven).toBeLessThan(6)
+    expect(late).toBeLessThan(0.1)
   })
 
   it('keeps shots, hits, knockouts and the result the same for everybody', () => {

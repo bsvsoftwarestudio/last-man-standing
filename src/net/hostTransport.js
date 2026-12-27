@@ -1,10 +1,9 @@
 import { packInput, unpackInput } from '../sim/input.js'
 import { Host } from './host.js'
-import { eventsFor, NO_LEAD, readInputs, writeEvents, writeSnapshot } from './wire.js'
+import { eventsFor, NO_LEAD, readInputs, SNAPSHOT_EVERY, writeEvents, writeSnapshot } from './wire.js'
 
-const SNAPSHOT_EVERY = 2 // steps: 30 a second
 const MAX_EARLY = 120 // inputs for further ahead than this are ignored
-const FORGET_AFTER = 15 // steps without input before somebody's keys count as let go
+const FORGET_AFTER = 30 // steps without input before somebody's keys count as let go
 
 // The inputs of one player elsewhere, each marked with the step it is for.
 class RemoteInputs {

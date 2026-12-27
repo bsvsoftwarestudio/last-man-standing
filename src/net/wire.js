@@ -6,7 +6,8 @@ import { GUNS, weapon } from '../sim/combat.js'
 import { SUPPORT } from '../sim/movement.js'
 import { ITEM_KINDS } from '../sim/items.js'
 
-export const INPUTS_PER_MESSAGE = 12 // each message repeats recent inputs, in case one is lost
+export const INPUTS_PER_MESSAGE = 20 // each message repeats recent inputs, in case one is lost
+export const SNAPSHOT_EVERY = 2 // steps: 30 a second
 export const NO_LEAD = -128
 const SNAPSHOT = 1
 const INPUTS = 2
