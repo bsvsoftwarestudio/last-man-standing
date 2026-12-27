@@ -1,9 +1,9 @@
-import { packInput, unpackInput } from '../sim/input.js'
+import { ONCE, packInput, unpackInput } from '../sim/input.js'
 import { Host } from './host.js'
 import { eventsFor, NO_LEAD, readInputs, SNAPSHOT_EVERY, writeEvents, writeSnapshot } from './wire.js'
 
 const MAX_EARLY = 120 // inputs for further ahead than this are ignored
-const FORGET_AFTER = 30 // steps without input before somebody's keys count as let go
+const FORGET_AFTER = 30 // steps without input before somebody stops walking and shooting
 
 // The inputs of one player elsewhere, each marked with the step it is for.
 class RemoteInputs {
@@ -16,7 +16,10 @@ class RemoteInputs {
   receive({ tick, delay, inputs }, now) {
     if (tick > now + MAX_EARLY) return
     // A little lower is an old message overtaken by a newer one. A lot lower: they have set their clock back.
-    if (this.newest === null || tick > this.newest || tick < this.newest - 6) this.newest = tick
+    const back = this.newest !== null && tick < this.newest - 6
+    if (this.newest === null || tick > this.newest || back) this.newest = tick
+    // What they sent for later, by the old clock, is no longer what they do then.
+    if (back) for (const at of this.waiting.keys()) if (at > tick) this.waiting.delete(at)
     this.delay = delay
     inputs.forEach((bits, i) => {
       const at = tick - inputs.length + 1 + i
@@ -31,7 +34,7 @@ class RemoteInputs {
     if (bits !== undefined) {
       this.last = bits
       this.missing = 0
-    } else if (++this.missing > FORGET_AFTER) this.last = 0
+    } else if (++this.missing > FORGET_AFTER) this.last &= ONCE
     return this.last
   }
 }

@@ -171,37 +171,23 @@ export const PARTS = {
     drawGun(c, gun)
   }, 4]])),
 
-  // Two of these turn inside each portal, tinted in its colour.
-  swirl: [80, 80, (c) => {
-    soft(c, 80, [[0, 1], [0.3, 0.6], [0.8, 0.26], [0.96, 0.2], [1, 0]])
-    c.lineCap = 'round'
-    for (const [width, alpha] of [[5, 0.25], [1.8, 0.9]]) {
-      c.strokeStyle = `rgba(255,255,255,${alpha})`
-      c.lineWidth = width
-      for (let arm = 0; arm < 5; arm++) {
-        c.beginPath()
-        for (let i = 0; i <= 26; i++) {
-          const r = 3 + i * 1.25
-          const a = (arm * Math.PI * 2) / 5 + i * 0.15
-          c.lineTo(40 + Math.cos(a) * r, 40 + Math.sin(a) * r)
-        }
-        c.stroke()
-      }
-    }
+  // A doorway of light in the arena's side wall, which is on the left: the light, tinted in the portal's
+  // colour, the waves that rise through it, and the frame.
+  portal: [24, 72, (c) => {
+    const light = c.createLinearGradient(0, 0, 24, 0)
+    for (const [at, alpha] of [[0, 1], [0.45, 0.8], [1, 0.4]]) light.addColorStop(at, `rgba(255,255,255,${alpha})`)
+    rect(c, '#1a2030', 0, 0, 24, 72)
+    rect(c, light, 0, 0, 24, 72)
   }, 2],
-  portalRing: [88, 88, (c) => {
-    for (const [width, color] of [[11, '#0c1018'], [8, '#8c96a8'], [3, '#ffffff']]) {
-      c.lineWidth = width
-      c.strokeStyle = color
-      c.beginPath()
-      c.arc(44, 44, 38, 0, 7)
-      c.stroke()
-    }
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6
-      disc(c, 44 + Math.cos(a) * 38, 44 + Math.sin(a) * 38, 3.4, '#0c1018')
-      disc(c, 44 + Math.cos(a) * 38, 44 + Math.sin(a) * 38, 2.3, '#ffffff')
-    }
+  portalWave: [24, 16, (c) => {
+    c.lineCap = 'round'
+    for (const [width, alpha] of [[5, 0.25], [1.8, 0.95]]) stroke(c, `rgba(255,255,255,${alpha})`, width, [[3, 11], [10, 5], [18, 11]])
+  }, 2],
+  portalFrame: [24, 72, (c) => {
+    // Lintel, sill and the post on the open side.
+    for (const [x, y, w, h] of [[0, 0, 24, 6], [0, 68, 24, 4], [19, 0, 5, 72]]) rect(c, '#0c1018', x, y, w, h)
+    for (const [x, y, w, h] of [[0, 1, 23, 3.4], [0, 69, 23, 2], [20.2, 1, 2.6, 70]]) rect(c, '#a9b4c8', x, y, w, h)
+    for (let y = 9; y < 68; y += 9) disc(c, 21.5, y, 1.3, '#ffffff')
   }, 2],
   // One moving step of an escalator
   step: [20, 11, (c) => {

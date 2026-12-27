@@ -209,15 +209,15 @@ function linkLifts(nodes, geom, link) {
   }
 }
 
-// Each portal is at the end of a floor, so there is only one way to walk in or out.
+// Each portal is in a side wall, at the end of a floor, so there is only one way to walk in or out.
 function linkPortals(nodes, geom, link, problems) {
   const { reach } = CONFIG.portal
   const beside = geom.portals.map((p) => {
-    const floors = bodyIsClear(geom.doors, p.x, p.y)
+    const floors = (p.x === 0 || p.x === CONFIG.world.width) && bodyIsClear(geom.doors, p.x, p.y)
       ? nodes.filter((n) => n.kind === 'floor' && n.index === p.floor && (Math.abs(n.x1 - p.x + reach) < 1 || Math.abs(n.x0 - p.x - reach) < 1)) : []
     if (floors.length !== 1) {
       const block = geom.portalBlocks[geom.portals.indexOf(p)]
-      problems.push({ block, message: `The portal at x ${p.x}, y ${p.y} must stand at the very end of a floor, with nothing in the way.` })
+      problems.push({ block, message: `The portal at x ${p.x}, y ${p.y} must be in a side wall (x 0 or ${CONFIG.world.width}), on a floor, with nothing in the way.` })
     }
     return floors[0]
   })

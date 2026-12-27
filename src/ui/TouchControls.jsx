@@ -76,6 +76,8 @@ function Stick() {
 }
 
 function Hold({ action, className = '', label, children }) {
+  // A button can go away under the finger, as after the last grenade. Nobody hears of the finger lifting then.
+  useEffect(() => () => holdTouch(action, false), [action])
   const press = (e) => {
     const { classList } = e.currentTarget
     holdTouch(action, true)

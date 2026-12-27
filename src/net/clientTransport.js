@@ -9,7 +9,7 @@ import { activeSolids, bodyHeight, bodyIsClear, getGeometry, lineDistance, reach
 import { shoot, swapGun } from '../sim/combat.js'
 import { fly, throwGrenade } from '../sim/grenades.js'
 import { createState, moveEvent } from '../sim/index.js'
-import { emptyInput, packInput, unpackInput } from '../sim/input.js'
+import { emptyInput, ONCE, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
 import { doorInReach, liftY } from '../sim/movers.js'
 import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, SNAPSHOT_EVERY, writeInputs } from './wire.js'
@@ -61,6 +61,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
 
   const history = new Uint8Array(HISTORY)
   let input = 0
+  let used = 0 // keys that act once, pressed before a break or during it: they do nothing until let go
   let sent = 0 // the last one that went out
   let snapshots = []
   let news = [] // events not yet acted on
@@ -142,8 +143,9 @@ export function createClientTransport({ playerId, players, level, round, countdo
   // Moves this player's time at once.
   function jumpTo(tick) {
     const held = history[state.tick % HISTORY]
+    if (tick > state.tick) used |= held & ONCE
     for (let t = Math.max(state.tick, tick - HISTORY) + 1; t <= tick; t++) {
-      history[t % HISTORY] = held
+      history[t % HISTORY] = held & ~ONCE
       gainedAt[t % HISTORY] = gained
     }
     state.tick = tick
@@ -469,17 +471,22 @@ export function createClientTransport({ playerId, players, level, round, countdo
     advance() {
       const out = []
       if (closed || !snapshots.length) return out
-      if (state.tick - newest().tick >= STALL) return out
+      if (state.tick - newest().tick >= STALL) {
+        used = input & ONCE
+        return out
+      }
       keepPace()
       state.tick++
       takeNews(out)
-      history[state.tick % HISTORY] = input
+      used &= input
+      const keys = input & ~used
+      history[state.tick % HISTORY] = keys
       gainedAt[state.tick % HISTORY] = gained
       if (fresh) correct()
       showOthers(fresh)
       fresh = false
       if (me.alive) {
-        predict(state.tick, input, out)
+        predict(state.tick, keys, out)
         showMe()
       }
       state.doors = doorsAt(state.tick)
@@ -489,8 +496,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
       state.grenades = state.grenades.filter((g) => !exploded.has(g.id))
       moveBullets(solids, out)
       // A new key goes out at once. Otherwise every second step will do: messages repeat what went before.
-      if (state.phase === 'playing' && (input !== sent || state.tick % 2 === 0)) {
-        sent = input
+      if (state.phase === 'playing' && (keys !== sent || state.tick % 2 === 0)) {
+        sent = keys
         const recent = Array.from({ length: INPUTS_PER_MESSAGE }, (_, i) => history[(state.tick - INPUTS_PER_MESSAGE + 1 + i + HISTORY) % HISTORY])
         link.sendFast(writeInputs(round, state.tick, behind, recent))
       }

@@ -295,7 +295,7 @@ describe('a round over the internet', () => {
   })
 
   it('takes you through a portal at once, and shows others go through without gliding', () => {
-    const { net, host, guests, me } = setUp(FAR, 1, 0, makeLevel([{ type: 'platform', x: 1000, y: FLOOR - 400, w: 300, h: 20 }, { type: 'portal', x: 24, y: FLOOR, pair: 1 }, { type: 'portal', x: 1286, y: FLOOR - 400, pair: 1 }]))
+    const { net, host, guests, me } = setUp(FAR, 1, 0, makeLevel([{ type: 'platform', x: 1620, y: FLOOR - 400, w: 300, h: 20 }, { type: 'portal', x: 0, y: FLOOR, pair: 1 }, { type: 'portal', x: 1920, y: FLOOR - 400, pair: 1 }]))
     const [other, you] = host.state.players
     const start = () => { Object.assign(you, { x: 300, y: FLOOR }); Object.assign(other, { x: 200, y: FLOOR }) }
     start()
@@ -556,6 +556,42 @@ describe('a round over the internet', () => {
     expect(guests[0].transport.stalled).toBe(false)
     expect(guests[0].transport.state.tick - host.state.tick).toBeLessThan(25)
     expect(Math.abs(me().x - host.state.players[1].x)).toBeLessThan(1)
+  })
+
+  // Every grenade comes from a press of the player's own, however bad the connection.
+  it.each([
+    ['held all the time', () => true],
+    ['tapped', (i) => i % 97 === 0],
+    ['pressed for a while', (i) => i % 110 < 25],
+  ])('never throws a grenade by itself after a break (%s)', (_, pressed) => {
+    for (const conditions of [HOME, FAR, { ...FAR, hold: 45, every: 150 }, { ...FAR, hold: 110, every: 300 }]) {
+      for (const seed of [1, 2, 3]) {
+        const { net, host, guests } = setUp({ ...conditions, seed })
+        let presses = 0
+        let was = false
+        let throws = 0
+        const you = host.state.players[1]
+        you.grenades = 3
+        play(net, host, guests, 1500, {
+          keys: (i) => {
+            const now = i > 200 && pressed(i)
+            if (now && !was) presses++
+            was = now
+            return press(...(now ? ['throw'] : []))
+          },
+          each: () => {
+            throws += 3 - you.grenades
+            you.grenades = 3
+            for (const p of host.state.players) Object.assign(p, { health: 100 })
+            host.state.grenades = []
+            // Never more than there were presses, and none left over for later.
+            expect(throws).toBeLessThanOrEqual(presses)
+          },
+        })
+        expect(presses).toBeGreaterThan(0)
+        if (!conditions.hold) expect(throws).toBe(presses)
+      }
+    }
   })
 
   it('plays a full round with bots, with nobody drawn inside a wall, and then another', () => {
