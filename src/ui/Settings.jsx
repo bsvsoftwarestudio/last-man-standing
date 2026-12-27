@@ -1,7 +1,5 @@
 import { isMac } from '../game/keyboard.js'
-import { loadBuiltIn } from '../game/levels.js'
 import { view } from '../game/view.js'
-import { BUILT_IN, findBuiltIn } from '../level/levels/index.js'
 import { changeSettings } from './actions.js'
 import { useStore } from './store.js'
 
@@ -46,23 +44,6 @@ export const Difficulty = () => <Choice setting="difficulty" label="Difficulty" 
 
 // Only what this player sees: everybody chooses for themselves, also in a room.
 export const Blood = () => <Choice setting="blood" label="Blood" options={['none', 'some', 'lots']} />
-
-export function ArenaChoice({ onChange }) {
-  const arena = useStore((s) => s.settings.arena)
-  const choose = (e) => {
-    changeSettings({ arena: e.target.value })
-    loadBuiltIn(e.target.value) // gets it ready in the background
-    onChange?.()
-  }
-  return (
-    <div className="row">
-      <label htmlFor="arena-choice">Arena</label>
-      <select id="arena-choice" value={findBuiltIn(arena).id} onChange={choose}>
-        {BUILT_IN.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </div>
-  )
-}
 
 function OnOff({ setting, label, about, onChange }) {
   const on = useStore((s) => s.settings[setting])

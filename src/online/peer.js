@@ -1,10 +1,10 @@
 // Connects browsers directly to each other (WebRTC). PeerJS's free public service only introduces
 // them: the game itself does not pass through it. This is the only file that knows about PeerJS,
 // so another way of connecting needs just these two functions, returning Links (src/net/transport.js).
+import { randomCode } from './codes.js'
 import { findServers } from './servers.js'
 
 const PREFIX = 'last-man-standing-'
-const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789' // nothing that looks like something else
 const CODE_LENGTH = 5
 const BEAT = 2000
 const SILENCE = 15_000 // without a word for this long, the other side has gone
@@ -12,8 +12,6 @@ const PATIENCE = 20_000
 
 export const tidyCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH)
 export const isCode = (code) => code.length === CODE_LENGTH
-
-const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), (n) => LETTERS[n % LETTERS.length]).join('')
 
 // Errors carry a `reason` for the interface: 'service' | 'missing' | 'silent' | 'blocked' | 'unsupported' |
 // 'settings', and sometimes `details` for finding out why.
@@ -125,7 +123,7 @@ export async function openRoom(onLink) {
   const [Peer, connection] = await Promise.all([loadPeer(), findServers()])
   checkSettings(connection)
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = newCode()
+    const code = randomCode(CODE_LENGTH)
     const peer = new Peer(PREFIX + code, { debug: 0, config: connection })
     const result = await new Promise((resolve) => {
       peer.on('open', () => resolve('open'))

@@ -1,6 +1,7 @@
 // A room: who is in it, and starting rounds together. Works over any Link (see transport.js).
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { parseLevel } from '../level/validate.js'
+import { BOT_LEVELS } from '../score/points.js'
 import { createClientTransport } from './clientTransport.js'
 import { createHostTransport } from './hostTransport.js'
 
@@ -128,7 +129,7 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       round = (round + 1) % 256
       transport = createHostTransport({ playerId: HOST_ID, links, round, level, players: withColors(players), seed, countdown: COUNTDOWN, ...current })
       const list = players.map(({ id, name, color }) => ({ id, name, color }))
-      for (const link of links.values()) tell(link, { t: 'start', round, countdown: COUNTDOWN, players: list, rules: current })
+      for (const link of links.values()) tell(link, { t: 'start', round, countdown: COUNTDOWN, players: list, rules: current, difficulty })
       return { transport, players: withColors(players) }
     },
     close() {
@@ -195,12 +196,14 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLe
       const clean = cleanPlayers(members)
       if (playerId && clean) onRoom(clean, playerId, cleanRules(rules))
     },
-    start({ round, countdown, players, rules }) {
+    start({ round, countdown, players, rules, difficulty }) {
       const list = cleanPlayers(players)
       if (!level || !list?.some((p) => p.id === playerId) || list.length < minPlayers) return
       if (!Number.isInteger(round) || !Number.isInteger(countdown) || countdown < 0 || countdown > 600) return
       transport?.close()
-      const colored = withColors(list)
+      // Only for the points: it does not change the round here.
+      const strength = BOT_LEVELS.includes(difficulty) ? difficulty : BOT_LEVELS[0]
+      const colored = withColors(list).map((p) => (p.id.startsWith('bot') ? { ...p, bot: strength } : p))
       transport = createClientTransport({ playerId, players: colored, level, round, countdown, link, ...cleanRules(rules) })
       waiting = { transport, players: colored }
     },

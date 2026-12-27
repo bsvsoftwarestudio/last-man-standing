@@ -47,7 +47,7 @@ describe('determinism', () => {
 
 describe('boundaries', () => {
   const src = resolve(import.meta.dirname, '../src')
-  const pure = ['sim', 'level', 'bots', 'net']
+  const pure = ['sim', 'level', 'bots', 'net', 'score']
   const files = pure.flatMap((dir) => readdirSync(join(src, dir), { recursive: true })
     .filter((f) => f.endsWith('.js')).map((f) => join(src, dir, f)))
 

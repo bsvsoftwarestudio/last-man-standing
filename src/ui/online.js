@@ -5,6 +5,7 @@ import { keepScreenOn } from '../online/awake.js'
 import { isCode, joinRoom as connect, openRoom, tidyCode } from '../online/peer.js'
 import { updateBeforeRound } from '../pwa/update.js'
 import { backToMenu, showRoom, playRound, prepareGame, readyToPlay, showLoading } from './actions.js'
+import { playerName } from './ranking.js'
 import { getStore, setStore } from './store.js'
 
 /* global __VERSION__ */
@@ -61,7 +62,7 @@ export async function createRoom() {
     prepareGame(level)
     const room = createHostRoom({
       version: __VERSION__,
-      name: getStore().settings.name,
+      name: playerName(),
       level,
       rules: getStore().settings,
       onChange: (members) => { if (!attempt.over && getStore().room) setStore({ room: { ...getStore().room, members } }) },
@@ -99,7 +100,7 @@ export async function joinRoom(typed) {
     attempt.link = link
     attempt.room = joinHostRoom(link, {
       version: __VERSION__,
-      name: getStore().settings.name,
+      name: playerName(),
       checkLevel: (text, done) => checkLevel(text).then(done),
       onRoom(members, playerId, rules) {
         if (attempt.over) return

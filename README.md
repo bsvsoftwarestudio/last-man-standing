@@ -21,7 +21,8 @@ Open the address it prints. The "Network" address works from other devices on th
 | `npm test` | Run all tests once |
 | `npm run lint` | Check the code for common mistakes |
 | `npm run icons` | Redraw the app icons from `scripts/icon.svg` (needs Edge or Chrome) |
-| `npm run deploy` | Test, build, then deploy to Firebase Hosting |
+| `npm run thumbnails` | Redraw the pictures of the arenas for the arena picker (needs Edge or Chrome) |
+| `npm run deploy` | Test, build, then deploy the game and the rules of the ranking to Firebase |
 
 ## Controls
 | Action | Keys |
@@ -106,6 +107,28 @@ ExpressTURN's free relay seems to be in Europe only, so players far from there t
 
 Keep the ExpressTURN values: the game uses them when the helper does not answer within 3 seconds.
 
+## Global ranking
+Every round against bots or people earns points, also offline. Practising alone does not.
+- **Outlasting an opponent:** 20 points for a person, 10 for a hard bot, 6 for a normal one, 2 for an easy one.
+- **A knockout:** half of what the average opponent is worth.
+- **Accuracy:** up to 50% more. Fewer than 5 shots count as 5.
+- You may leave once you have been knocked out: the round still counts. Leaving earlier gives nothing.
+
+"Ranking" on the menu shows the best 50 of this month and of all time, and your own place. To join, choose a handle. The game gives you a private code with it: with both, you can go on with your score on another device or after installing the game again. There is no e-mail address and no password, so **a lost code cannot be replaced**. Rounds played before joining, or offline, wait on the device and are sent later. They count for the month in which they arrive.
+
+Browsers report their own scores. The rules in `firestore.rules` refuse impossible ones, but cannot tell whether a round was really played.
+
+### Setting it up
+It uses Firebase's free Spark plan (50,000 reads and 20,000 writes a day; about 10,000 rounds). When a day's share is used up, rounds wait on the devices. Nothing is ever billed on this plan. Until it is set up, rounds are only counted on each device.
+
+1. In the [Firebase console](https://console.firebase.google.com), open your project. Under Authentication > Sign-in method, switch on "Email/Password". Leave "Email link" off. The game uses it behind the scenes, without real addresses.
+2. Under Firestore Database, create a database: Standard edition, production mode. Its location cannot be changed later.
+3. Under Project settings > General > Your apps, add a web app. Copy the `firebaseConfig` it shows into `src/online/firebaseSettings.js`. These values are not secret.
+4. If your project is not `last-man-standing-2026`, change the address in `firebaseSettings.js` and in `firestore.rules`: both must be the same.
+5. Run `npm run deploy`.
+
+To remove a cheater or a rude handle, delete their entry in Firestore under `players` and under `months`, and disable their account in Authentication, or they can come back with it.
+
 ## Fall damage and arena hazards
 Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
@@ -119,7 +142,7 @@ Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody i
 
 ## Changing the game
 - Rules and tuning: `src/config.js`
-- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js` (what they are made of) and `src/game/backdrops.js` (the scenery). `npm test` reports what is wrong with a broken level.
+- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js` (what they are made of) and `src/game/backdrops.js` (the scenery). `npm test` reports what is wrong with a broken level. Run `npm run thumbnails` after changing one.
 - How the code is organised: `CLAUDE.md`
 
 ## Deploy to Firebase Hosting

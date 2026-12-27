@@ -6,6 +6,7 @@ import { applyTuning, loadTuning, resetTuning, SHOW_TUNING } from '../game/tunin
 import { createLocalTransport } from '../net/localTransport.js'
 import { addBots, withColors } from '../net/room.js'
 import { enterMenu, updateBeforeRound } from '../pwa/update.js'
+import { countRound, playerName, sync } from './ranking.js'
 import { getStore, setHud, setSettings, setStore } from './store.js'
 
 const PLAYER_ID = 'you'
@@ -57,8 +58,8 @@ async function start(practice) {
   const level = await loadBuiltIn(getStore().settings.arena)
   if (mine !== latest) return
   resetTuning()
-  const { name, bots, difficulty, fallDamage, hazards } = getStore().settings
-  const you = { id: PLAYER_ID, name: name.trim() || 'You', color: 0 }
+  const { bots, difficulty, fallDamage, hazards } = getStore().settings
+  const you = { id: PLAYER_ID, name: playerName().trim() || 'You', color: 0 }
   const players = withColors(addBots([you], practice ? 0 : bots, difficulty))
   return playRound({
     transport: createLocalTransport({
@@ -74,7 +75,7 @@ export async function playRound({ transport, players, practice = false }) {
   const mine = ++latest
   resetTuning()
   setStore({
-    screen: 'loading', practice, error: null, paused: false, tuning: false, hud: null, feed: [], results: null,
+    screen: 'loading', practice, error: null, paused: false, tuning: false, hud: null, feed: [], results: null, score: null,
     players, playerId: transport.playerId,
   })
   try {
@@ -87,6 +88,7 @@ export async function playRound({ transport, players, practice = false }) {
       blood: getStore().settings.blood,
       onHud: setHud,
       onFeed: addToFeed,
+      onCounted: (played) => { if (!practice) countRound({ ...played, players, you: transport.playerId }) },
       onOver: (results) => setStore({ screen: 'results', paused: false, results }),
     })
     if (mine !== latest) return
@@ -131,6 +133,7 @@ export function backToMenu() {
   stopRound()
   setStore({ screen: 'menu', practice: false, paused: false, room: null })
   enterMenu()
+  sync()
 }
 
 // From the results back to the room.
