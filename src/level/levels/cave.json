@@ -13,7 +13,7 @@
     { "type": "platform", "x": 1830, "y": 840, "w": 90, "h": 30 },
 
     { "type": "platform", "x": 0, "y": 690, "w": 560, "h": 30 },
-    { "type": "platform", "x": 646, "y": 680, "w": 214, "h": 30 },
+    { "type": "platform", "x": 652, "y": 680, "w": 208, "h": 30 },
     { "type": "platform", "x": 940, "y": 680, "w": 160, "h": 30 },
     { "type": "platform", "x": 1360, "y": 670, "w": 560, "h": 34 },
 
@@ -29,9 +29,9 @@
     { "type": "platform", "x": 960, "y": 180, "w": 280, "h": 44 },
     { "type": "platform", "x": 1690, "y": 150, "w": 230, "h": 30 },
     { "type": "platform", "x": 1590, "y": 840, "w": 170, "h": 20 },
-    { "type": "platform", "x": 1100, "y": 670, "w": 178, "h": 20 },
-    { "type": "platform", "x": 1180, "y": 320, "w": 138, "h": 20 },
-    { "type": "platform", "x": 960, "y": 490, "w": 116, "h": 20 },
+    { "type": "platform", "x": 1100, "y": 670, "w": 173, "h": 20 },
+    { "type": "platform", "x": 1180, "y": 320, "w": 133, "h": 20 },
+    { "type": "platform", "x": 960, "y": 490, "w": 111, "h": 20 },
 
     { "type": "stairs", "x": 60, "y": 850, "w": 240, "h": 180, "direction": "right" },
     { "type": "stairs", "x": 1500, "y": 840, "w": 190, "h": 168, "direction": "left" },

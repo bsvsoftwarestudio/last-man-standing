@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: false, hazards: false }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: false, hazards: false, blood: 'none' }
 
 function loadSettings() {
   try {
@@ -18,6 +18,7 @@ function loadSettings() {
     s.muted = saved.muted === true
     s.wide = saved.wide === true
     s.hazards = saved.hazards === true
+    if (['none', 'some', 'lots'].includes(saved.blood)) s.blood = saved.blood
     s.fallDamage = saved.fallDamage === true
     return s
   } catch {

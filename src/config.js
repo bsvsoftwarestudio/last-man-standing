@@ -12,10 +12,10 @@ export const CONFIG = {
 
   player: {
     width: 20,
-    height: 42,
+    height: 48,
     proneHeight: 16,
     proneLength: 40, // how much of a character lying down a bullet can hit
-    legHeight: 18, // a bullet below this, above the feet, hits the legs
+    legHeight: 21, // a bullet below this, above the feet, hits the legs
     speed: 2.5,
     crawlFactor: 0.5, // crawling speed compared with walking
     groundAccel: 0.7,
@@ -58,7 +58,7 @@ export const CONFIG = {
     legDamage: 3,
     legWound: 1,
     bulletSpeed: 9,
-    bulletHeight: 26, // above the feet
+    bulletHeight: 30, // above the feet
     proneBulletHeight: 8,
     startAmmo: 20,
     maxAmmo: 60,
@@ -88,11 +88,11 @@ export const CONFIG = {
   grenade: {
     maxCarried: 4,
     fuse: 100,
-    killRange: 42, // kills outright within this of any part of the body: one body length
+    killRange: 48, // kills outright within this of any part of the body: one body length
     radius: 120,
     maxDamage: 40, // further out, damage falls from this at the centre to minDamage at the edge
     minDamage: 10,
-    throw: { height: 34, speed: 5.5, lift: 6 },
+    throw: { height: 38, speed: 5.5, lift: 6 },
     proneThrow: { height: 12, speed: 5, lift: 3 },
     gravity: 0.35,
     maxFall: 11, // less than the thinnest wall, so nothing is ever flown through

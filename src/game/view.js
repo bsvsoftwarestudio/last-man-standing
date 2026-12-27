@@ -6,8 +6,21 @@ const CLOSE_HEIGHT = 600 // how much of the arena's height the close view shows
 const BELOW = 150 // room under the arena, so the controls do not cover anybody on the ground floor
 const BESIDE = 70
 
+const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
+
+// Pixels drawn for each one of the arena: enough to look sharp on a large screen. On a touch screen,
+// where the camera comes closer, it is how finely the arena itself is drawn.
+function sharpness() {
+  if (touch || !globalThis.screen) return 1.5
+  const dots = window.devicePixelRatio || 1
+  return Math.max(1, Math.min(1.5, (screen.width * dots) / W, (screen.height * dots) / H))
+}
+export const SHARP = sharpness()
+// The same for whatever moves about. In halves, so that every frame of a sheet starts on a whole pixel.
+export const DETAIL = touch ? 2 : Math.ceil(SHARP * 3) / 2
+
 export const view = {
-  touch: globalThis.matchMedia?.('(pointer: coarse)').matches ?? false,
+  touch,
   wide: false, // the whole width of the arena, rather than close up
 }
 

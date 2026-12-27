@@ -150,21 +150,6 @@ export const connectionQuality = async () => (await current?.link?.quality?.()) 
 
 export const inviteLink = (code) => `${window.location.origin}/?room=${code}`
 
-// Shares the invitation where the device has a share menu, otherwise copies it. Returns what happened.
-export async function invite(code) {
-  const url = inviteLink(code)
-  try {
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ title: 'Last Man Standing', text: `Join my room: ${code}`, url })
-      return 'shared'
-    }
-    await navigator.clipboard.writeText(url)
-    return 'copied'
-  } catch (error) {
-    return error?.name === 'AbortError' ? 'cancelled' : 'failed'
-  }
-}
-
 // The code in an invitation's address, once.
 export function invitedTo() {
   const code = tidyCode(new URLSearchParams(window.location.search).get('room') ?? '')

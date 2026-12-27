@@ -1,8 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import { install, installWay, onInstallChange } from '../pwa/install.js'
 import { changeSettings, play, practise } from './actions.js'
+import { Dialog } from './Dialog.jsx'
 import { createRoom, invitedTo, joinRoom } from './online.js'
-import { ArenaChoice, Controls, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { ArenaChoice, Blood, Controls, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { ShareButton } from './ShareButton.jsx'
 import { useStore } from './store.js'
 import { Version } from './Version.jsx'
 
@@ -13,20 +15,8 @@ const BY_HAND = {
   mac: ['Open the File menu of Safari.', 'Choose "Add to Dock".', 'Click Add. The game is now in the Dock.'],
 }
 
-function Dialog({ title, onClose, children }) {
-  return (
-    <div className="screen overlay" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-      <div className="panel">
-        <h2>{title}</h2>
-        {children}
-        <div className="buttons"><button type="button" className="primary" autoFocus onClick={onClose}>Close</button></div>
-      </div>
-    </div>
-  )
-}
-
 export function Menu() {
-  const { name, bots, difficulty } = useStore((s) => s.settings)
+  const { name, bots } = useStore((s) => s.settings)
   const error = useStore((s) => s.error)
   const [code, setCode] = useState(invitation)
   const [dialog, setDialog] = useState(null) // 'settings' | 'controls' | 'install'
@@ -49,7 +39,7 @@ export function Menu() {
               onChange={(e) => changeSettings({ bots: Number(e.target.value) })} />
             <output htmlFor="bots">{bots}</output>
           </div>
-          <Difficulty value={difficulty} />
+          <Difficulty />
           <ArenaChoice />
           <div className="buttons">
             <button type="submit" className={invitation ? '' : 'primary'}>Play</button>
@@ -71,10 +61,11 @@ export function Menu() {
       <div className="buttons extra">
         <button type="button" onClick={() => setDialog('settings')}>Settings</button>
         <button type="button" onClick={() => setDialog('controls')}>Show controls</button>
+        <ShareButton label="Share the game" text="Play Last Man Standing with me" url={`${window.location.origin}/`} />
         {way && <button type="button" onClick={way === 'ask' ? install : () => setDialog('install')}>Install the app</button>}
       </div>
       <Version />
-      {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Dangers explain /><SoundSettings /></Dialog>}
+      {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Dangers explain /><Blood /><SoundSettings /></Dialog>}
       {dialog === 'controls' && <Dialog title="Controls" onClose={close}><Controls /></Dialog>}
       {dialog === 'install' && way in BY_HAND && (
         <Dialog title="Install the app" onClose={close}>
