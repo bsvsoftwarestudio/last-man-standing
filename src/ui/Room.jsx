@@ -4,6 +4,7 @@ import { changeSettings, showRoom } from './actions.js'
 import { Dialog } from './Dialog.jsx'
 import { ArenaChoice, Blood, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
 import { ShareButton } from './ShareButton.jsx'
+import { describeConnection } from './connection.js'
 import { changeArena, changeRules, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
 import { useStore } from './store.js'
 
@@ -26,7 +27,7 @@ export function Quality() {
     }
   }, [])
   if (!quality) return null
-  return <p className="quiet quality">Connection to the host: {quality.ms} ms, {quality.relay ? 'through the relay' : 'direct'}</p>
+  return <p className="quiet quality">Connection to the host: {describeConnection(quality)}</p>
 }
 
 export function Connecting() {

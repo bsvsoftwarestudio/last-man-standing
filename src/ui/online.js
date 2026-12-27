@@ -145,8 +145,13 @@ export function leaveRoom() {
   backToMenu()
 }
 
-// For those who joined: { ms, relay }, or null when it is not known.
-export const connectionQuality = async () => (await current?.link?.quality?.()) ?? null
+// For those who joined: { ms, relay, protocol, uneven, late }, or null when it is not known.
+// The last two only once a round has been played.
+export async function connectionQuality() {
+  const attempt = current
+  const quality = await attempt?.link?.quality?.()
+  return quality ? { ...quality, ...attempt.room?.connection?.() } : null
+}
 
 export const inviteLink = (code) => `${window.location.origin}/?room=${code}`
 

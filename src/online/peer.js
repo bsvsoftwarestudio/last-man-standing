@@ -1,7 +1,7 @@
 // Connects browsers directly to each other (WebRTC). PeerJS's free public service only introduces
 // them: the game itself does not pass through it. This is the only file that knows about PeerJS,
 // so another way of connecting needs just these two functions, returning Links (src/net/transport.js).
-import { connection } from './servers.js'
+import { findServers } from './servers.js'
 
 const PREFIX = 'last-man-standing-'
 const LETTERS = 'ABCDEFGHJKMNPQRTUVWXY346789' // nothing that looks like something else
@@ -9,7 +9,6 @@ const CODE_LENGTH = 5
 const BEAT = 2000
 const SILENCE = 15_000 // without a word for this long, the other side has gone
 const PATIENCE = 20_000
-const MAX_WAITING = 64_000 // bytes; beyond this, late updates are not worth sending
 
 export const tidyCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH)
 export const isCode = (code) => code.length === CODE_LENGTH
@@ -46,7 +45,7 @@ const loadPeer = async () => {
 }
 
 // The browser refuses wrong server settings only when a connection is made, where PeerJS hides the reason.
-function checkSettings() {
+function checkSettings(connection) {
   try {
     new RTCPeerConnection(connection).close()
   } catch (error) {
@@ -93,7 +92,9 @@ function createLink(conn, onGone = () => {}) {
   conn.on('error', () => {})
 
   link.send = (text) => { if (open) conn.send(text) }
-  link.sendFast = (bytes) => { if (open && fast.readyState === 'open' && fast.bufferedAmount < MAX_WAITING) fast.send(bytes) }
+  // When the connection is held up, messages wait here. Old ones would only delay the newest, which
+  // says it all, so leave out what comes while about two like it are still waiting.
+  link.sendFast = (bytes) => { if (open && fast.readyState === 'open' && fast.bufferedAmount <= bytes.length * 2) fast.send(bytes) }
   link.quality = async () => {
     try {
       const stats = await conn.peerConnection.getStats()
@@ -101,8 +102,10 @@ function createLink(conn, onGone = () => {}) {
       const pair = stats.get(all.find((s) => s.type === 'transport')?.selectedCandidatePairId) ??
         all.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded')
       if (pair?.currentRoundTripTime === undefined) return null
-      const relay = [pair.localCandidateId, pair.remoteCandidateId].some((id) => stats.get(id)?.candidateType === 'relay')
-      return { ms: Math.round(pair.currentRoundTripTime * 1000), relay }
+      const relays = [pair.localCandidateId, pair.remoteCandidateId].map((id) => stats.get(id)).filter((c) => c?.candidateType === 'relay')
+      // How this browser reaches its own relay. Over TCP, one lost packet holds up all that follow.
+      const protocol = relays.find((c) => c.relayProtocol)?.relayProtocol?.toUpperCase() ?? null
+      return { ms: Math.round(pair.currentRoundTripTime * 1000), relay: relays.length > 0, protocol }
     } catch {
       return null
     }
@@ -119,8 +122,8 @@ function createLink(conn, onGone = () => {}) {
 
 // Opens a room that others can find by its code. onLink is called for each new connection.
 export async function openRoom(onLink) {
-  const Peer = await loadPeer()
-  checkSettings()
+  const [Peer, connection] = await Promise.all([loadPeer(), findServers()])
+  checkSettings(connection)
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newCode()
     const peer = new Peer(PREFIX + code, { debug: 0, config: connection })
@@ -154,8 +157,8 @@ export async function openRoom(onLink) {
 
 // signal: an AbortSignal, for giving up early.
 export async function joinRoom(code, signal) {
-  const Peer = await loadPeer()
-  checkSettings()
+  const [Peer, connection] = await Promise.all([loadPeer(), findServers()])
+  checkSettings(connection)
   const peer = new Peer({ debug: 0, config: connection })
   try {
     const conn = await new Promise((resolve, reject) => {

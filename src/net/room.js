@@ -228,6 +228,8 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLe
   link.send(JSON.stringify({ t: 'hello', version, name }))
 
   return {
+    // How steady the connection has been in this round, or was in the last one.
+    connection: () => transport?.connection ?? null,
     leave() {
       ended = true
       transport?.close()

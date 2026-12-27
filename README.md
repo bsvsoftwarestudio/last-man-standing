@@ -68,7 +68,10 @@ To tell others about the game, choose "Share the game" on the menu. To play toge
 
 Good to know:
 - The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.
-- While you wait in a room, and on the "Menu" during a round, everybody but the host sees how good their connection is. Below 100 ms feels immediate. Through the relay it is slower, the more so the further away the relay is.
+- While you wait in a room, and on the "Menu" during a round, everybody but the host sees how good their connection is. Below 100 ms feels immediate. Through the relay it is slower, the more so the further away the relay is. Once a round is under way it also says how steady it is:
+  - "uneven": updates are being held up and then all arrive at once, as often happens on mobile data. The game hides this by showing the others slightly later.
+  - "late": the share of updates that still came too late. A few percent does not show.
+  - "(TCP)" after "relay": the network blocks the faster way (UDP), so expect more hiccups.
 - There is no pausing online. "Menu" only opens a menu over the round.
 - Browsers connect directly to each other, so players in a room can technically find out each other's internet address. Only share codes with people you know.
 - Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available.
@@ -87,6 +90,21 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 3. Build and deploy again. Every computer you deploy from needs this file.
 
 Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
+
+### A relay near every player (optional, not set up)
+ExpressTURN's free relay seems to be in Europe only, so players far from there take a long detour. [Cloudflare's relay](https://developers.cloudflare.com/realtime/turn/) connects each player to its nearest location. Its passwords last two days at most, so a small helper has to hand them out: `relay/worker.js`. The game is ready for it.
+
+**Check the cost first.** The first 1000 GB a month are free, then it is $0.05 per GB. See whether Cloudflare asks for a payment card, and whether you can set a limit, before you decide. The helper only answers pages on your own address, but somebody determined can get round that and use up your allowance.
+
+1. Create a Cloudflare account. Under Realtime > TURN Server, create a TURN key, and keep the ID and secret it shows.
+2. Under Workers, create a Worker, and replace its code with that of `relay/worker.js`.
+3. In the Worker's settings, add the secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`, and the variable `GAME_ORIGINS`: the game's addresses, such as `https://your-game.web.app,https://your-game.firebaseapp.com`.
+4. Add the Worker's address to `.env.local`, then build and deploy again:
+   ```
+   VITE_RELAY_URL=https://your-worker.your-name.workers.dev
+   ```
+
+Keep the ExpressTURN values: the game uses them when the helper does not answer within 3 seconds.
 
 ## Fall damage and arena hazards
 Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
