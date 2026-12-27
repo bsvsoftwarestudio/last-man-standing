@@ -1,7 +1,7 @@
 // The scenery behind each arena. It stays darker and duller than anything that matters in play,
 // so that players, bullets and items stand out against it.
 import { CONFIG } from '../config.js'
-import { across, bolt, disc, glow, gradient, grain, inside, line, polygon, rect, scatter, stroke } from './draw.js'
+import { across, bolt, disc, glow, gradient, grain, inside, line, polygon, rect, scatter, shade, stroke } from './draw.js'
 
 const { width: W, height: H } = CONFIG.world
 
@@ -137,56 +137,85 @@ function foundry(ctx) {
   darken(ctx, '8,11,22', 0.26, 0.62)
 }
 
-// Quiet on purpose: shop fronts behind glass, hardly brighter than the wall.
+// Warm stone and softly lit shops, in muted colours: bright enough to be a mall, plain enough to play in.
+const SHOPS = [ // sign and awning, and the light inside
+  ['#5f7f7e', '#c9b691'], ['#9d6f66', '#cab393'], ['#74836a', '#c6b894'], ['#7b6d83', '#c5b097'], ['#a5885a', '#cab794'],
+]
 function mall(ctx, geom) {
-  fill(ctx, ['#313743', '#282d37', '#20242d'])
-  grain(ctx, 0, 0, W, H, 0.22)
+  fill(ctx, ['#a39583', '#938472', '#837564'])
+  // Large wall tiles
+  for (let y = 0, row = 0; y < H; y += 60, row++) {
+    for (let x = row % 2 ? -60 : 0; x < W; x += 120) rect(ctx, `rgba(${scatter(x + y * 3) > 0.5 ? '255,244,225' : '60,40,25'},${scatter(x * 3 + y) * 0.05})`, x + 1, y + 1, 118, 58)
+    rect(ctx, 'rgba(70,50,35,0.10)', 0, y, W, 1)
+  }
+  // Round columns with a brass ring
   for (let x = 40; x < W; x += 320) {
-    rect(ctx, 'rgba(0,0,0,0.16)', x + 8, 0, 40, H)
-    rect(ctx, across(ctx, x, x + 40, ['#2b303b', '#3d434f', '#2a2f39']), x, 0, 40, H)
+    rect(ctx, 'rgba(50,32,20,0.16)', x + 12, 0, 44, H)
+    rect(ctx, across(ctx, x, x + 44, ['#887966', '#c0b29d', '#b1a28d', '#7d6e5c']), x, 0, 44, H)
+    for (let y = 150; y < H; y += 180) rect(ctx, across(ctx, x, x + 44, ['#7a6238', '#c9ab6c', '#75592f']), x - 1, y, 46, 4)
   }
   const floors = geom.solids.filter((s) => s.type === 'platform' && s.w >= 150)
   floors.forEach((floor, n) => {
-    const count = Math.max(1, Math.round(floor.w / 175))
+    const count = Math.max(1, Math.round(floor.w / 185))
     const width = floor.w / count
     for (let i = 0; i < count; i++) {
-      const [x, y, w, h] = [floor.x + i * width + 16, floor.y - 122, width - 32, 116]
+      const [x, y, w, h] = [floor.x + i * width + 14, floor.y - 128, width - 28, 122]
       const kind = Math.floor(scatter(n * 7 + i * 3) * 4)
-      const tint = ['150,185,225', '205,180,150', '170,200,185', '190,175,205'][kind]
-      rect(ctx, 'rgba(8,10,15,0.5)', x - 4, y - 4, w + 8, h + 8, 2)
-      rect(ctx, `rgba(${tint},0.10)`, x, y, w, 20)
-      rect(ctx, `rgba(${tint},0.42)`, x + w / 2 - 26, y + 7, 52, 6, 3) // the sign
-      rect(ctx, gradient(ctx, y + 22, y + h, [`rgba(${tint},0.17)`, `rgba(${tint},0.05)`]), x, y + 22, w, h - 22)
-      inside(ctx, [[x, y + 22], [x + w, y + 22], [x + w, y + h], [x, y + h]], () => {
-        const dim = 'rgba(12,15,21,0.42)'
+      const [color, light] = SHOPS[(n * 2 + i * 3) % SHOPS.length]
+      rect(ctx, 'rgba(50,32,20,0.25)', x - 2, y + 1, w + 10, h + 5, 2)
+      rect(ctx, '#d0c3ae', x - 5, y - 5, w + 10, h + 11, 2) // the stone surround
+      rect(ctx, color, x, y, w, 21)
+      rect(ctx, 'rgba(255,255,255,0.12)', x, y, w, 1.5)
+      // Raised letters, too small to read
+      const letters = 5 + Math.floor(scatter(n + i * 5) * 4)
+      for (let k = 0; k < letters; k++) rect(ctx, '#efe4cd', x + w / 2 + (k - letters / 2) * 8, y + 7, 3 + scatter(k * 3 + n + i) * 3, 7, 1)
+      rect(ctx, gradient(ctx, y + 21, y + h, [light, '#a8926f']), x, y + 21, w, h - 21)
+      inside(ctx, [[x, y + 21], [x + w, y + 21], [x + w, y + h], [x, y + h]], () => {
+        const tones = ['#8a7a62', '#7d8479', '#957468', '#847a8a']
+        const tone = (k) => tones[Math.floor(scatter(k + n) * tones.length)]
         if (kind === 0) { // clothes on dummies
-          for (let k = x + 24; k < x + w - 14; k += 34) {
-            disc(ctx, k, y + 46, 5, dim)
-            polygon(ctx, dim, [[k - 9, y + 55], [k + 9, y + 55], [k + 6, y + 80], [k + 9, y + 104], [k - 9, y + 104], [k - 6, y + 80]])
-            rect(ctx, dim, k - 1.5, y + 100, 3, 16)
+          for (let k = x + 24; k < x + w - 14; k += 36) {
+            disc(ctx, k, y + 50, 5, '#8f7f68')
+            polygon(ctx, tone(k), [[k - 9, y + 58], [k + 9, y + 58], [k + 6, y + 80], [k + 10, y + 105], [k - 10, y + 105], [k - 6, y + 80]])
+            rect(ctx, '#8f7f68', k - 1.5, y + 105, 3, 14)
           }
         } else if (kind === 1) { // shelves
           for (let row = 0; row < 3; row++) {
-            rect(ctx, dim, x + 8, y + 52 + row * 24, w - 16, 3)
-            for (let k = x + 14; k < x + w - 16; k += 13) rect(ctx, dim, k, y + 52 + row * 24 - 6 - scatter(k + row) * 9, 8, 6 + scatter(k + row) * 9, 1)
+            for (let k = x + 12; k < x + w - 14; k += 13) {
+              const tall = 7 + scatter(k + row) * 9
+              rect(ctx, tone(k + row * 5), k, y + 60 + row * 24 - tall, 9, tall, 1)
+            }
+            rect(ctx, '#8a7355', x + 6, y + 60 + row * 24, w - 12, 3)
           }
         } else if (kind === 2) { // a café
-          for (let k = x + 30; k < x + w - 20; k += 52) {
-            rect(ctx, dim, k - 14, y + 84, 28, 3)
-            rect(ctx, dim, k - 1.5, y + 86, 3, 30)
-            stroke(ctx, dim, 1.4, [[k, y + 22], [k, y + 40]])
-            polygon(ctx, dim, [[k - 9, y + 48], [k - 4, y + 40], [k + 4, y + 40], [k + 9, y + 48]])
+          for (let k = x + 28; k < x + w - 18; k += 50) {
+            stroke(ctx, '#7d6a50', 1.4, [[k, y + 30], [k, y + 45]])
+            polygon(ctx, color, [[k - 9, y + 53], [k - 4, y + 45], [k + 4, y + 45], [k + 9, y + 53]])
+            rect(ctx, '#7d6a50', k - 14, y + 90, 28, 3, 1)
+            rect(ctx, '#7d6a50', k - 1.5, y + 92, 3, 30)
           }
-        } else { // shutters down
-          for (let k = y + 26; k < y + h; k += 6) rect(ctx, 'rgba(12,15,21,0.3)', x, k, w, 2)
+        } else { // sofas and pictures
+          for (let k = x + 34; k < x + w - 26; k += 76) {
+            rect(ctx, '#8a7355', k - 15, y + 48, 30, 20, 1)
+            rect(ctx, tone(k), k - 13, y + 50, 26, 16)
+            rect(ctx, tone(k + 3), k - 25, y + 90, 50, 16, 5)
+            rect(ctx, tone(k + 3), k - 29, y + 98, 58, 14, 4)
+          }
         }
-        polygon(ctx, 'rgba(255,255,255,0.035)', [[x + w * 0.2, y], [x + w * 0.45, y], [x + w * 0.2, y + h], [x - w * 0.05, y + h]])
+        for (const [at, wide] of [[0.2, 0.2], [0.68, 0.1]]) polygon(ctx, 'rgba(255,255,255,0.10)', [[x + w * at, y], [x + w * (at + wide), y], [x + w * at - 20, y + h], [x + w * (at - wide) - 20, y + h]])
       })
-      rect(ctx, 'rgba(180,195,220,0.16)', x, y + 20, w, 2)
-      rect(ctx, 'rgba(180,195,220,0.13)', x + w * 0.62, y + 22, 1.5, h - 22)
+      if (kind === 2) { // an awning
+        for (let k = 0, stripe = w / 12; k < 12; k++) {
+          const tint = k % 2 ? '#d9ccb6' : color
+          polygon(ctx, gradient(ctx, y + 21, y + 38, [tint, shade(tint, -0.14)]), [[x + k * stripe, y + 21], [x + (k + 1) * stripe, y + 21], [x + (k + 1) * stripe, y + 35], [x + (k + 0.5) * stripe, y + 39], [x + k * stripe, y + 35]])
+        }
+      }
+      rect(ctx, '#b39a69', x + w * 0.62, y + 40, 1.6, h - 40)
+      rect(ctx, '#b39a69', x, y + h - 3, w, 3)
     }
   })
-  darken(ctx, '12,14,20', 0.12, 0.42)
+  // Everything steps back behind a warm shade.
+  darken(ctx, '46,34,30', 0.36, 0.52)
 }
 
 function park(ctx) {

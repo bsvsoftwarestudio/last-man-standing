@@ -34,7 +34,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They stand at the very end of a floor. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
 - One-way lifts: a `lift` block with `cars` above 1. They only go up. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
-- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are off by default.
+- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are on by default for players (`DEFAULT_SETTINGS` in `store.js`), and off for a state made without them.
 - Falls: `CONFIG.fall`, measured from `player.highest`. Links in the route graph have a `height`, and `findRoute` avoids harmful falls when given the bot's health.
 - Hazards: `hazard` blocks, `src/sim/hazards.js`. They depend only on `state.tick`, and warn before they strike. Each theme draws its own in `src/game/hazardArt.js`. The validator checks them, but routes ignore them.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
@@ -42,6 +42,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
 
 - All art is drawn in code on canvases, once, and kept as textures: `characterArt.js`, `gunArt.js`, `itemArt.js`, `arenaArt.js`, with shared helpers in `draw.js`. No `ctx.filter`: Safari has none. `SHARP` and `DETAIL` in `view.js` say how finely, so give images their size through `part()` or a scale, never by their pixels.
+- The icons come from `scripts/icon.svg`; `npm run icons` needs an installed Edge or Chrome. It opens the browser as a guest: otherwise a page with the owner's e-mail address can end up in the picture.
+- `makeFinder` in `ArenaScene.js` shows players where they are at the start of a round.
 - Soldiers have no arms in their body frames: arms and gun are a second sprite on top. Their art must match `player.height`, `legHeight` and the bullet heights in the config.
 - `src/game/effects.js` holds what only pleases the eye, blood included. It may use `Math.random`. Blood is each player's own setting (`none` by default), never one of the room's `rules`.
 

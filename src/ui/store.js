@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from 'react'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: false, hazards: false, blood: 'none' }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, blood: 'none' }
 
-function loadSettings() {
+export function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}
     const s = { ...DEFAULT_SETTINGS }
@@ -17,9 +17,9 @@ function loadSettings() {
     if (saved.volume >= 0 && saved.volume <= 1) s.volume = saved.volume
     s.muted = saved.muted === true
     s.wide = saved.wide === true
-    s.hazards = saved.hazards === true
+    if (typeof saved.hazards === 'boolean') s.hazards = saved.hazards
     if (['none', 'some', 'lots'].includes(saved.blood)) s.blood = saved.blood
-    s.fallDamage = saved.fallDamage === true
+    if (typeof saved.fallDamage === 'boolean') s.fallDamage = saved.fallDamage
     return s
   } catch {
     return { ...DEFAULT_SETTINGS }

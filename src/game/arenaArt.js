@@ -36,6 +36,7 @@ function drawLamps(ctx, p, { slopes, shafts, doors, hazards }, look) {
 function drawShaft(ctx, { x, y, w, travel, loop }, look) {
   const [top, foot] = [y - 54, y + travel]
   const [dark, light, deep] = look.steel
+  if (look.glass) return drawGlassShaft(ctx, { x, y, w, top, foot, loop }, look)
   // A recess with latticework at the back
   rect(ctx, across(ctx, x, x + w, ['rgba(4,6,12,0.82)', 'rgba(10,14,24,0.55)', 'rgba(4,6,12,0.82)']), x + 1, top, w - 2, foot - top)
   inside(ctx, [[x + 8, top], [x + w - 8, top], [x + w - 8, foot], [x + 8, foot]], () => {
@@ -74,6 +75,25 @@ function drawShaft(ctx, { x, y, w, travel, loop }, look) {
   disc(ctx, x + w / 2, top + 13, 8.6, dark)
   disc(ctx, x + w / 2, top + 13, 5.6, light)
   bolt(ctx, x + w / 2, top + 13, 2, deep)
+}
+
+// Panes in brass frames, as in a mall.
+function drawGlassShaft(ctx, { x, y, w, top, foot, loop }, { steel: [dark, light, deep] }) {
+  rect(ctx, 'rgba(36,58,62,0.62)', x, top, w, foot - top)
+  rect(ctx, across(ctx, x, x + w, ['rgba(190,235,235,0.22)', 'rgba(190,235,235,0.04)', 'rgba(190,235,235,0.16)']), x, top, w, foot - top)
+  for (let at = y; at <= foot; at += 90) {
+    const end = Math.min(foot, at + 90)
+    if (end - at > 40) polygon(ctx, 'rgba(255,255,255,0.09)', [[x + w * 0.55, at], [x + w * 0.8, at], [x + w * 0.45, end], [x + w * 0.2, end]])
+    rect(ctx, gradient(ctx, at - 2, at + 2, [light, deep]), x, at - 2, w, 3)
+  }
+  for (const post of [x, x + w - 5]) rect(ctx, across(ctx, post, post + 5, [deep, light, dark]), post, top, 5, foot - top)
+  if (loop) {
+    // Arrows show that it only goes up.
+    const mid = x + w / 2
+    for (let at = y + 45; at < foot - 20; at += 90) stroke(ctx, 'rgba(255,240,205,0.5)', 3.4, [[mid - 8, at + 4], [mid, at - 4], [mid + 8, at + 4]])
+  }
+  rect(ctx, 'rgba(40,25,15,0.5)', x - 2, top - 2, w + 4, 14, 3)
+  rect(ctx, gradient(ctx, top - 1, top + 10, ['#f4ecdd', '#b9a98f']), x - 1, top - 1, w + 2, 11, 2.5)
 }
 
 // Where the ends of a slope are, and how to get from one step to the next.
@@ -234,7 +254,8 @@ export function drawLift(ctx, w, theme) {
   rect(ctx, '#0a0c12', x - 0.5, y + FRONT, w + 1, 13, 1.5)
   inside(ctx, [[x, y + FRONT + 0.4], [x + w, y + FRONT + 0.4], [x + w, y + 16], [x, y + 16]], () => {
     rect(ctx, gradient(ctx, y + 4, y + 16, [shade(look.lift, 0.25), look.lift, shade(look.lift, -0.4)]), x, y + 4, w, 13)
-    for (let i = x - 10; i < x + w; i += 15) polygon(ctx, 'rgba(18,16,16,0.82)', [[i, y + 16], [i + 8, y + 4], [i + 15, y + 4], [i + 7, y + 16]])
+    if (look.glass) rect(ctx, gradient(ctx, y + 9, y + 12, ['#ecd193', '#a37f3f']), x, y + 9, w, 2.6)
+    else for (let i = x - 10; i < x + w; i += 15) polygon(ctx, 'rgba(18,16,16,0.82)', [[i, y + 16], [i + 8, y + 4], [i + 15, y + 4], [i + 7, y + 16]])
     grain(ctx, x, y, w, 18, 0.8)
   })
   rect(ctx, 'rgba(0,0,0,0.35)', x, y + 13.6, w, 2.4)
@@ -244,9 +265,22 @@ export function drawLift(ctx, w, theme) {
   }
 }
 
+// Tinted glass in a brass frame, dark enough to see at once that it is shut.
+function drawGlassDoor(ctx, w, h, color, dark, light) {
+  rect(ctx, '#2a211a', 0, 0, w, h)
+  rect(ctx, across(ctx, 0, w, [light, dark]), 0.8, 0, w - 1.6, h - 1)
+  for (const [y, tall] of [[8, h - 62], [h - 48, 40]]) {
+    rect(ctx, '#1d3b3e', 2.6, y, w - 5.2, tall, 1)
+    rect(ctx, gradient(ctx, y, y + tall, [shade(color, 0.3), color, shade(color, -0.25)]), 3.2, y + 0.6, w - 6.4, tall - 1.2, 0.8)
+    for (let at = y + 8; at < y + tall - 12; at += 32) stroke(ctx, 'rgba(255,255,255,0.45)', 1, [[4.4, at + 9], [w - 4.4, at]])
+  }
+  rect(ctx, '#fff4d8', w / 2 - 0.9, h - 40, 1.8, 13, 0.9)
+}
+
 export function drawDoor(ctx, h, theme) {
   const w = CONFIG.door.width
-  const color = LOOKS[theme].door
+  const { door: color, glass, steel: [dark, light] } = LOOKS[theme]
+  if (glass) return drawGlassDoor(ctx, w, h, color, dark, light)
   rect(ctx, '#0b0c10', 0, 0, w, h)
   rect(ctx, across(ctx, 0, w, [shade(color, 0.35), color, shade(color, -0.45)]), 0.8, 0, w - 1.6, h - 1)
   // Panels pressed into it, a window at eye height, and a striped foot

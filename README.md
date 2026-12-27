@@ -20,7 +20,7 @@ Open the address it prints. The "Network" address works from other devices on th
 | `npm run preview` | Try the production build locally |
 | `npm test` | Run all tests once |
 | `npm run lint` | Check the code for common mistakes |
-| `npm run icons` | Redraw the app icons |
+| `npm run icons` | Redraw the app icons from `scripts/icon.svg` (needs Edge or Chrome) |
 | `npm run deploy` | Test, build, then deploy to Firebase Hosting |
 
 ## Controls
@@ -89,7 +89,7 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
 
 ## Fall damage and arena hazards
-Both are off at first. Turn them on under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
+Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
 - **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave and loose bricks in High Rise. The place lights up red for just over a second before it strikes.
 

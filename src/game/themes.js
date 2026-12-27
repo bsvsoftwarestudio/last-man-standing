@@ -1,5 +1,5 @@
 // What each theme is made of. A theme only changes looks.
-// floor, ground: draw a platform. box: a crate or whatever it turns into. lamp: a light under a floor.
+// glass: panes instead of bare steel. floor, ground: draw a platform. box: a crate or whatever it turns into. lamp: a light under a floor.
 import { BACKDROPS } from './backdrops.js'
 import { BACK, bolt, disc, FRONT, glow, gradient, grain, inside, polygon, rect, scatter, shade, stroke, topSurface } from './draw.js'
 
@@ -186,28 +186,28 @@ export const LOOKS = {
   },
   mall: {
     backdrop: BACKDROPS.mall,
-    // Pale stone with a dark fascia: plain, so that people stand out.
+    // Cream marble with a brass line along the front
     floor(ctx, p) {
-      topSurface(ctx, p, ['#8d94a2', '#cfd4dd'])
+      topSurface(ctx, p, ['#c9bda8', '#f1e9da'])
       const f = front(p)
-      rect(ctx, gradient(ctx, f.y, f.y + 6, ['#a9afbb', '#7e8593']), f.x, f.y, f.w, 6)
-      rect(ctx, gradient(ctx, f.y + 6, f.y + f.h, ['#4a505d', '#333843']), f.x, f.y + 6, f.w, f.h - 6)
-      rect(ctx, 'rgba(0,0,0,0.35)', f.x, f.y + 6, f.w, 1.2)
-      rect(ctx, 'rgba(214,190,140,0.55)', f.x, f.y + f.h - 2.4, f.w, 1.2)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#dccfb9', '#b3a48c', '#8b7c67']), f.x, f.y, f.w, f.h)
+      rect(ctx, gradient(ctx, f.y + 6, f.y + 9, ['#ecd193', '#a37f3f']), f.x, f.y + 6, f.w, 2.6)
+      rect(ctx, 'rgba(60,40,25,0.3)', f.x, f.y + 8.6, f.w, 1)
       for (let x = f.x + 90; x < f.x + f.w - 20; x += 90) {
-        rect(ctx, 'rgba(0,0,0,0.25)', x, f.y, 1, f.h)
-        stroke(ctx, 'rgba(60,66,80,0.3)', 0.9, [[x, p.y - BACK], [x + (x < p.x + p.w / 2 ? -1 : 1), p.y + FRONT]])
+        rect(ctx, 'rgba(80,60,40,0.3)', x, f.y, 1, f.h)
+        stroke(ctx, 'rgba(120,98,72,0.4)', 0.9, [[x, p.y - BACK], [x + (x < p.x + p.w / 2 ? -1 : 1), p.y + FRONT]])
       }
-      lip(ctx, p, '#eceff4')
+      grain(ctx, f.x, f.y, f.w, f.h, 0.25)
+      lip(ctx, p, '#fffaf0')
     },
     ground(ctx, p) {
-      topSurface(ctx, p, ['#868d9b', '#c3c8d2'])
+      topSurface(ctx, p, ['#c0b39d', '#eae0cf'])
       const f = front(p)
-      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#565d6b', '#282c36']), f.x, f.y, f.w, f.h)
-      for (let x = f.x + 80; x < f.x + f.w; x += 80) rect(ctx, 'rgba(0,0,0,0.28)', x, f.y, 1.4, f.h)
-      rect(ctx, 'rgba(0,0,0,0.28)', f.x, f.y + 22, f.w, 1.4)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#b8a88f', '#7b6c59', '#584b3e']), f.x, f.y, f.w, f.h)
+      rect(ctx, gradient(ctx, f.y + 8, f.y + 11, ['#ecd193', '#a37f3f']), f.x, f.y + 8, f.w, 3)
+      for (let x = f.x + 80; x < f.x + f.w; x += 80) rect(ctx, 'rgba(50,34,20,0.3)', x, f.y, 1.4, f.h)
       grain(ctx, f.x, f.y, f.w, f.h, 0.4)
-      lip(ctx, p, '#e2e6ee')
+      lip(ctx, p, '#fffaf0')
     },
     // Low ones are benches of stone and wood, tall ones planters.
     box(ctx, b) {
@@ -222,26 +222,27 @@ export const LOOKS = {
         topSurface(ctx, b, ['#7d6245', '#b8946a'], 2)
         for (const dy of [-3.6, 0]) stroke(ctx, 'rgba(50,30,12,0.5)', 0.8, [[b.x + 2, b.y + dy], [b.x + b.w - 2, b.y + dy]])
       }
-      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#8f95a1', '#565c69']), f.x, f.y, f.w, f.h, 1.5)
-      rect(ctx, gradient(ctx, f.y, f.y + 5, ['#c0c5ce', '#969ca8']), f.x - 1, f.y - 1, f.w + 2, 5, 1.5)
+      rect(ctx, gradient(ctx, f.y, f.y + f.h, ['#d6cab5', '#8f816c']), f.x, f.y, f.w, f.h, 1.5)
+      rect(ctx, gradient(ctx, f.y, f.y + 5, ['#f2eadb', '#c9bca6']), f.x - 1, f.y - 1, f.w + 2, 5, 1.5)
       rect(ctx, 'rgba(0,0,0,0.3)', f.x, f.y + 4.4, f.w, 1.2)
       rect(ctx, 'rgba(255,255,255,0.09)', f.x + 6, f.y + 9, f.w - 12, Math.max(2, f.h - 15), 2)
       grain(ctx, f.x, f.y, f.w, f.h, 0.6)
     },
     lamp(ctx, x, y) {
       const g = ctx.createLinearGradient(0, y, 0, y + 130)
-      g.addColorStop(0, 'rgba(235,240,255,0.13)')
-      g.addColorStop(1, 'rgba(235,240,255,0)')
+      g.addColorStop(0, 'rgba(255,236,200,0.22)')
+      g.addColorStop(1, 'rgba(255,236,200,0)')
       polygon(ctx, g, [[x - 12, y], [x + 12, y], [x + 56, y + 130], [x - 56, y + 130]])
-      rect(ctx, '#20242c', x - 14, y - 1, 28, 3, 1)
-      rect(ctx, '#f4f6ff', x - 11, y + 0.8, 22, 1.8, 0.9)
+      rect(ctx, '#a88a50', x - 14, y - 1, 28, 3, 1)
+      rect(ctx, '#fff8e6', x - 11, y + 0.8, 22, 1.8, 0.9)
     },
-    stairs: { tread: ['#8f95a2', '#d2d6de'], side: ['#6e7583', '#3c424e'], edge: '#f0f2f6', rail: '#a9b2c0' },
-    escalator: { side: ['#6a7180', '#343944'], glass: '200,220,245', rail: '#1e2127' },
-    steel: ['#525965', '#9aa2b0', '#363b46'],
-    lift: '#9fb0c6',
-    door: '#5e7288',
-    around: { earth: '#2c313b', dark: '#1d2028', wall: '#3a404c', edge: '#a2a9b7' },
+    stairs: { tread: ['#c4b69e', '#f1e8d8'], side: ['#cbbda6', '#85765f'], edge: '#fffaf0', rail: '#cfa757' },
+    escalator: { side: ['#d3c7b3', '#8d7f6b'], glass: '205,235,235', rail: '#3a3330' },
+    steel: ['#a98d58', '#e6cd93', '#77603a'], // brass
+    glass: true, // lifts in glass shafts, and glass doors
+    lift: '#e6dac4',
+    door: '#4f8f92',
+    around: { earth: '#5b4e41', dark: '#3a3129', wall: '#7b6d5c', edge: '#d9b871' },
   },
   park: {
     backdrop: BACKDROPS.park,
