@@ -20,7 +20,7 @@ Open the address it prints. The "Network" address works from other devices on th
 | `npm run preview` | Try the production build locally |
 | `npm test` | Run all tests once |
 | `npm run lint` | Check the code for common mistakes |
-| `npm run icons` | Redraw the app icons |
+| `npm run icons` | Redraw the app icons from `scripts/icon.svg` (needs Edge or Chrome) |
 | `npm run deploy` | Test, build, then deploy to Firebase Hosting |
 
 ## Controls

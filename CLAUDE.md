@@ -42,6 +42,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
 
 - All art is drawn in code on canvases, once, and kept as textures: `characterArt.js`, `gunArt.js`, `itemArt.js`, `arenaArt.js`, with shared helpers in `draw.js`. No `ctx.filter`: Safari has none. `SHARP` and `DETAIL` in `view.js` say how finely, so give images their size through `part()` or a scale, never by their pixels.
+- The icons come from `scripts/icon.svg`; `npm run icons` needs an installed Edge or Chrome. It opens the browser as a guest: otherwise a page with the owner's e-mail address can end up in the picture.
+- `makeFinder` in `ArenaScene.js` shows players where they are at the start of a round.
 - Soldiers have no arms in their body frames: arms and gun are a second sprite on top. Their art must match `player.height`, `legHeight` and the bullet heights in the config.
 - `src/game/effects.js` holds what only pleases the eye, blood included. It may use `Math.random`. Blood is each player's own setting (`none` by default), never one of the room's `rules`.
 

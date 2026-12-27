@@ -15,15 +15,18 @@ import { drawEarth, drawWall } from './themes.js'
 import { DETAIL, frameArena, MARGIN, SHARP, view } from './view.js'
 
 const { width: W, height: H } = CONFIG.world
-const DEPTH = { arena: 0, steps: 1, stain: 1.5, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10 }
+const DEPTH = { arena: 0, steps: 1, stain: 1.5, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10, finder: 11 }
 
 const ITEMS = {
   ammo: { image: 'ammo', color: '#a6f08a', text: (n) => `+${n}` },
   health: { image: 'health', color: '#ffffff', text: (n) => `+${n} health` },
-  grenade: { image: 'grenadeBox', color: '#ffd866', text: (n) => `+${n} grenade${n === 1 ? '' : 's'}` },
+  grenade: { image: 'grenadeBox', color: '#ffd866', text: (n) => `+${n} grenade${n === 1 ? '' : 's'}`, label: 'GRENADES' },
   machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!', label: 'MACHINE GUN' },
   shotgun: { image: 'shotgun', color: '#ff7a5c', text: () => 'Shotgun!', label: 'SHOTGUN' },
 }
+
+// Showing players where they are: steps after the start until it is gone, and until the arena is fully lit.
+const FINDER = { lasts: 150, dimFor: 40 }
 
 const PORTAL_COLORS = [0xa77bff, 0x35e0c8, 0xff9a4a, 0x5fa8ff, 0xff6fae, 0xc6e84f, 0xffd84a, 0xff6b5c] // by pair
 
@@ -72,6 +75,7 @@ export class ArenaScene extends Phaser.Scene {
     this.pickups = new Map()
     this.grenades = new Map()
     this.effects = createEffects(this, this.geom, { blood: this.blood, depth: DEPTH })
+    this.findMe = this.makeFinder()
     this.draw(0)
   }
 
@@ -159,6 +163,52 @@ export class ArenaScene extends Phaser.Scene {
     for (const p of this.session.state.players) createCharacterTexture(this, `player${p.color}`, p.color)
   }
 
+  // At the start of a round: the arena dims around this player, with a ring and an arrow.
+  // Returns what draws it, at (x, y) with `top` above the name, until it is over.
+  makeFinder() {
+    const { state, transport } = this.session
+    const you = state.players.find((p) => p.id === transport.playerId)
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!this.textures.exists('dim')) {
+      // Large enough to cover the arena from wherever the hole in it is
+      this.canvas('dim', W * 2, H * 2, 0.25, (c) => {
+        const g = c.createRadialGradient(W, H, 55, W, H, 190)
+        g.addColorStop(0, 'rgba(6,9,18,0)')
+        g.addColorStop(1, 'rgba(6,9,18,0.72)')
+        c.fillStyle = g
+        c.fillRect(0, 0, W * 2, H * 2)
+      })
+    }
+    const tint = Phaser.Display.Color.HexStringToColor(you.color).color
+    const dim = this.add.image(0, 0, 'dim').setScale(4).setDepth(DEPTH.finder)
+    const ring = this.add.graphics().setDepth(DEPTH.finder)
+    const arrow = this.add.graphics().setDepth(DEPTH.finder)
+    arrow.fillStyle(0x0b1020).fillTriangle(-21, -29, 21, -29, 0, 3).fillStyle(tint).fillTriangle(-15, -26, 15, -26, 0, -3)
+    const word = this.add.text(0, 0, 'YOU', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#0b1020', strokeThickness: 7,
+    }).setOrigin(0.5, 1).setResolution(2).setDepth(DEPTH.finder)
+    const parts = [dim, ring, arrow, word]
+    return (x, y, top, time) => {
+      const since = time - state.startTick
+      if (since > FINDER.lasts || !you.alive) {
+        for (const part of parts) part.destroy()
+        this.findMe = null
+        return
+      }
+      const fade = Math.min(1, (FINDER.lasts - since) / 30)
+      dim.setPosition(x, y - 24).setAlpha(Math.max(0, Math.min(1, 1 - since / FINDER.dimFor)))
+      const beat = calm ? 0.5 : (((time % 50) + 50) % 50) / 50
+      ring.clear().setPosition(x, y - 24)
+      ring.lineStyle(4, 0xffffff, 0.95 * fade).strokeCircle(0, 0, 46)
+      ring.lineStyle(5, tint, beat * fade).strokeCircle(0, 0, 46 + (1 - beat) * 70) // closes in, again and again
+      const bounce = calm ? 0 : Math.abs(Math.sin(time / 9)) * 9
+      // Under the player when there is no room above
+      const below = top < 90
+      arrow.setPosition(x, below ? y + 34 + bounce : top - 4 - bounce).setScale(1, below ? -1 : 1).setAlpha(fade)
+      word.setPosition(Math.max(40, Math.min(W - 40, x)), below ? y + 104 + bounce : top - 34 - bounce).setAlpha(fade)
+    }
+  }
+
   makePlayer(p) {
     const you = p.id === this.session.transport.playerId
     const label = this.add.text(0, 0, p.name, {
@@ -174,7 +224,7 @@ export class ArenaScene extends Phaser.Scene {
       label,
       barBack: this.add.rectangle(0, 0, 30, 5, 0x0b1020, 0.85).setDepth(DEPTH.label),
       bar: this.add.rectangle(0, 0, 28, 3, 0x5be37d).setOrigin(0, 0.5).setDepth(DEPTH.label),
-      marker: you ? this.add.triangle(0, 0, 0, 0, 12, 0, 6, 7, 0xffffff).setDepth(DEPTH.label) : null,
+      marker: you ? this.add.triangle(0, 0, 0, 0, 16, 0, 8, 10, 0xffffff).setStrokeStyle(2, 0x0b1020).setDepth(DEPTH.label) : null,
       stride: 0,
     }
   }
@@ -280,7 +330,8 @@ export class ArenaScene extends Phaser.Scene {
     view.bar.setPosition(x - 14, top)
     view.bar.width = (28 * p.health) / CONFIG.health.start
     view.bar.setFillStyle(p.health > 60 ? 0x5be37d : p.health > 30 ? 0xffc145 : 0xff5050)
-    view.marker?.setPosition(x, top - (view.touch ? 34 : 27) + Math.sin(time / 12) * 2)
+    view.marker?.setPosition(x, top - 31 + Math.sin(time / 12) * 2).setVisible(!this.findMe)
+    if (view.marker) this.findMe?.(x, y, top - 24, time)
   }
 
   groundBelow(x, y) {
@@ -320,15 +371,15 @@ export class ArenaScene extends Phaser.Scene {
 
   drawPickups(state, time) {
     this.sync(this.pickups, state.pickups,
-      (p) => (ITEMS[p.kind].label ? this.makeGunItem(ITEMS[p.kind]) : this.part(0, 0, ITEMS[p.kind].image).setOrigin(0.5, 1).setDepth(DEPTH.ammo)),
+      (p) => (ITEMS[p.kind].label ? this.makeNamedItem(ITEMS[p.kind]) : this.part(0, 0, ITEMS[p.kind].image).setOrigin(0.5, 1).setDepth(DEPTH.ammo)),
       (view, p) => {
         view.setPosition(p.x, p.y - 4 + Math.sin(time / 14) * 3)
         view.getByName?.('glow').setAlpha(0.55 + Math.sin(time / 9) * 0.3).setScale(1 + Math.sin(time / 9) * 0.12)
       })
   }
 
-  // Guns are worth crossing the arena for, so they are large, lit up and named.
-  makeGunItem({ image, color, label }) {
+  // Guns and grenades are worth crossing the arena for, so they are large, lit up and named.
+  makeNamedItem({ image, color, label }) {
     const tint = Phaser.Display.Color.HexStringToColor(color).color
     return this.add.container(0, 0, [
       this.add.image(0, -16, 'glow').setTint(tint).setName('glow'),

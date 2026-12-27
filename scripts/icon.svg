@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="44%" r="72%"><stop offset="0" stop-color="#ffc45c"/><stop offset=".38" stop-color="#f07a35"/><stop offset=".72" stop-color="#8c2d45"/><stop offset="1" stop-color="#241737"/></radialGradient>
+    <linearGradient id="helmet" x1=".2" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#ff8d7c"/><stop offset=".4" stop-color="#e63b3b"/><stop offset="1" stop-color="#8b1426"/></linearGradient>
+    <linearGradient id="brim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d93336"/><stop offset="1" stop-color="#6d0f20"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0b88c"/><stop offset=".55" stop-color="#d99263"/><stop offset="1" stop-color="#a05c3b"/></linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#d8fbff"/><stop offset=".35" stop-color="#4fc3ea"/><stop offset="1" stop-color="#123f78"/></linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a9a5b"/><stop offset="1" stop-color="#3f4a2a"/></linearGradient>
+    <linearGradient id="vest" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d5637"/><stop offset="1" stop-color="#20261a"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8793a6"/><stop offset=".4" stop-color="#3c4452"/><stop offset="1" stop-color="#14181f"/></linearGradient>
+  </defs>
+  <g id="back">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <g fill="#ffe09a" opacity=".2">
+      <path d="M256 236-60-40H70zM256 236 150-60h90zM256 236 320-60h100zM256 236 470-60h120zM256 236 590 60v110zM256 236 590 290v120zM256 236-80 90v100zM256 236-80 300v110z"/>
+    </g>
+  </g>
+  <g id="art" stroke-linejoin="round" stroke-linecap="round">
+    <!-- a sight around the head -->
+    <g fill="none" stroke="#fff3cf">
+      <circle cx="256" cy="222" r="196" stroke-width="11" opacity=".9"/>
+      <path d="M256 6v52M40 222h50M422 222h50" stroke-width="15"/>
+    </g>
+    <!-- rifle over the shoulder -->
+    <g transform="rotate(24 420 300)" stroke="#0d0f14" stroke-width="9">
+      <rect x="409" y="60" width="17" height="120" rx="4" fill="url(#steel)"/>
+      <rect x="402" y="46" width="31" height="36" rx="6" fill="url(#steel)"/>
+      <rect x="396" y="160" width="42" height="112" rx="9" fill="url(#steel)"/>
+      <path d="M417 176v78" stroke="#07090c" stroke-width="7" stroke-dasharray="1 16"/>
+      <rect x="390" y="262" width="54" height="200" rx="10" fill="url(#steel)"/>
+    </g>
+    <!-- shoulders and vest -->
+    <path d="M22 720V540c2-92 44-134 128-150l106-14 106 14c84 16 126 58 128 150v180z" fill="url(#cloth)" stroke="#12150f" stroke-width="12"/>
+    <path d="M58 500c8-42 28-66 60-80" fill="none" stroke="#b9c987" stroke-width="8" opacity=".55"/>
+    <path d="M132 720V404l58-14 66 44 66-44 58 14v316z" fill="url(#vest)" stroke="#12150f" stroke-width="11"/>
+    <path d="M150 460h70v60h-70zM292 460h70v60h-70z" fill="#5d6843" stroke="#12150f" stroke-width="8"/>
+    <path d="M150 478h70M292 478h70" stroke="#12150f" stroke-width="6"/>
+    <!-- neck and face -->
+    <path d="M204 340h104v58l-52 40-52-40z" fill="#8f5234" stroke="#12150f" stroke-width="10"/>
+    <path d="M148 214h216v78c0 58-52 104-108 104S148 350 148 292z" fill="url(#skin)" stroke="#12150f" stroke-width="12"/>
+    <path d="M154 300c12 50 54 90 102 90s90-40 102-90c-18 22-38 26-58 22-28-6-60-6-88 0-20 4-40 0-58-22z" fill="#5a3222" opacity=".42"/>
+    <path d="M256 280c-4 14-12 22-16 28 8 8 24 8 32 0" fill="none" stroke="#7c4329" stroke-width="7"/>
+    <path d="M218 346c22-9 54-9 76 0" fill="none" stroke="#4a2016" stroke-width="10"/>
+    <path d="M238 366h36" stroke="#8b4e33" stroke-width="6" opacity=".7"/>
+    <!-- straps -->
+    <path d="M150 232c0 72 32 124 78 156M362 232c0 72-32 124-78 156" fill="none" stroke="#12150f" stroke-width="17"/>
+    <path d="M150 232c0 72 32 124 78 156M362 232c0 72-32 124-78 156" fill="none" stroke="#5b6340" stroke-width="7"/>
+    <!-- helmet -->
+    <path d="M116 226C108 116 166 54 256 54s148 62 140 172l-20 26c-34-22-76-32-120-32s-86 10-120 32z" fill="url(#helmet)" stroke="#12150f" stroke-width="13"/>
+    <path d="M148 150c16-42 48-66 92-72" fill="none" stroke="#ffd3c6" stroke-width="15" opacity=".8"/>
+    <path d="M322 78c40 26 58 74 54 138-14-8-28-14-42-18 8-44 4-86-12-120z" fill="#5f0b1d" opacity=".35"/>
+    <path d="M118 208c40-26 86-38 138-38s98 12 138 38l2 20-20 26c-34-22-76-32-120-32s-86 10-120 32l-20-26z" fill="url(#brim)" stroke="#12150f" stroke-width="10"/>
+    <!-- star -->
+    <path d="M256 88l11.500 24.500 27 3.300-20 18.500 5.300 26.700L256 148l-23.800 13 5.300-26.700-20-18.500 27-3.300z" fill="#ffdf7a" stroke="#6d0f20" stroke-width="6"/>
+    <!-- goggles over the eyes -->
+    <path d="M128 232c80-26 176-26 256 0v36c-80-22-176-22-256 0z" fill="#181b20"/>
+    <path d="M160 222c60-15 132-15 192 0 11 3 18 12 17 23l-4 32c-2 16-14 26-30 26h-40c-13 0-22-8-26-18-3-8-23-8-26 0-4 10-13 18-26 18h-40c-16 0-28-10-30-26l-4-32c-1-11 6-20 17-23z" fill="#262b33" stroke="#0c0e12" stroke-width="11"/>
+    <path d="M170 236c22-5 46-8 68-8v32c-4 18-12 28-24 28h-34c-10 0-16-5-17-14l-3-24c-1-8 3-12 10-14z" fill="url(#lens)"/>
+    <path d="M342 236c-22-5-46-8-68-8v32c4 18 12 28 24 28h34c10 0 16-5 17-14l3-24c1-8-3-12-10-14z" fill="url(#lens)"/>
+    <path d="M182 240l22-4-24 44c-6-1-9-4-10-9l-2-10zM294 234l20 2-26 46c-5-3-8-8-10-14z" fill="#fff" opacity=".72"/>
+  </g>
+</svg>
