@@ -89,7 +89,7 @@ A relay (a "TURN server") passes the game along when two networks cannot connect
 Git ignores the file. The values can still be read in the published page, because browsers need them, so do not use that password anywhere else. To check that the relay works, add `VITE_TURN_ONLY=1`, run `npm run dev` and join a room from a second browser: it then never connects directly. Remove the line afterwards.
 
 ## Fall damage and arena hazards
-Both are off at first. Turn them on under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
+Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
 - **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave and loose bricks in High Rise. The place lights up red for just over a second before it strikes.
 

@@ -34,7 +34,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They stand at the very end of a floor. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
 - One-way lifts: a `lift` block with `cars` above 1. They only go up. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
-- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are off by default.
+- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are on by default for players (`DEFAULT_SETTINGS` in `store.js`), and off for a state made without them.
 - Falls: `CONFIG.fall`, measured from `player.highest`. Links in the route graph have a `height`, and `findRoute` avoids harmful falls when given the bot's health.
 - Hazards: `hazard` blocks, `src/sim/hazards.js`. They depend only on `state.tick`, and warn before they strike. Each theme draws its own in `src/game/hazardArt.js`. The validator checks them, but routes ignore them.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
