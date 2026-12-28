@@ -8,6 +8,9 @@ const macSafari = mac && !appleTouch && /Version\/(1[7-9]|[2-9]\d).*Safari/.test
 // Only at the start: in full screen, a browser tab looks the same as the installed app.
 const isApp = navigator.standalone === true || window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
 
+// For the styles: there the system's own bar lies over the top of the page.
+if (navigator.standalone === true && appleTouch && !/iPhone|iPod/.test(userAgent)) document.documentElement.classList.add('ipad-app')
+
 let offer = null // the browser's own question, ready to be shown
 const listeners = new Set()
 
