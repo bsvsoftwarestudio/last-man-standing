@@ -222,6 +222,14 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  // Somebody who has joined since the round began.
+  addPlayer(p) {
+    createCharacterTexture(this, `player${p.color}`, p.color)
+    const view = this.makePlayer(p)
+    this.players.set(p.id, view)
+    return view
+  }
+
   makePlayer(p) {
     const you = p.id === this.session.transport.playerId
     const label = this.add.text(0, 0, p.name, {
@@ -312,7 +320,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   drawPlayer(p, alpha, delta, time) {
-    const view = this.players.get(p.id)
+    const view = this.players.get(p.id) ?? this.addPlayer(p)
     const parts = [view.sprite, view.arms, view.shadow, view.label, view.barBack, view.bar, view.marker]
     for (const part of parts) part?.setVisible(p.alive)
     if (!p.alive) {

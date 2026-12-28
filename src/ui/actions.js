@@ -73,6 +73,7 @@ async function start(practice) {
 // Any round, however it is refereed.
 export async function playRound({ transport, players, practice = false }) {
   const mine = ++latest
+  let everybody = players // others may join while it goes on
   resetTuning()
   setStore({
     screen: 'loading', practice, error: null, paused: false, tuning: false, hud: null, feed: [], results: null, score: null,
@@ -88,7 +89,11 @@ export async function playRound({ transport, players, practice = false }) {
       blood: getStore().settings.blood,
       onHud: setHud,
       onFeed: addToFeed,
-      onCounted: (played) => { if (!practice) countRound({ ...played, players, you: transport.playerId }) },
+      onEnter(player) {
+        everybody = [...everybody, player]
+        setStore({ players: everybody })
+      },
+      onCounted: (played) => { if (!practice) countRound({ ...played, players: everybody, you: transport.playerId }) },
       onOver: (results) => setStore({ screen: 'results', paused: false, results }),
     })
     if (mine !== latest) return
@@ -121,7 +126,7 @@ export function resume() {
   setPaused(false)
 }
 
-// A round with respawning can be ended before its time is up. Without a time limit this is the only end it has.
+// A timed game can be ended before its time is up.
 export function endRound() {
   game.endRound()
   resume()

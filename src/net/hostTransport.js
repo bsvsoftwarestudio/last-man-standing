@@ -42,9 +42,10 @@ class RemoteInputs {
 /**
  * Referee and player in the same browser, with other players connected from elsewhere.
  * links: Map of player id -> Link. The caller passes on what arrives with receive().
+ * onOver: called once the round is over.
  * @returns {import('./transport.js').Transport}
  */
-export function createHostTransport({ playerId, links, round, ...setup }) {
+export function createHostTransport({ playerId, links, round, onOver = () => {}, ...setup }) {
   const host = new Host(setup)
   const remote = new Map([...links].map(([id, link]) => [id, { link, inputs: new RemoteInputs() }]))
   let own = 0
@@ -77,6 +78,7 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
           link.sendFast(writeSnapshot(round, host.state, id, inputs.newest === null ? NO_LEAD : inputs.newest - next))
         }
       }
+      if (events.some((e) => e.type === 'over')) onOver()
       return events
     },
     receive(id, bytes) {
@@ -86,6 +88,12 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
     drop(id) {
       if (!remote.delete(id)) return
       host.leave(id)
+    },
+    // Somebody joins while the round goes on. Returns the player as added, or null.
+    enter(player, link) {
+      const added = closed ? null : host.enter(player)
+      if (added) remote.set(added.id, { link, inputs: new RemoteInputs() })
+      return added
     },
     end() { host.end() },
     close() { closed = true },

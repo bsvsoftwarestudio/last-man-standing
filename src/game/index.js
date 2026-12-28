@@ -80,9 +80,9 @@ export async function prepare(parent, level) {
 }
 
 // online: keep going while the page is hidden. onHud gets a small summary whenever a step
-// changes it; blood: how much of it to show ('none', 'some' or 'lots'); onOver gets the final standings; onCounted what this
+// changes it; onEnter gets somebody who joins later; blood: how much of it to show ('none', 'some' or 'lots'); onOver gets the final standings; onCounted what this
 // player did, once: when the round ends, or when they leave it after being knocked out or with respawning on. Resolves once the arena has been drawn.
-export function startRound(transport, { online, blood, onHud, onFeed, onOver, onCounted }) {
+export function startRound(transport, { online, blood, onHud, onFeed, onEnter, onOver, onCounted }) {
   const g = game
   stopRound()
   const scene = g.scene.getScene('arena')
@@ -109,6 +109,10 @@ export function startRound(transport, { online, blood, onHud, onFeed, onOver, on
     onEvents(events) {
       if (drawn) scene.onEvents(events)
       for (const e of events) {
+        if (e.type === 'enter') {
+          onEnter(e.player)
+          onFeed({ playerId: e.player.id, by: null, cause: 'enter' })
+        }
         if (e.type !== 'eliminated') continue
         onFeed(e)
         if (e.playerId === transport.playerId) beaten = transport.state.players.filter((p) => !p.alive && p.id !== e.playerId).map((p) => p.id)
@@ -129,6 +133,7 @@ export function startRound(transport, { online, blood, onHud, onFeed, onOver, on
         door: view.touch ? doorNearby(state, me) : 'none',
         stalled: !!transport.stalled,
         playersLeft: state.players.filter((p) => p.alive).length,
+        alone: online && state.players.filter((p) => !p.left).length === 1,
         respawn: state.respawn, timeLeft, kills: me.kills, deaths: me.deaths,
         backIn: state.respawn && !me.alive ? Math.max(1, Math.ceil((me.respawnAt - state.tick) / CONFIG.stepsPerSecond)) : 0,
       })

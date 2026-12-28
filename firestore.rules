@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// The global ranking. Browsers write their own scores, so these rules are the only referee: they cannot
+// The global ranking, and below it the list of open rooms.
+// Browsers write their own scores, so these rules are the only referee: they cannot
 // tell whether a round was really played, but they refuse what no round could give.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -66,6 +67,33 @@ service cloud.firestore {
       allow create: if isOwn(uid) && month == thisMonth() && isFirst();
       allow update: if isOwn(uid) && month == thisMonth() && isNext();
       allow delete: if isOwn(uid);
+    }
+
+    // The list of open rooms. Nobody needs an account for it: whoever made an entry proves it with the key whose
+    // fingerprint (`lock`) is in there, and leaves the fingerprint of the next one. See src/online/lobby.js.
+    function isRoom(d) {
+      return d.keys().hasOnly(['code', 'host', 'arena', 'players', 'respawn', 'minutes', 'playing', 'version', 'key', 'lock', 'time'])
+        && d.keys().size() == 11
+        && d.code is string && d.code.matches('^[A-Z0-9]{5}$')
+        && d.host is string && d.host.size() <= 48
+        && d.arena is string && d.arena.matches('^[a-z0-9-]{1,24}$')
+        && d.players is int && d.players >= 0 && d.players <= 10
+        && d.respawn is bool && d.playing is bool
+        && d.minutes is int && d.minutes >= 0 && d.minutes <= 10
+        && d.version is string && d.version.matches('^[0-9.]{1,12}$')
+        && d.key is string && d.key.size() <= 40
+        && d.lock is string && d.lock.matches('^[0-9a-f]{64}$')
+        && d.time == request.time;
+    }
+
+    match /rooms/{id} {
+      allow list: if request.query.limit <= 30;
+      allow create: if isRoom(request.resource.data);
+      allow update: if isRoom(request.resource.data)
+        && request.resource.data.code == resource.data.code
+        && hashing.sha256(request.resource.data.key).toHexString().lower() == resource.data.lock;
+      // Whoever opens a room clears away what others left behind.
+      allow delete: if request.time > resource.data.time + duration.value(1, 'h');
     }
   }
 }

@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js'
 import { getGeometry } from '../sim/collision.js'
 import { SUPPORT } from '../sim/movement.js'
 import { ITEM_KINDS } from '../sim/items.js'
-import { GUNS, ROUNDS, weapon, WEAPONS } from '../sim/weapons.js'
+import { GUNS, noRounds, ROUNDS, weapon, WEAPONS } from '../sim/weapons.js'
 
 export const INPUTS_PER_MESSAGE = 20 // each message repeats recent inputs, in case one is lost
 export const SNAPSHOT_EVERY = 2 // steps: 30 a second
@@ -15,6 +15,7 @@ const EVENT_LIST = 3
 const MAX_EVENT_BYTES = 1100 // what fits in one network packet
 const NONE = 255
 const MAX_PICKUPS = 70 // 18 at the item points, and what up to 9 players leave behind
+const { mostInRound } = CONFIG.match
 const MAX_GRENADES = 40 // 10 players carrying 4 each
 const buffer = new DataView(new ArrayBuffer(2048))
 
@@ -106,7 +107,8 @@ export function writeSnapshot(round, state, playerId, lead) {
   w.i8(lead === NO_LEAD ? NO_LEAD : clamp(lead, -127, 127))
   w.u8(state.players.length)
   for (const p of state.players) {
-    w.bits([p.alive, p.prone, p.grounded, p.facing > 0, p.safe > 0])
+    w.bits([p.alive, p.prone, p.grounded, p.facing > 0, p.safe > 0, p.left])
+    if (p.left) continue
     w.u16(clamp(p.x * 16, 0, 65535))
     w.u16(clamp(p.y * 16, 0, 65535))
     w.i8(clamp(p.vx * 16, -127, 127))
@@ -150,20 +152,37 @@ export function writeSnapshot(round, state, playerId, lead) {
   return w.done()
 }
 
+// What is known of somebody who is not there: gone, or not yet in this snapshot.
+const absent = (left) => ({
+  alive: false, prone: false, grounded: true, left, safe: 0, facing: 1, x: 0, y: 0, vx: 0, vy: 0, health: 0, legWounds: 0, ...noRounds(), gun: 'knife', lift: -1,
+})
+
+// People can join a round while it goes on, always at the end of the list. A snapshot may be from before the last
+// of them came, or from before this computer has been told of them. This makes it fit the `count` known here.
+export function fitPlayers(snapshot, count) {
+  while (snapshot.players.length < count) snapshot.players.push(absent(false))
+  snapshot.players.length = count
+}
+
 export function readSnapshot(bytes, geom, playerCount) {
   return attempt(() => {
     const r = reader(bytes)
     if (r.u8() !== SNAPSHOT) return null
     const s = { round: r.u8(), tick: r.u32(), lead: r.i8(), players: [], pickups: [], grenades: [] }
-    if (r.u8() !== playerCount) return null
+    const sent = r.u8()
+    if (!sent || sent > mostInRound) return null
     const inside = (body) => {
       if (body.x < 0 || body.x > CONFIG.world.width || body.y < 0 || body.y > CONFIG.world.height) throw new RangeError('outside')
       return body
     }
-    for (let i = 0; i < playerCount; i++) {
-      const [alive, prone, grounded, right, safe] = r.bits(5)
+    for (let i = 0; i < sent; i++) {
+      const [alive, prone, grounded, right, safe, left] = r.bits(6)
+      if (left) {
+        s.players.push(absent(true))
+        continue
+      }
       s.players.push(inside({
-        alive, prone, grounded, safe: Number(safe), facing: right ? 1 : -1,
+        alive, prone, grounded, left, safe: Number(safe), facing: right ? 1 : -1,
         x: r.u16() / 16, y: r.u16() / 16, vx: r.i8() / 16, vy: r.i8() / 8,
         health: r.u8(), legWounds: r.u8() / 2, ...Object.fromEntries(Object.values(ROUNDS).map((field) => [field, r.u8()])), gun: WEAPONS[r.u8()] ?? 'knife', lift: r.u8(),
       }))
@@ -192,7 +211,9 @@ export function readSnapshot(bytes, geom, playerCount) {
     if (!geom.portals[me.portal]) me.portal = -1
     Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), grenades: r.u8(), shots: r.u16(), hits: r.u16() })
     s.me = me
-    return r.atEnd() ? s : null
+    if (!r.atEnd()) return null
+    fitPlayers(s, playerCount)
+    return s
   })
 }
 

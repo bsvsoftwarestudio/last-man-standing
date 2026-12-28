@@ -8,15 +8,15 @@ import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
 import { fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
-import { bringBack, endRound, newLife, newTally } from './respawn.js'
+import { bringBack, comeBackLater, endRound, newLife, newTally } from './respawn.js'
 import { shuffled } from './rng.js'
 import { swapGun } from './weapons.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
 
 // players: [{ id, name, color }]. fallDamage, hazards, respawn: whether those are on. minutes: how long a round with respawning lasts, 0 for
-// no limit. The level must already have passed the validator.
-export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false, respawn = false, minutes = 0 }) {
+// no limit. open: others can join while it goes on, so it does not end when only one is left in it. The level must already have passed the validator.
+export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false, respawn = false, minutes = 0, open = false }) {
   const geom = getGeometry(level)
   const state = {
     tick: 0,
@@ -26,6 +26,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     fallDamage: falls,
     hazards,
     respawn,
+    open: respawn && open,
     endTick: respawn && minutes ? countdown + minutes * 60 * CONFIG.stepsPerSecond : 0, // when its time is up; 0 for never
     rng: seed | 0,
     nextId: 1,
@@ -42,24 +43,32 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     itemTimers: {}, // steps until the next of each kind
   }
   const spawns = shuffled(state, geom.spawns)
-  state.players = players.map((p, i) => {
-    const spawn = spawns[i % spawns.length]
-    return {
-      ...newLife(spawn),
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      ...newTally(),
-      shots: 0,
-      hits: 0,
-      place: 0,
-      left: false, // gone for good
-      eliminatedBy: null,
-      delay: 0, // steps behind that this player sees other people's bullets and grenades
-    }
-  })
+  state.players = players.map((p, i) => newPlayer(p, spawns[i % spawns.length]))
   createItems(state, geom)
   return state
+}
+
+const newPlayer = ({ id, name, color }, spawn) => ({
+  ...newLife(spawn),
+  id,
+  name,
+  color,
+  ...newTally(),
+  shots: 0,
+  hits: 0,
+  place: 0,
+  left: false, // gone for good
+  eliminatedBy: null,
+  delay: 0, // steps behind that this player sees other people's bullets and grenades
+})
+
+// Somebody who joins a round with respawning while it goes on. They come in as if they had been knocked out just now.
+// Always at the end of the list: messages between computers go by its order.
+export function addPlayer(state, player) {
+  const added = { ...newPlayer(player, getGeometry(state.level).spawns[0]), alive: false, health: 0 }
+  comeBackLater(state, added)
+  state.players.push(added)
+  return added
 }
 
 // Advances the state by 1/60 s, in place, and returns what happened as a list of events.

@@ -9,7 +9,7 @@ import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
 import { clock } from './time.js'
 
-const CAUSES = { fall: 'fell too far', hazard: 'was caught by a hazard' }
+const CAUSES = { enter: 'joined', fall: 'fell too far', hazard: 'was caught by a hazard' }
 
 function Name({ id }) {
   const { name, color } = playerInfo(id)
@@ -58,7 +58,7 @@ export function Hud() {
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft } = hud
+  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft, alone } = hud
   return (
     <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -69,12 +69,13 @@ export function Hud() {
               <span>{health}</span>
             </div>
             <Weapons hud={hud} />
+            {alone && <span className="left-count">Nobody else is here yet. Others can join.</span>}
             {hud.guns === 1 && <span className="find">Find a weapon!</span>}
             {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
             {grenades > 0 && !view.touch && <div className="grenades"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : respawn ? (
-          <div className="spectating" role="status">Knocked out. Back in <b>{backIn}</b></div>
+          <div className="spectating" role="status">{deaths ? 'Knocked out. Back' : 'You are in. Starting'} in <b>{backIn}</b></div>
         ) : (
           <div className="spectating">
             You are out. Watching the rest of the round.

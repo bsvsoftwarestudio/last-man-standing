@@ -49,10 +49,17 @@ h2 { margin: 0; font-size: 1.6rem; }
 .row { display: flex; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; }
 .row > label:first-child, .row > .label, legend { width: 84px; flex: none; color: var(--quiet); padding: 0; float: left; }
 .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-.on-off { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.on-off legend { width: 120px; }
+.either { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* In a pop-up the choices stand in line on the right */
+.overlay fieldset.row { gap: 8px; }
+.overlay legend { width: auto; margin-right: auto; }
+.open-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.open-room { display: flex; align-items: center; gap: 14px; padding: 8px; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
+.open-room .arena-picture { width: 96px; flex: none; }
+.open-room div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.open-room b { color: var(--accent); }
 .row output { width: 1.5ch; font-weight: 700; }
-.row output.wide { width: 10ch; flex: none; white-space: nowrap; }
+.row output.wide { width: 10ch; text-align: right; flex: none; white-space: nowrap; }
 input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
   background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
@@ -235,10 +242,13 @@ tr.you { background: #ffffff17; }
   .overlay .panel { width: min(520px, 90vw); }
   th, td { padding: 2px 8px; }
 }
-@media (max-height: 500px) and (min-width: 600px) {
+/* Also in a low window on a computer, so that nothing has to scroll */
+@media (max-height: 800px) and (min-width: 600px) {
   .overlay .panel.columns { width: min(820px, 96vw); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; align-items: start; }
-  .panel.columns .on-off { gap: 3px; }
+  .panel.columns .either { gap: 3px; }
   .panel.columns fieldset.row { flex-wrap: nowrap; }
   .panel.columns .quiet { font-size: 0.8rem; line-height: 1.25; }
   .panel.columns > h2, .panel.columns > .buttons { grid-column: 1 / -1; }
 }
+@media (min-height: 501px) and (max-height: 800px) and (min-width: 600px) { .overlay .panel.columns { gap: 16px 28px; } }
+@media (max-width: 420px) { fieldset.row { gap: 6px; } }

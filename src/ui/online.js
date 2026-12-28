@@ -1,5 +1,7 @@
 // Creating, joining and leaving rooms: the link between the interface and src/net/room.js.
+import { findBuiltIn } from '../level/levels/index.js'
 import { checkLevel, loadBuiltIn } from '../game/levels.js'
+import { cleanRooms } from '../net/lobby.js'
 import { createHostRoom, joinHostRoom } from '../net/room.js'
 import { keepScreenOn } from '../online/awake.js'
 import { isCode, joinRoom as connect, openRoom, tidyCode } from '../online/peer.js'
@@ -34,6 +36,7 @@ function begin(connecting) {
     attempt.room?.leave?.()
     attempt.room?.close?.()
     attempt.service?.close()
+    attempt.listing?.close()
     stopLock()
     if (current === attempt) current = null
   }
@@ -53,6 +56,38 @@ function fail(attempt, message) {
   setStore({ error: message })
 }
 
+// Puts the room in the list of open rooms, brings what it says there up to date, or takes it out.
+async function announce(attempt) {
+  const wanted = () => !attempt.over && attempt.service && getStore().settings.publicRoom
+  const listed = (yes) => { if (!attempt.over && getStore().room) setStore({ room: { ...getStore().room, listed: yes } }) }
+  if (!wanted() && !attempt.listing) return
+  try {
+    const { createListing } = await import('../online/lobby.js')
+    if (attempt.over) return
+    attempt.listing ??= createListing(listed)
+  } catch {
+    return listed(false)
+  }
+  const { members, playing } = getStore().room
+  const { arena, respawn, minutes } = getStore().settings
+  attempt.listing.show(wanted() ? {
+    code: attempt.service.code, host: members[0].name, arena: findBuiltIn(arena).id, players: members.length, respawn, minutes, playing, version: __VERSION__,
+  } : null)
+}
+
+// Those that others have opened. Throws an error with a message for the player.
+export async function findRooms() {
+  try {
+    const { getRooms } = await import('../online/lobby.js')
+    return cleanRooms(await getRooms(), { now: Date.now(), version: __VERSION__ })
+  } catch (error) {
+    throw new Error(error.reason === 'busy' ? 'The list of rooms has been used too much today. You can still join with a code.'
+      : 'The list of rooms cannot be reached. Check your connection, or join with a code.', { cause: error })
+  }
+}
+
+export const changeVisibility = () => { if (current) announce(current) }
+
 export async function createRoom() {
   if (updateBeforeRound('create')) return
   const attempt = begin('Opening a room…')
@@ -65,12 +100,17 @@ export async function createRoom() {
       name: playerName(),
       level,
       rules: getStore().settings,
-      onChange: (members) => { if (!attempt.over && getStore().room) setStore({ room: { ...getStore().room, members } }) },
+      onChange(members, playing) {
+        if (attempt.over || !getStore().room) return
+        setStore({ room: { ...getStore().room, members, playing } })
+        announce(attempt)
+      },
     })
     const service = await openRoom((link) => { if (!attempt.over) room.connect(link) })
     if (attempt.over) return service.close()
     Object.assign(attempt, { room, service })
-    setStore({ screen: 'room', room: { code: service.code, host: true, playerId: room.playerId, members: room.members() } })
+    setStore({ screen: 'room', room: { code: service.code, host: true, playerId: room.playerId, members: room.members(), playing: false, listed: null } })
+    announce(attempt)
   } catch (error) {
     fail(attempt, explain(error))
   }
@@ -85,6 +125,7 @@ export async function changeArena() {
   if (attempt.over || getStore().settings.arena !== arena) return // something else has been chosen since
   attempt.room.setLevel(level)
   prepareGame(level)
+  announce(attempt)
 }
 
 export const changeRules = () => current?.room?.setRules?.(getStore().settings)
@@ -102,15 +143,15 @@ export async function joinRoom(typed) {
       version: __VERSION__,
       name: playerName(),
       checkLevel: (text, done) => checkLevel(text).then(done),
-      onRoom(members, playerId, rules) {
+      onRoom(members, playerId, rules, playing) {
         if (attempt.over) return
-        setStore({ room: { code, host: false, playerId, members, arena: attempt.arena, rules } })
+        setStore({ room: { code, host: false, playerId, members, playing, arena: attempt.arena, rules } })
         if (getStore().screen === 'connecting') setStore({ screen: 'room' })
       },
       onLevel(level) {
         attempt.arena = level.name
         if (getStore().room) setStore({ room: { ...getStore().room, arena: level.name } })
-        prepareGame(level)
+        return prepareGame(level)
       },
       onStart: ({ transport, players }) => { if (!attempt.over) playRound({ transport, players }) },
       onEnd: (reason, theirs) => fail(attempt, reason === 'version' ? differentVersion(theirs) : PROBLEMS[reason]),

@@ -188,7 +188,7 @@ export function damage(state, victim, byId, amount, about, events) {
 export function checkWinner(state, events) {
   if (state.phase === 'over') return
   if (state.respawn) {
-    if (state.players.filter((p) => !p.left).length <= 1) endRound(state, events)
+    if (!state.open && state.players.filter((p) => !p.left).length <= 1) endRound(state, events)
     return
   }
   const alive = state.players.filter((p) => p.alive)

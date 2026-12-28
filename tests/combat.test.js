@@ -253,20 +253,20 @@ describe('the knife', () => {
     return s
   }
 
-  it('takes three stabs to knock somebody out, and does not count as a shot', () => {
+  it('takes five stabs to knock somebody out, and does not count as a shot', () => {
     const s = unarmed([200, 230])
-    const events = run(s, knife.cooldown * 3, { a: press('shoot') })
-    expect(events.filter((e) => e.type === 'hit').map((e) => [e.part, e.damage])).toEqual(Array(3).fill(['knife', knife.damage]))
+    const events = run(s, knife.cooldown * 5, { a: press('shoot') })
+    expect(events.filter((e) => e.type === 'hit').map((e) => [e.part, e.damage])).toEqual(Array(5).fill(['knife', knife.damage]))
     expect(s.players[1].alive).toBe(false)
     expect(s.players[0]).toMatchObject({ kills: 1, shots: 0, hits: 0 })
   })
 
   it('reaches only whoever is close, in front, and not behind a door', () => {
     const health = (s) => { run(s, 1, { a: press('shoot') }); return s.players[1].health }
-    expect(health(unarmed([200, 235]))).toBe(60)
+    expect(health(unarmed([200, 235]))).toBe(80)
     expect(health(unarmed([200, 245]))).toBe(100)
     expect(health(unarmed([200, 170]))).toBe(100)
-    expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: true }]))).toBe(60)
+    expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: true }]))).toBe(80)
     expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: false }]))).toBe(100)
   })
 
@@ -277,7 +277,7 @@ describe('the knife', () => {
     run(s, 20, { b: press('right') })
     expect(s.players[1].x).toBeGreaterThan(260)
     run(s, 1, { a: press('shoot') })
-    expect(s.players[1].health).toBe(60)
+    expect(s.players[1].health).toBe(80)
   })
 })
 
@@ -550,7 +550,7 @@ describe('bots', () => {
     never(t)
     t.players[1].ammo = 0
     const other = createBot('b', 'normal', 3)
-    for (let i = 0; i < 600 && t.phase === 'playing'; i++) step(t, { b: botInput(other, t) })
+    for (let i = 0; i < 1200 && t.phase === 'playing'; i++) step(t, { b: botInput(other, t) })
     expect(t.winnerId).toBe('b')
   })
 
