@@ -32,7 +32,7 @@ export function Hud() {
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, grenades, alive, playersLeft, countdown, stalled } = hud
+  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn } = hud
   return (
     <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -50,6 +50,8 @@ export function Hud() {
             {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
             {grenades > 0 && !view.touch && <div className="ammo special"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
+        ) : respawn ? (
+          <div className="spectating" role="status">Knocked out. Back in <b>{backIn}</b></div>
         ) : (
           <div className="spectating">
             You are out. Watching the rest of the round.
@@ -63,7 +65,9 @@ export function Hud() {
         ))}
       </ul>
       <div className="hud-right">
-        {!practice && <span className="left-count"><b>{playersLeft}</b> left</span>}
+        {!practice && (respawn
+          ? <span className="left-count" title="Knockouts, and times out"><b>{kills}</b> KO, <b>{deaths}</b> out</span>
+          : <span className="left-count"><b>{playersLeft}</b> left</span>)}
         {view.touch ? (
           <>
             {practice && SHOW_TUNING && <button type="button" className="small" onClick={press(() => setStore({ tuning: !getStore().tuning }))}>Settings</button>}

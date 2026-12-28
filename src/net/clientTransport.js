@@ -11,6 +11,7 @@ import { fly, throwGrenade } from '../sim/grenades.js'
 import { createState, moveEvent } from '../sim/index.js'
 import { emptyInput, ONCE, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
+import { comeBackLater, countKnockout } from '../sim/respawn.js'
 import { doorInReach, liftY } from '../sim/movers.js'
 import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, SNAPSHOT_EVERY, writeInputs } from './wire.js'
 
@@ -51,9 +52,9 @@ function blend(slip) {
 }
 
 /** @returns {import('./transport.js').Transport} */
-export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards }) {
+export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards, respawn }) {
   const geom = getGeometry(level)
-  const state = createState({ level, players, countdown, fallDamage, hazards })
+  const state = createState({ level, players, countdown, fallDamage, hazards, respawn })
   state.pickups = []
   const index = players.findIndex((p) => p.id === playerId)
   const me = state.players[index]
@@ -70,6 +71,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
   let fresh = false
   let closed = false
   const gone = new Set() // players known to be out
+  const back = new Map() // player id -> the step at which they last came back
   const exploded = new Set() // grenades
   let bullets = []
   let thrown = [] // this player's own grenades
@@ -241,12 +243,13 @@ export function createClientTransport({ playerId, players, level, round, countdo
     const shared = s.players[index]
     const was = body
     body = {
-      ...me, ...s.me, facing: shared.facing, prone: shared.prone, grounded: shared.grounded,
+      ...me, ...s.me, facing: shared.facing, safe: shared.safe, prone: shared.prone, grounded: shared.grounded,
       health: shared.health, legWounds: shared.legWounds, machineGunRounds: shared.machineGunRounds, shotgunRounds: shared.shotgunRounds,
     }
     for (let t = s.tick + 1; t < state.tick; t++) predict(t, history[t % HISTORY], null)
-    slip.x += was.x - body.x
-    slip.y += was.y - body.y
+    // Not from where they were knocked out to where they come back.
+    slip.x = me.alive ? slip.x + was.x - body.x : 0
+    slip.y = me.alive ? slip.y + was.y - body.y : 0
 
     state.pickups = s.pickups
     // Own grenades follow the referee's, brought forward to this player's time.
@@ -264,7 +267,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
 
   function showMe() {
     blend(slip)
-    Object.assign(me, body, { x: body.x + slip.x, y: body.y + slip.y })
+    // Whether they are still in is not predicted: `body` may be from before they came back.
+    Object.assign(me, body, { alive: me.alive, x: body.x + slip.x, y: body.y + slip.y })
   }
 
   // Where somebody probably is, `steps` after the last that is known of them.
@@ -390,7 +394,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
       b.x = b.from + way * along
       if (b.x < 0 || b.x > CONFIG.world.width) return false
       // Out of sight while the referee decides whether it hit.
-      const met = state.players.find((p) => p.alive && p.id !== b.owner && !b.passed.includes(p.id) &&
+      const met = state.players.find((p) => p.alive && !p.safe && p.id !== b.owner && !b.passed.includes(p.id) &&
         b.y < p.y && b.y > p.y - bodyHeight(p) &&
         Math.max(x, b.x) > p.x - reachHalf(p) && Math.min(x, b.x) < p.x + reachHalf(p))
       if (met) {
@@ -438,13 +442,22 @@ export function createClientTransport({ playerId, players, level, round, countdo
         exploded.add(e.grenadeId)
         thrown = thrown.filter((g) => g.id !== e.grenadeId)
       } else if (e.type === 'eliminated') {
-        gone.add(e.playerId)
-        player.alive = false
-        player.eliminatedBy = e.by
+        countKnockout(state.players, e)
+        if (state.respawn) comeBackLater({ tick }, player)
+        const { kills, deaths, streak, credit } = me
+        Object.assign(body, { kills, deaths, streak, credit, respawnAt: me.respawnAt })
+        if (!(back.get(e.playerId) > tick)) {
+          gone.add(e.playerId)
+          player.alive = false
+          player.eliminatedBy = e.by
+        }
+      } else if (e.type === 'respawn') {
+        back.set(e.playerId, tick)
+        gone.delete(e.playerId)
       } else if (e.type === 'over') {
-        for (const { id, place, kills, shots, hits } of e.table) Object.assign(state.players.find((p) => p.id === id), { place, kills, shots, hits })
-        const { place, kills, shots, hits } = me
-        Object.assign(body, { place, kills, shots, hits })
+        for (const { id, ...counts } of e.table) Object.assign(state.players.find((p) => p.id === id), counts)
+        const { place, kills, deaths, credit, shots, hits } = me
+        Object.assign(body, { place, kills, deaths, credit, shots, hits })
         state.phase = 'over'
         state.winnerId = e.winnerId
         bullets = []

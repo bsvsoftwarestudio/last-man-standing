@@ -106,7 +106,7 @@ export function writeSnapshot(round, state, playerId, lead) {
   w.i8(lead === NO_LEAD ? NO_LEAD : clamp(lead, -127, 127))
   w.u8(state.players.length)
   for (const p of state.players) {
-    w.bits([p.alive, p.prone, p.grounded, p.facing > 0])
+    w.bits([p.alive, p.prone, p.grounded, p.facing > 0, p.safe > 0])
     w.u16(clamp(p.x * 16, 0, 65535))
     w.u16(clamp(p.y * 16, 0, 65535))
     w.i8(clamp(p.vx * 16, -127, 127))
@@ -147,6 +147,8 @@ export function writeSnapshot(round, state, playerId, lead) {
   w.u8(me.cooldown)
   w.u8(me.ammo)
   w.u8(me.grenades)
+  w.u16(Math.min(65535, me.shots))
+  w.u16(Math.min(65535, me.hits))
   return w.done()
 }
 
@@ -161,9 +163,9 @@ export function readSnapshot(bytes, geom, playerCount) {
       return body
     }
     for (let i = 0; i < playerCount; i++) {
-      const [alive, prone, grounded, right] = r.bits(4)
+      const [alive, prone, grounded, right, safe] = r.bits(5)
       s.players.push(inside({
-        alive, prone, grounded, facing: right ? 1 : -1,
+        alive, prone, grounded, safe: Number(safe), facing: right ? 1 : -1,
         x: r.u16() / 16, y: r.u16() / 16, vx: r.i8() / 16, vy: r.i8() / 8,
         health: r.u8(), legWounds: r.u8() / 2, machineGunRounds: r.u8(), shotgunRounds: r.u8(), gun: GUNS[r.u8()] ?? 'gun', lift: r.u8(),
       }))
@@ -190,7 +192,7 @@ export function readSnapshot(bytes, geom, playerCount) {
     if (me.support !== SUPPORT.LIFT && me.support !== SUPPORT.SLOPE) me.supportIndex = -1
     me.portal = r.u8()
     if (!geom.portals[me.portal]) me.portal = -1
-    Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), ammo: r.u8(), grenades: r.u8() })
+    Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), ammo: r.u8(), grenades: r.u8(), shots: r.u16(), hits: r.u16() })
     s.me = me
     return r.atEnd() ? s : null
   })
@@ -229,11 +231,14 @@ const EVENTS = {
   hit: { playerId: 'player', by: 'player?', damage: 'number', health: 'number', part: 'part', x: 'number', y: 'number', bulletId: 'number?' },
   pickup: { kind: 'item', amount: 'number', playerId: 'player', x: 'number', y: 'number' },
   eliminated: { playerId: 'player', by: 'player?', cause: 'cause', x: 'number', y: 'number' },
+  respawn: { playerId: 'player', x: 'number', y: 'number' },
   door: { door: 'door', open: 'boolean', playerId: 'player?' },
   locked: { door: 'door', playerId: 'player' },
   portal: { playerId: 'player', portal: 'portal' },
   over: { winnerId: 'player?', table: 'table' },
 }
+
+const cleanRow = ({ id, place, kills, deaths, credit, shots, hits }) => ({ id, place, kills, deaths, credit, shots, hits })
 
 export function cleanEvents(list, state) {
   if (!Array.isArray(list)) return []
@@ -251,10 +256,10 @@ export function cleanEvents(list, state) {
     portal: (v) => Number.isInteger(v) && v >= 0 && v < getGeometry(state.level).portals.length,
     bullet: (b) => b && [b.id, b.x, b.y, b.vx].every(isNumber) && b.vx !== 0 && GUNS.includes(b.gun),
     table: (t) => Array.isArray(t) && t.length === state.players.length &&
-      t.every((row) => row && isPlayer(row.id) && [row.place, row.kills, row.shots, row.hits].every(isNumber)),
+      t.every((row) => row && isPlayer(row.id) && [row.place, row.kills, row.deaths, row.credit, row.shots, row.hits].every(isNumber)),
   }
   return list.slice(0, 200).filter((e) => {
     const fields = e && typeof e.type === 'string' && Object.hasOwn(EVENTS, e.type) ? EVENTS[e.type] : null
     return fields && Object.entries(fields).every(([key, rule]) => checks[rule](e[key]))
-  }).map((e) => Object.fromEntries(['type', ...Object.keys(EVENTS[e.type])].map((key) => [key, e[key]])))
+  }).map((e) => Object.fromEntries(['type', ...Object.keys(EVENTS[e.type])].map((key) => [key, key === 'table' ? e.table.map(cleanRow) : e[key]])))
 }

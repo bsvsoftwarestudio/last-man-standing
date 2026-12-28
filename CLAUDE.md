@@ -34,7 +34,8 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They are doorways in the arena's side walls (`x` 0 or 1920), and `CONFIG.portal.reach` covers everything up to the wall, so nobody can get behind one. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
 - One-way lifts: a `lift` block with `cars` above 1. They only go up. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
-- Rules a player can turn on: `fallDamage` and `hazards`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). Both are on by default for players (`DEFAULT_SETTINGS` in `store.js`), and off for a state made without them.
+- Rules a player can turn on: `fallDamage`, `hazards` and `respawn`, in the settings, the state, and `rules` in a room (`cleanRules` in `room.js`). The first two are on by default for players (`DEFAULT_SETTINGS` in `store.js`); all are off for a state made without them.
+- Respawning (`respawn`, the third such rule, off by default): `src/sim/respawn.js`, values in `CONFIG.respawn`. Such a round has no last one standing: it ends through `transport.end()` (host or solo player only) or when everybody else has left. `credit` tells who did best; keep it in step on clients through `countKnockout`. Anything new about a player that starts afresh with each life belongs in `newLife`. What is dropped lies there for a limited time, so items do not pile up.
 - Falls: `CONFIG.fall`, measured from `player.highest`. Links in the route graph have a `height`, and `findRoute` avoids harmful falls when given the bot's health.
 - Hazards: `hazard` blocks, `src/sim/hazards.js`. They depend only on `state.tick`, and warn before they strike. Each theme draws its own in `src/game/hazardArt.js`. The validator checks them, but routes ignore them.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
@@ -58,10 +59,11 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 
-- A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
+- The jungle, space and reef themes each have a file in `src/game/looks`, scenery included. A theme can draw its own stairs, lift shafts, lifts, doors and side walls: see the top of `themes.js`. One-way shafts must show that they only go up.
+- A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. Keep doors clear of boxes: the validator does not check that. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
 
 ## Global ranking
-- Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count.
+- Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count. Rounds with respawning count by `credit`, never as a win, and `asRounds` splits long ones to stay within the limits of `firestore.rules`.
 - Rounds wait in `src/score/outbox.js` (in the browser's storage) until sent, never lost or counted twice. `src/ui/ranking.js` ties it to the screens.
 - `src/online/ranking.js` is the only file that knows Firebase's libraries; it is loaded only when needed. Settings: `firebaseSettings.js`; `null` means the ranking is not open yet.
 - A handle is a Firebase account with a made-up address (unique), and the private code is its password. Never add real e-mail addresses.
@@ -74,7 +76,7 @@ Raise `version` in `package.json` in every pull request that changes the game. T
 `src/pwa/update.js` applies new versions only on the menu or on the way into a rematch, never during a round, even if another tab updates first. Keep `index.html`, `sw.js` and the manifest `no-cache` in `firebase.json`.
 
 ## Iteration 1 (built)
-One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, five built-in arenas. Decided: no round time limit.
+One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, eight built-in arenas. Decided: no round time limit.
 
 ## Iteration 2 (built): online multiplayer
 - `src/net/room.js`: members, versions, the arena (the host can change it between rounds), starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.

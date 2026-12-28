@@ -39,6 +39,18 @@ export const CONFIG = {
     minJumpHeightFactor: 0.35, // must still clear a half-height box (22)
   },
 
+  // Only in rounds with respawning. See src/sim/respawn.js.
+  respawn: {
+    wait: 180, // from being knocked out until coming back
+    shield: 120, // nothing can hurt somebody who has just come back, for this long or until they shoot
+    spawns: 3, // comes back at one of this many starting places furthest from everybody else
+    streakBonus: 0.25, // each knockout without being knocked out in between counts this much more than the one before,
+    bestStreak: 2, // up to this many times as much as the first
+    setback: 0.5, // what being knocked out costs, as a part of a knockout
+    dropsLast: 1800, // what people leave behind disappears after this long
+    maxDrops: 40, // and the oldest goes when there is more than this
+  },
+
   // Only in rounds with fall damage. Measured from the highest point of the fall.
   fall: {
     safe: 260, // no harm up to here: a jump down from one floor to the next

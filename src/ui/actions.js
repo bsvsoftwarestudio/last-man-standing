@@ -58,12 +58,12 @@ async function start(practice) {
   const level = await loadBuiltIn(getStore().settings.arena)
   if (mine !== latest) return
   resetTuning()
-  const { bots, difficulty, fallDamage, hazards } = getStore().settings
+  const { bots, difficulty, fallDamage, hazards, respawn } = getStore().settings
   const you = { id: PLAYER_ID, name: playerName().trim() || 'You', color: 0 }
   const players = withColors(addBots([you], practice ? 0 : bots, difficulty))
   return playRound({
     transport: createLocalTransport({
-      playerId: PLAYER_ID, level, players, fallDamage, hazards, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
+      playerId: PLAYER_ID, level, players, fallDamage, hazards, respawn: respawn && !practice, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
     }),
     players,
     practice,
@@ -119,6 +119,12 @@ export function setPaused(paused) {
 export function resume() {
   enterFullscreen()
   setPaused(false)
+}
+
+// A round with respawning goes on until somebody ends it.
+export function endRound() {
+  game.endRound()
+  resume()
 }
 
 export function toggleView() {

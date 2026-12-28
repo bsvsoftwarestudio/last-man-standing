@@ -1,26 +1,9 @@
 // The scenery behind each arena. It stays darker and duller than anything that matters in play,
 // so that players, bullets and items stand out against it.
 import { CONFIG } from '../config.js'
-import { across, bolt, disc, glow, gradient, grain, inside, line, polygon, rect, scatter, shade, stroke } from './draw.js'
+import { across, beam, bolt, darken, disc, fill, glow, gradient, grain, inside, line, polygon, rect, scatter, shade, stroke } from './draw.js'
 
 const { width: W, height: H } = CONFIG.world
-
-const fill = (ctx, colors) => rect(ctx, gradient(ctx, 0, H, colors), 0, 0, W, H)
-
-function darken(ctx, rgb, middle, edge) {
-  const g = ctx.createRadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 1150)
-  g.addColorStop(0, `rgba(${rgb},${middle})`)
-  g.addColorStop(1, `rgba(${rgb},${edge})`)
-  rect(ctx, g, 0, 0, W, H)
-}
-
-// Light falling at a slant, as through a window.
-function beam(ctx, x, y, w, long, slant, rgb, strength) {
-  const g = ctx.createLinearGradient(x, y, x + slant, y + long)
-  g.addColorStop(0, `rgba(${rgb},${strength})`)
-  g.addColorStop(1, `rgba(${rgb},0)`)
-  polygon(ctx, g, [[x, y], [x + w, y], [x + w + slant * 1.25, y + long], [x + slant * 0.8, y + long]])
-}
 
 // A round pipe with couplings; upright, or along the wall.
 function pipe(ctx, x, y, long, thick, colors, upright) {

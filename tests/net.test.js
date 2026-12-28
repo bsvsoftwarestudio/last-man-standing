@@ -558,6 +558,47 @@ describe('a round over the internet', () => {
     expect(Math.abs(me().x - host.state.players[1].x)).toBeLessThan(1)
   })
 
+  it.each([['near', HOME], ['far', FAR], ['held up', { ...FAR, hold: 24, every: 200 }]])('brings people back, and everybody agrees on the score (%s)', (_, conditions) => {
+    const net = createNetwork(conditions)
+    const { room, guests } = openRoom(net, 2)
+    room.setRules({ respawn: true })
+    settle(net)
+    const { transport: host } = room.start({ bots: 3, difficulty: 'hard', seed: 4 })
+    const mine = () => guests[0].transport.state.players.find((p) => p.id === guests[0].id)
+    let glides = 0
+    let last = null
+    let [apart, longest, comebacks] = [0, 0, 0]
+    const seen = play(net, host, guests, 5400, {
+      keys: (i) => press(...(i % 240 < 120 ? ['left'] : ['right']), ...(i % 40 < 3 ? ['shoot'] : [])),
+      each: () => {
+        if (!guests[0].transport) return
+        const { x, y, alive } = mine()
+        // Never drawn on the way from where they were knocked out to where they come back
+        if (last?.alive && alive && Math.abs(x - last.x) + Math.abs(y - last.y) > 40) glides++
+        if (last && !last.alive && alive) comebacks++
+        last = { x, y, alive }
+        // Knocked out and back in the game at nearly the same time as the referee says
+        apart = alive === host.state.players.find((p) => p.id === guests[0].id).alive ? 0 : apart + 1
+        longest = Math.max(longest, apart)
+      },
+    })
+    expect(comebacks).toBeGreaterThan(0)
+    expect(longest).toBeLessThan(40)
+    expect(seen.host.filter((e) => e.type === 'respawn').length).toBeGreaterThan(5)
+    expect(glides).toBe(0)
+    play(net, host, guests, 200)
+    const tally = (state) => state.players.map(({ id, kills, deaths, credit }) => ({ id, kills, deaths, credit }))
+    host.end()
+    play(net, host, guests, 200)
+    for (const g of guests) {
+      expect(g.transport.state).toMatchObject({ phase: 'over', winnerId: host.state.winnerId })
+      expect(tally(g.transport.state)).toEqual(tally(host.state))
+    }
+    // The same without the final table, from the events alone
+    const counted = seen.host.filter((e) => e.type === 'eliminated').length
+    for (const list of seen.guests) expect(Math.abs(list.filter((e) => e.type === 'eliminated').length - counted)).toBeLessThan(3)
+  })
+
   // Every grenade comes from a press of the player's own, however bad the connection.
   it.each([
     ['held all the time', () => true],

@@ -84,6 +84,7 @@ const SOUNDS = {
   portal: (o) => { tone(o, 'sine', 260, 1250, 0.24, 0.28); tone(o, 'triangle', 1300, 420, 0.3, 0.14, 0.12) },
   door: (o) => { noise(o, 700, 0.18, 0.3); tone(o, 'sawtooth', 110, 70, 0.16, 0.12) },
   pickup: (o) => { tone(o, 'triangle', 620, 640, 0.08, 0.3); tone(o, 'triangle', 930, 950, 0.12, 0.3, 0.07) },
+  respawn: (o) => { tone(o, 'sine', 330, 990, 0.22, 0.2); tone(o, 'triangle', 660, 1320, 0.3, 0.12, 0.1) },
   eliminated: (o) => { tone(o, 'sawtooth', 340, 50, 0.45, 0.3); noise(o, 1200, 0.3, 0.35) },
   go: (o) => tone(o, 'square', 880, 880, 0.25, 0.14),
   count: (o) => tone(o, 'square', 440, 440, 0.1, 0.12),

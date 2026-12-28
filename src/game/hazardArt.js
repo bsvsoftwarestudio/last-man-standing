@@ -1,7 +1,7 @@
 // Draws the arena's hazards, each in the style of its theme.
 import { CONFIG } from '../config.js'
 import { dropY, hazardNow } from '../sim/hazards.js'
-import { bolt, disc, glow, gradient, grain, inside, polygon, rect, scatter, shade, stroke } from './draw.js'
+import { across, bolt, disc, glow, gradient, grain, inside, polygon, rect, scatter, shade, stroke } from './draw.js'
 
 const { warn } = CONFIG.hazards
 export const THING = { w: 40, h: 44, top: 9 } // `top` is what hangs above the area
@@ -58,6 +58,58 @@ const THINGS = {
       c.restore()
     }
   },
+  jungle(c) { // a hornets' nest on a twig
+    stroke(c, '#2a1a0c', 5, [[1, 5], [20, 3], [39, 6]])
+    stroke(c, '#7a5631', 3, [[1, 4.6], [20, 2.6], [39, 5.6]])
+    const nest = [[14, 4], [26, 4], [33, 12], [36, 22], [32, 33], [24, 41], [20, 43], [15, 41], [8, 33], [4, 22], [7, 12]]
+    polygon(c, '#2b1a0a', nest)
+    inside(c, nest.map(([x, y]) => [20 + (x - 20) * 0.94, 23 + (y - 23) * 0.95]), () => {
+      rect(c, across(c, 4, 36, ['#8f6a35', '#dcb672', '#c99d58', '#6d4c22']), 0, 0, 40, 44)
+      for (let y = 9; y < 44; y += 6) {
+        const band = Array.from({ length: 9 }, (_, i) => [i * 5, y + Math.sin((i / 8) * Math.PI) * 3 + scatter(i + y) * 1.4])
+        stroke(c, 'rgba(70,40,12,0.6)', 1.6, band)
+        stroke(c, 'rgba(255,238,200,0.4)', 1, band.map(([x, k]) => [x, k + 1.4]))
+      }
+      grain(c, 0, 0, 40, 44, 0.8)
+    })
+    disc(c, 21, 31, 4.4, '#6d4c22')
+    disc(c, 21, 31, 3.2, '#160c04')
+    for (const [x, y] of [[5, 34], [35, 36], [30, 27]]) { // hornets
+      disc(c, x, y - 1.8, 1.7, 'rgba(235,245,255,0.7)')
+      rect(c, '#1c1408', x - 3, y - 1.4, 6, 3, 1.5)
+      rect(c, '#ffc928', x - 1.6, y - 1.4, 1.5, 3)
+      rect(c, '#ffc928', x + 0.8, y - 1.4, 1.2, 3)
+    }
+  },
+  space(c) { // a loose power cell, sparking
+    stroke(c, '#1a2030', 3, [[12, 0], [13, 8]])
+    stroke(c, '#d8743a', 1.6, [[28, 0], [25, 5], [29, 9]])
+    glow(c, 20, 26, 20, '95,225,255', 0.5)
+    rect(c, EDGE, 4, 7, 32, 34, 4)
+    rect(c, across(c, 5, 35, ['#dfe7f3', '#97a4bc', '#465169']), 5, 8, 30, 32, 3.4)
+    rect(c, '#0c121e', 10, 14, 20, 19, 3)
+    for (const y of [16, 21.4, 26.8]) rect(c, gradient(c, y, y + 4, ['#e6fbff', '#4fc8ee']), 12, y, 16, 4, 1.4)
+    for (const x of [8, 32]) for (const y of [11, 37]) bolt(c, x, y, 1.2, '#ccd6e6')
+    for (let x = 6; x < 32; x += 7) polygon(c, '#f0a033', [[x, 40], [x + 3, 35.6], [x + 6, 35.6], [x + 3, 40]])
+  },
+  reef(c) { // an anchor
+    const parts = [[[20, 11], [20, 38]], [[10, 16], [30, 16]], [[4, 26], [7, 34], [13, 39], [20, 41], [27, 39], [33, 34], [36, 26]]]
+    stroke(c, '#3a4a4a', 2.4, [[20, 0], [20, 4]])
+    for (const [extra, color] of [[2.4, EDGE], [0, '#6f8587']]) {
+      for (const [i, line] of parts.entries()) stroke(c, color, [5, 4, 5][i] + extra, line)
+      c.strokeStyle = color
+      c.lineWidth = 2.6 + extra
+      c.beginPath()
+      c.arc(20, 7, 4, 0, 7)
+      c.stroke()
+    }
+    for (const way of [-1, 1]) {
+      polygon(c, EDGE, [[20 + way * 17.6, 20], [20 + way * 19.8, 31], [20 + way * 9.6, 28.6]])
+      polygon(c, '#8ba0a0', [[20 + way * 17, 22], [20 + way * 18.6, 30], [20 + way * 11.2, 28.2]])
+    }
+    stroke(c, 'rgba(230,250,245,0.55)', 1.2, [[18.8, 13], [18.8, 37]])
+    for (const [x, y, r] of [[21, 30, 2], [12, 37, 1.8], [27, 16, 1.5]]) disc(c, x, y, r, '#b0623c')
+  },
 }
 export const drawThing = (ctx, theme) => (THINGS[theme] ?? THINGS.foundry)(ctx)
 
@@ -91,6 +143,33 @@ const JETS = {
       return { x: 0.5 + (scatter(i * 29) - 0.5) * t * 1.1, y: Math.sin(t * 2.3) * (0.55 + scatter(i) * 0.45), size: 0.9 - t * 0.4, alpha: 1 - t * 0.7, tint: SPARKS[i % SPARKS.length] }
     },
   },
+  spores: {
+    image: 'puff', count: 0.6,
+    place(i, time, strength) {
+      const t = (time / 34 + scatter(i * 5)) % 1
+      const wander = Math.sin(time / 9 + i * 1.7) * 0.12 * t
+      return { x: 0.5 + (scatter(i * 11) - 0.5) * (0.3 + t * 0.7) + wander, y: t * 0.95, size: (0.14 + t * 0.5) * (0.45 + strength * 0.55), alpha: 0.8 * (1 - t), tint: i % 3 ? 0xb6e04a : 0xf0d860 }
+    },
+  },
+  plasma: {
+    image: 'puff', count: 0.6, add: true,
+    place(i, time, strength) {
+      const t = (time / 15 + scatter(i * 7)) % 1
+      return { x: 0.5 + (scatter(i * 3) - 0.5) * (0.6 - t * 0.35), y: t * 0.96, size: (0.5 - t * 0.28) * (0.45 + strength * 0.55), alpha: Math.min(1, (1 - t) * 1.6) * 0.8, tint: t < 0.2 ? 0xffffff : t < 0.55 ? 0x6fe4ff : 0x7a5cff }
+    },
+  },
+  // Scalding water from below the seabed
+  vent: {
+    image: 'puff', count: 0.6,
+    place(i, time, strength) {
+      const t = (time / 24 + scatter(i * 5)) % 1
+      const small = i % 3 === 0
+      return {
+        x: 0.5 + (scatter(i * 11) - 0.5) * (0.35 + t * 0.6), y: t * 0.95, size: (small ? 0.12 : 0.16 + t * 0.5) * (0.45 + strength * 0.55),
+        alpha: (small ? 1 : 0.75) * (1 - t), tint: small ? 0xffffff : t < 0.3 ? 0xffc27a : 0xc4eef5,
+      }
+    },
+  },
 }
 const STYLES = {
   foundry: { jet: 'flame', light: 0xff8a3c },
@@ -98,6 +177,9 @@ const STYLES = {
   park: { jet: 'fireworks', light: 0xff6fae },
   cave: { jet: 'steam', light: 0x9fe8d8 },
   construction: { jet: 'steam', light: 0xffd23f },
+  jungle: { jet: 'spores', light: 0xc8e85a },
+  space: { jet: 'plasma', light: 0x6fe4ff },
+  reef: { jet: 'vent', light: 0xffb066 },
 }
 
 function electric(g, { x, y, w, h }, time, strength) {

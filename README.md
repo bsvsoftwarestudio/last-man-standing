@@ -1,6 +1,6 @@
 # Last Man Standing
 
-A platform arena shooter that runs in the browser. Up to 10 characters, five arenas, one winner. Play against 1 to 9 bots, or online with up to 9 other people. It can be installed, and playing against bots works offline.
+A platform arena shooter that runs in the browser. Up to 10 characters, eight arenas, one winner. Play against 1 to 9 bots, or online with up to 9 other people. It can be installed, and playing against bots works offline.
 
 ## Set up
 You need [Node.js](https://nodejs.org) 22.12 or newer.
@@ -56,6 +56,9 @@ Choose the arena on the menu, or in the room if you opened one:
 | Funfair Park | A one-way lift on each side, a roller coaster of stairs, two pairs of portals |
 | Crystal Cave | Ledges at many heights, short lifts, three pairs of portals |
 | High Rise | Girders with gaps, a one-way hoist on each side |
+| Jungle Canopy | Branches to climb instead of stairs, platforms hauled up by ropes, no escalators |
+| Star Station | A one-way lift through the middle, escalators, four pairs of portals |
+| Sunken Temple | Stone stairs and many short lifts carried by bubbles |
 
 Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 
@@ -113,8 +116,11 @@ Every round against bots or people earns points, also offline. Practising alone 
 - **A knockout:** half of what the average opponent is worth.
 - **Accuracy:** up to 50% more. Fewer than 5 shots count as 5.
 - You may leave once you have been knocked out: the round still counts. Leaving earlier gives nothing.
+- With respawning on, other rules apply: see [Respawning](#respawning).
 
 "Ranking" on the menu shows the best 50 of this month and of all time, and your own place. To join, choose a handle. The game gives you a private code with it: with both, you can go on with your score on another device or after installing the game again. There is no e-mail address and no password, so **a lost code cannot be replaced**. Rounds played before joining, or offline, wait on the device and are sent later. They count for the month in which they arrive.
+
+Under the list you can see when it was last updated. It is kept for up to 10 minutes, so new scores may take that long to show.
 
 Browsers report their own scores. The rules in `firestore.rules` refuse impossible ones, but cannot tell whether a round was really played.
 
@@ -129,10 +135,23 @@ It uses Firebase's free Spark plan (50,000 reads and 20,000 writes a day; about 
 
 To remove a cheater or a rude handle, delete their entry in Firestore under `players` and under `months`, and disable their account in Authentication, or they can come back with it.
 
+## Respawning
+Off at first. Turn it on under Settings, on the menu or in a room. Whoever is knocked out then comes back after 3 seconds, far from the others, with full health, 20 bullets and no other weapons. For 2 seconds nothing can hurt them, unless they shoot first.
+
+The round has no end of its own: it goes on until you choose "End round" in its menu (online, only whoever opened the room can), or until everybody else has left.
+
+Being knocked out costs points, so living long pays:
+- Each knockout scores 100. Each further one without being knocked out in between scores 25 more than the one before, up to 200.
+- Each time you are knocked out costs 50.
+
+So 4 knockouts in one life score 550. The same 4, with 3 times out in between, score 250.
+
+These rounds count for the global ranking too, for what you did in them: the score (never below 0), times half of what the average opponent is worth, with the same bonus for accuracy. There are no points for outlasting others, and no wins. You may leave at any time and keep your points. A long round counts there as several.
+
 ## Fall damage and arena hazards
 Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
-- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave and loose bricks in High Rise. The place lights up red for just over a second before it strikes.
+- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave, loose bricks in High Rise, hornets' nests in the jungle, plasma in the station and anchors in the temple. The place lights up red for just over a second before it strikes.
 
 ## Blood
 Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody is hit, stays on the ground and fades away after about 12 seconds. Everybody chooses for their own screen, also online, and it changes nothing in play.
@@ -142,7 +161,7 @@ Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody i
 
 ## Changing the game
 - Rules and tuning: `src/config.js`
-- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js` (what they are made of) and `src/game/backdrops.js` (the scenery). `npm test` reports what is wrong with a broken level. Run `npm run thumbnails` after changing one.
+- The arenas: `src/level/levels/*.json`, listed in `index.js` there. Their looks: `src/game/themes.js` (what they are made of), `src/game/backdrops.js` (the scenery) and, for the newer arenas, `src/game/looks` (both). `npm test` reports what is wrong with a broken level. Run `npm run thumbnails` after changing one.
 - How the code is organised: `CLAUDE.md`
 
 ## Deploy to Firebase Hosting

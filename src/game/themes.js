@@ -1,16 +1,12 @@
 // What each theme is made of. A theme only changes looks.
 // glass: panes instead of bare steel. floor, ground: draw a platform. box: a crate or whatever it turns into. lamp: a light under a floor.
+// Optional, instead of the usual ones: stair, shaft, platform (of a lift), gate (a door) and wall (beside the arena).
+// The newer themes have files of their own, in looks.
 import { BACKDROPS } from './backdrops.js'
-import { BACK, bolt, disc, FRONT, glow, gradient, grain, inside, polygon, rect, scatter, shade, stroke, topSurface } from './draw.js'
-
-const corners = ({ x, y, w, h }) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
-const front = ({ x, y, w, h }) => ({ x, y: y + FRONT, w, h: h - FRONT })
-
-// The bright line along the front edge of a surface, and the shadow under its lip.
-function lip(ctx, { x, y, w }, bright) {
-  rect(ctx, bright, x, y + FRONT - 0.8, w, 1.5)
-  rect(ctx, gradient(ctx, y + FRONT + 0.6, y + FRONT + 5, ['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']), x, y + FRONT + 0.7, w, 4.4)
-}
+import { BACK, bolt, corners, disc, front, FRONT, glow, gradient, grain, inside, lip, polygon, rect, scatter, shade, stroke, topSurface, tufts } from './draw.js'
+import { jungle } from './looks/jungle.js'
+import { reef } from './looks/reef.js'
+import { space } from './looks/space.js'
 
 // A steel girder: two flanges and a recessed web with stiffeners and rivets.
 function girder(ctx, p, { top, edge, light, mid, dark, worn }) {
@@ -98,18 +94,6 @@ function rock(ctx, p, colors, hanging) {
     }
     grain(ctx, f.x, f.y, f.w, f.h + 8, 1)
   })
-}
-
-// Grass, moss or weeds along a front edge.
-function tufts(ctx, { x, y, w }, tones, density, tall) {
-  for (let i = 0; i < w * density; i++) {
-    const at = x + 1 + scatter(i * 3 + y) * (w - 2)
-    const long = tall * (0.35 + scatter(i * 7 + x) * 0.65)
-    const down = scatter(i * 11) > 0.45
-    stroke(ctx, tones[Math.floor(scatter(i * 5) * tones.length)], 1.3, down
-      ? [[at, y + FRONT - 1.5], [at + (scatter(i) - 0.5) * 2.5, y + FRONT + long]]
-      : [[at, y + FRONT + 1], [at + (scatter(i) - 0.5) * 4, y + FRONT - long * 0.7]])
-  }
 }
 
 // A wooden crate: a frame of boards around planks, with a brace, nails and a mark.
@@ -400,6 +384,9 @@ export const LOOKS = {
     door: '#c1762c',
     around: { earth: '#3b3033', dark: '#231c22', wall: '#4d2f28', edge: '#efb936' },
   },
+  jungle,
+  space,
+  reef,
 }
 
 // The ground below the arena and the walls beside it, which a following camera can see.
@@ -414,8 +401,13 @@ export function drawEarth(ctx, theme, w, h) {
 }
 
 export function drawWall(ctx, theme, w, h) {
-  const { wall, dark, edge } = LOOKS[theme].around
+  const look = LOOKS[theme]
+  const { wall, dark, edge } = look.around
   rect(ctx, wall, 0, 0, w, h)
+  if (look.wall) {
+    look.wall(ctx, w, h)
+    return
+  }
   for (let row = 0, y = 0; y < h; row++, y += 24) {
     for (let x = row % 2 ? -24 : 0; x < w; x += 48) {
       rect(ctx, `rgba(${scatter(x + y * 3) > 0.5 ? '255,255,255' : '0,0,0'},${scatter(x * 3 + y) * 0.09})`, x + 1, y + 1, 46, 22, 1)

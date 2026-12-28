@@ -74,9 +74,13 @@ export function dropItems(state, player) {
     let y = groundBelow(geom, x, floor - CONFIG.player.stepUp)
     // Not over an edge or inside a wall: then it lies where they were.
     if (Math.abs(y - floor) > CONFIG.player.stepUp || !bodyIsClear(geom.solids, x, y)) [x, y] = [player.x, floor]
-    state.pickups.push({ id: state.nextId++, kind, point: -1, x: Math.round(x), y: Math.round(y), amount: player[field] })
+    state.pickups.push({ id: state.nextId++, kind, point: -1, x: Math.round(x), y: Math.round(y), amount: player[field], ...(state.respawn && { until: state.tick + CONFIG.respawn.dropsLast }) })
     player[field] = 0
   })
+  // A round without an end would fill up.
+  const drops = state.pickups.filter((p) => p.point < 0)
+  const excess = new Set(state.respawn ? drops.slice(0, Math.max(0, drops.length - CONFIG.respawn.maxDrops)) : [])
+  if (excess.size) state.pickups = state.pickups.filter((p) => !excess.has(p))
 }
 
 export function createItems(state, geom) {
@@ -95,6 +99,7 @@ export function updateItems(state, geom, events) {
 
   const reach = CONFIG.items.pickupRadius
   state.pickups = state.pickups.filter((pickup) => {
+    if (state.tick >= pickup.until) return false
     const { kind } = pickup
     const taker = state.players.find((p) => p.alive && canUse(p, kind) &&
       Math.abs(p.x - pickup.x) < reach && Math.abs(p.y - pickup.y) < reach)

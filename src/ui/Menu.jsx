@@ -4,7 +4,7 @@ import { changeSettings, play, practise } from './actions.js'
 import { ArenaChoice } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
 import { createRoom, invitedTo, joinRoom } from './online.js'
-import { Blood, Controls, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { Blood, Controls, Difficulty, Rules, SoundSettings } from './Settings.jsx'
 import { Ranking } from './Ranking.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { useStore } from './store.js'
@@ -70,7 +70,7 @@ export function Menu() {
       </div>
       <Version />
       {dialog === 'ranking' && <Ranking onClose={close} />}
-      {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Dangers explain /><Blood /><SoundSettings /></Dialog>}
+      {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Rules explain /><Blood /><SoundSettings /></Dialog>}
       {dialog === 'controls' && <Dialog title="Controls" onClose={close}><Controls /></Dialog>}
       {dialog === 'install' && way in BY_HAND && (
         <Dialog title="Install the app" onClose={close}>

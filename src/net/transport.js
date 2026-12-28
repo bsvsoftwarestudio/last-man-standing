@@ -12,6 +12,7 @@
  * @property {boolean} [stalled]          true while nothing arrives from the referee
  * @property {{ uneven: number, late: number } | null} [connection]   how steady it has been: the steps
  *   that updates are held up, and the share of them that came too late
+ * @property {() => void} [end]           only where the referee is: ends a round with respawning
  * @property {() => void} close           leaves the round
  */
 

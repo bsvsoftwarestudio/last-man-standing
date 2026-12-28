@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from './Dialog.jsx'
-import { explain, getBoard, isHandle, isOpen, myCode, removeMe, showCode, signIn, signOut, signUp } from './ranking.js'
+import { explain, getBoard, KEPT_FOR, isHandle, isOpen, myCode, removeMe, showCode, signIn, signOut, signUp } from './ranking.js'
 import { ShareButton } from './ShareButton.jsx'
 import { useStore } from './store.js'
 
@@ -20,6 +20,18 @@ function Row({ row, you }) {
       <td className="more">{row.shots ? `${Math.round((row.hits / row.shots) * 100)}%` : '–'}</td>
     </tr>
   )
+}
+
+// How old the list is. It is kept for a while, to stay within the free plan.
+function Updated({ at }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 10_000)
+    return () => clearInterval(timer)
+  }, [])
+  const minutes = Math.floor(Math.max(0, now - at) / 60_000)
+  const time = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return <p className="quiet updated">Updated at {time} ({minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : 'over an hour ago'}). New scores can take up to {KEPT_FOR} minutes to show here.</p>
 }
 
 // children: more for the row of periods.
@@ -61,6 +73,7 @@ function Board({ children }) {
           </table>
         </div>
       )}
+      {board && <Updated key={board.at} at={board.at} />}
       {board?.old && <p className="quiet">This list may be out of date: the ranking cannot be reached.</p>}
     </>
   )
