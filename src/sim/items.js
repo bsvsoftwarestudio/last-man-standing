@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js'
 import { bodyIsClear, getGeometry, slopeY } from './collision.js'
 import { random, randomInt } from './rng.js'
-import { GUNS, ROUNDS, takeGun } from './weapons.js'
+import { GUNS, ROUNDS, weapon } from './weapons.js'
 
 export const ITEM_KINDS = ['health', 'grenade', ...GUNS]
 
@@ -20,7 +20,10 @@ const EFFECTS = {
   },
   ...Object.fromEntries(GUNS.map((gun) => [gun, {
     room: (p) => CONFIG[gun].maxRounds - p[ROUNDS[gun]],
-    give: (p, amount) => takeGun(p, gun, amount),
+    give: (p, amount) => {
+      p.gun = weapon(p) // what is in hand stays there, even if this is the gun that ran out: only the player changes it
+      p[ROUNDS[gun]] += amount
+    },
   }])),
 }
 

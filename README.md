@@ -56,7 +56,7 @@ Items appear at random places through the round: weapons, hand grenades, and whi
 | Shotgun | 80 to the body right next to somebody, only 8 far away | 2, 6 |
 | Bazooka | Its rocket goes off like a grenade on the first person, box, door or wall it meets. It flies through stairs and escalators | 1, 3 |
 
-A weapon that ranks above the one in your hand goes straight into it. A lower one is kept for later: switch to it whenever you like. When one runs out, you go on with the next one down that you have, and with the knife when there is nothing else. Whoever is knocked out leaves everything they carried behind for others.
+Picking up a weapon adds it to what you carry, but does not change what is in your hand: switch to it whenever you like. When one runs out, you go on with the next one down that you have, and with the knife when there is nothing else. Whoever is knocked out leaves everything they carried behind for others.
 
 A grenade or a rocket kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
 

@@ -3,7 +3,7 @@ import { CONFIG } from '../src/config.js'
 import { botInput, createBot } from '../src/bots/bot.js'
 import { createState, removePlayer, step } from '../src/sim/index.js'
 import { ITEM_KINDS } from '../src/sim/items.js'
-import { GUNS, ROUNDS, weapon, WEAPONS } from '../src/sim/weapons.js'
+import { ROUNDS, weapon, WEAPONS } from '../src/sim/weapons.js'
 import { AMMO, FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
 const { knife, gun, machineGun, sniper, shotgun, bazooka, grenade, health, items } = CONFIG
@@ -189,7 +189,8 @@ describe('shotgun', () => {
     const s = makeState([200, 1800])
     s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
     run(s, 1)
-    expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'shotgun' })
+    expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'gun' })
+    s.players[0].gun = 'shotgun'
     const shots = run(s, shotgun.cooldown * 2 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
     expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun', 'gun'])
   })
@@ -216,18 +217,22 @@ describe('the order of the weapons', () => {
     for (const field of Object.values(ROUNDS)) expect(p[field]).toBe(0)
   })
 
-  it('puts only a better one straight into the hand', () => {
+  it('leaves what is in hand there when something is picked up, whatever its rank', () => {
     const s = bare()
-    expect(['gun', 'sniper', 'machineGun', 'bazooka', 'shotgun'].map((kind) => take(s, kind))).toEqual(['gun', 'sniper', 'sniper', 'bazooka', 'bazooka'])
-    // Also when they have it already, but had chosen another
+    expect(['gun', 'sniper', 'machineGun', 'bazooka', 'shotgun'].map((kind) => take(s, kind))).toEqual(Array(5).fill('knife'))
+    // Also when they have chosen another
     s.players[0].gun = 'gun'
-    expect(take(s, 'bazooka')).toBe('bazooka')
+    expect(take(s, 'bazooka')).toBe('gun')
+    // Nor does the chosen one come back by itself after it ran out
+    Object.assign(s.players[0], { gun: 'bazooka', bazookaRounds: 0, shotgunRounds: 0, sniperRounds: 0, machineGunRounds: 0 })
+    expect(weapon(s.players[0])).toBe('gun')
+    expect(take(s, 'bazooka')).toBe('gun')
   })
 
   it('hands over to the next one down, and to the knife last of all', () => {
     const s = bare()
     const [p] = s.players
-    for (const kind of GUNS) take(s, kind)
+    p.gun = 'bazooka'
     for (const field of Object.values(ROUNDS)) p[field] = 1
     const used = []
     for (let i = 0; i < 7; i++) {
@@ -300,9 +305,10 @@ describe('the sniper rifle', () => {
     const s = makeState([200, 1800], [{ type: 'box', x: 300, y: FLOOR - 100, w: 50, h: 100 }])
     s.pickups = Array.from({ length: 4 }, (_, i) => ({ id: 990 + i, kind: 'sniper', point: -1, x: 200, y: FLOOR, amount: items.sniper.amount }))
     run(s, 1)
-    expect(s.players[0]).toMatchObject({ sniperRounds: 3, gun: 'sniper' })
+    expect(s.players[0]).toMatchObject({ sniperRounds: 3 })
     expect(s.pickups).toHaveLength(1)
     s.pickups = []
+    s.players[0].gun = 'sniper'
     const events = run(s, 300, { a: press('shoot') })
     expect(events.filter((e) => e.type === 'shot')).toHaveLength(1)
   })

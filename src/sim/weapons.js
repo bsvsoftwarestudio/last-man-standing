@@ -18,12 +18,6 @@ export function weapon(player) {
   return loaded.findLast((gun) => rank(gun) < rank(player.gun)) ?? loaded.at(-1) ?? 'knife'
 }
 
-// A better weapon than the one in hand goes straight into it.
-export function takeGun(player, gun, rounds) {
-  if (rank(gun) > rank(weapon(player))) player.gun = gun
-  player[ROUNDS[gun]] += rounds
-}
-
 // Goes round everything that can be used, one for each press.
 export function swapGun(player, pressed) {
   if (pressed && !player.swapHeld) {

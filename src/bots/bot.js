@@ -78,6 +78,8 @@ export function botInput(bot, state) {
   if (!stance) travel(bot, state, me, geom, graph, input)
   openDoors(bot, state, me, geom, input)
   if (!stabNearby(bot, state, me, solids, skill, input) && enemy && stance !== 'back') attack(bot, state, me, enemy, skill, input)
+  // Picking something up does not put it in hand.
+  else if (weapon(me) === 'knife' && canShoot(me) && !bot.closeSince) input.swap = !me.swapHeld
   dodge(bot, state, me, skill, input)
   fleeGrenades(bot, state, me, graph, input)
   if (state.hazards) avoidHazards(bot, state, me, geom, graph, input)

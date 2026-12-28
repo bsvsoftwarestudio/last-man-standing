@@ -186,5 +186,5 @@ it.each(['foundry', 'park'])('bots go on fighting after coming back, for three m
   for (const n of outs.slice(1)) expect(n).toBeGreaterThan(2) // the first minute is always quiet
   expect(host.state.pickups.length).toBeLessThan(60)
   host.end()
-  expect(host.step().at(-1)).toMatchObject({ type: 'over' })
+  expect(host.step().map((e) => e.type)).toContain('over') // somebody may land on the same step
 })
