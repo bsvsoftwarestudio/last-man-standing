@@ -2,7 +2,7 @@
 // The depth is an illusion: every surface gets a lit top that recedes upwards and a shaded front.
 import { CONFIG } from '../config.js'
 import { escalatorDx } from '../sim/movers.js'
-import { across, BACK, bolt, disc, FRONT, gradient, grain, inside, polygon, rect, shade, softShadow, stroke } from './draw.js'
+import { across, BACK, bolt, disc, FRONT, gradient, grain, inside, polygon, rect, shade, slopeLine, softShadow, stroke } from './draw.js'
 import { LOOKS } from './themes.js'
 
 export function drawArena(ctx, geom, theme) {
@@ -12,8 +12,8 @@ export function drawArena(ctx, geom, theme) {
   const boxes = geom.solids.filter((s) => s.type === 'box').sort((a, b) => a.h - b.h)
   for (const p of platforms) softShadow(ctx, p.x + 8, p.y + 12, p.w - 4, p.h + 4, 16, 0.55)
   if (look.lamp) for (const p of platforms) drawLamps(ctx, p, geom, look)
-  for (const shaft of geom.shafts) drawShaft(ctx, shaft, look)
-  for (const s of geom.slopes) (s.type === 'escalator' ? drawEscalator : drawStairs)(ctx, s, look)
+  for (const shaft of geom.shafts) (look.shaft ?? drawShaft)(ctx, shaft, look)
+  for (const s of geom.slopes) (s.type === 'escalator' ? drawEscalator : look.stair ?? drawStairs)(ctx, s, look)
   for (const p of platforms) (p.h >= 50 ? look.ground : look.floor)(ctx, p)
   for (const d of geom.doors) drawDoorway(ctx, d, look)
   for (const b of boxes) {
@@ -96,15 +96,8 @@ function drawGlassShaft(ctx, { x, y, w, top, foot, loop }, { steel: [dark, light
   rect(ctx, gradient(ctx, top - 1, top + 10, ['#f4ecdd', '#b9a98f']), x - 1, top - 1, w + 2, 11, 2.5)
 }
 
-// Where the ends of a slope are, and how to get from one step to the next.
-function slopeLine(s) {
-  const way = s.direction === 'right' ? 1 : -1
-  const x0 = way > 0 ? s.x : s.x + s.w
-  return { way, foot: s.y + s.h, at: (t) => x0 + way * t * s.w, height: (t) => s.y + s.h * (1 - t) }
-}
-
 function drawStairs(ctx, s, look) {
-  const { tread, side, edge, rail, rope } = look.stairs
+  const { tread, side, edge, rail, rope, bare } = look.stairs // bare: without a railing
   const { way, at, height, foot } = slopeLine(s)
   const count = Math.max(2, Math.round(s.h / 11))
   const [run, rise] = [(s.w / count) * way, s.h / count]
@@ -116,13 +109,13 @@ function drawStairs(ctx, s, look) {
   // Railing on the far side
   const posts = Math.max(2, Math.round(s.w / 48))
   const top = (t, up) => [at(t), height(t) - up]
-  for (let i = 0; i <= posts; i++) {
+  for (let i = 0; i <= posts && !bare; i++) {
     const t = Math.min(0.985, Math.max(0.015, i / posts))
     stroke(ctx, '#0b0d12', 4, [top(t, 0), top(t, 35)])
     stroke(ctx, shade(rail, -0.25), 2.4, [top(t, 0), top(t, 35)])
     if (rope) disc(ctx, ...top(t, 36), 2.6, shade(rail, -0.1))
   }
-  for (const [up, width] of [[35, 4], [19, 2.4]]) {
+  for (const [up, width] of bare ? [] : [[35, 4], [19, 2.4]]) {
     const points = Array.from({ length: posts * 8 + 1 }, (_, i) => {
       const sag = rope ? Math.sin(((i % 8) / 8) * Math.PI) * 5 : 0
       const [x, y] = top(i / (posts * 8), up)
@@ -232,6 +225,10 @@ export function drawLift(ctx, w, theme) {
   const look = LOOKS[theme]
   const [dark, light, deep] = look.steel
   const [x, y] = [LIFT_SIDE, BACK]
+  if (look.platform) {
+    look.platform(ctx, x, y, w)
+    return
+  }
   // Struts below
   const foot = y + 28
   for (const [a, b] of [[x + 5, x + w / 2 - 7], [x + w - 5, x + w / 2 + 7]]) {
@@ -279,7 +276,8 @@ function drawGlassDoor(ctx, w, h, color, dark, light) {
 
 export function drawDoor(ctx, h, theme) {
   const w = CONFIG.door.width
-  const { door: color, glass, steel: [dark, light] } = LOOKS[theme]
+  const { door: color, glass, gate, steel: [dark, light] } = LOOKS[theme]
+  if (gate) return gate(ctx, w, h)
   if (glass) return drawGlassDoor(ctx, w, h, color, dark, light)
   rect(ctx, '#0b0c10', 0, 0, w, h)
   rect(ctx, across(ctx, 0, w, [shade(color, 0.35), color, shade(color, -0.45)]), 0.8, 0, w - 1.6, h - 1)

@@ -567,6 +567,7 @@ describe('a round over the internet', () => {
     const mine = () => guests[0].transport.state.players.find((p) => p.id === guests[0].id)
     let glides = 0
     let last = null
+    let [apart, longest, comebacks] = [0, 0, 0]
     const seen = play(net, host, guests, 5400, {
       keys: (i) => press(...(i % 240 < 120 ? ['left'] : ['right']), ...(i % 40 < 3 ? ['shoot'] : [])),
       each: () => {
@@ -574,9 +575,15 @@ describe('a round over the internet', () => {
         const { x, y, alive } = mine()
         // Never drawn on the way from where they were knocked out to where they come back
         if (last?.alive && alive && Math.abs(x - last.x) + Math.abs(y - last.y) > 40) glides++
+        if (last && !last.alive && alive) comebacks++
         last = { x, y, alive }
+        // Knocked out and back in the game at nearly the same time as the referee says
+        apart = alive === host.state.players.find((p) => p.id === guests[0].id).alive ? 0 : apart + 1
+        longest = Math.max(longest, apart)
       },
     })
+    expect(comebacks).toBeGreaterThan(0)
+    expect(longest).toBeLessThan(40)
     expect(seen.host.filter((e) => e.type === 'respawn').length).toBeGreaterThan(5)
     expect(glides).toBe(0)
     play(net, host, guests, 200)

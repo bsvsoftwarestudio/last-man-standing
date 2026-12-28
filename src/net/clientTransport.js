@@ -267,7 +267,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
 
   function showMe() {
     blend(slip)
-    Object.assign(me, body, { x: body.x + slip.x, y: body.y + slip.y })
+    // Whether they are still in is not predicted: `body` may be from before they came back.
+    Object.assign(me, body, { alive: me.alive, x: body.x + slip.x, y: body.y + slip.y })
   }
 
   // Where somebody probably is, `steps` after the last that is known of them.

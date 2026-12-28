@@ -46,7 +46,7 @@ describe('portals in the built-in arenas', () => {
   const { width } = CONFIG.world
   const half = CONFIG.player.width / 2
 
-  it.each(['park', 'cave'])('have no room behind them, and let everybody out again (%s)', (id) => {
+  it.each(['park', 'cave', 'space'])('have no room behind them, and let everybody out again (%s)', (id) => {
     const level = loadBuiltInLevel(id)
     const geom = getGeometry(level)
     expect(geom.portals.length).toBeGreaterThan(0)
