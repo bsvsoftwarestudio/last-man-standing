@@ -1,7 +1,7 @@
 // What the buttons do: the link between the interface and the game.
 import { loadBuiltIn } from '../game/levels.js'
 import { setSound, unlockSound } from '../game/sounds.js'
-import { enterFullscreen, view } from '../game/view.js'
+import { enterFullscreen, undoZoom, view } from '../game/view.js'
 import { applyTuning, loadTuning, resetTuning, SHOW_TUNING } from '../game/tuning.js'
 import { createLocalTransport } from '../net/localTransport.js'
 import { addBots, withColors } from '../net/room.js'
@@ -23,6 +23,7 @@ export const practise = () => start(true)
 export function readyToPlay() {
   unlockSound()
   enterFullscreen()
+  undoZoom()
   view.wide = getStore().settings.wide
   setSound(getStore().settings)
 }
@@ -123,6 +124,7 @@ export function setPaused(paused) {
 
 export function resume() {
   enterFullscreen()
+  undoZoom()
   setPaused(false)
 }
 

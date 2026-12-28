@@ -1,30 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { clearTouch, holdTouch } from '../game/touch.js'
+import { DEFAULT_LAYOUT, placeStyle, SIZES } from '../game/layout.js'
 import { readStick } from '../game/view.js'
+import { follow } from './follow.js'
 import { useStore } from './store.js'
 
-const REACH = 46 // how far the knob travels
+const REACH = 46 // how far the knob travels, on a stick of the usual size
 
-// Follows one finger from the moment it lands, wherever it slides afterwards.
-function follow(e, onMove, onEnd) {
-  e.preventDefault()
-  const element = e.currentTarget
-  const { pointerId } = e
-  element.setPointerCapture(pointerId)
-  const move = (m) => { if (m.pointerId === pointerId) onMove(m) }
-  const end = (m) => {
-    if (m.pointerId !== pointerId) return
-    element.removeEventListener('pointermove', move)
-    element.removeEventListener('lostpointercapture', end)
-    onEnd()
-  }
-  element.addEventListener('pointermove', move)
-  // Also fires when the finger lifts or the system takes the touch away.
-  element.addEventListener('lostpointercapture', end)
-}
+export const StickFace = ({ knob }) => (
+  <>
+    <span className="hint-left">◀</span><span className="hint-right">▶</span><span className="hint-down">crawl</span>
+    <i ref={knob} />
+  </>
+)
 
-// The stick appears under the thumb, anywhere in the lower left of the screen.
-function Stick() {
+// The stick appears under the thumb, anywhere low on its side of the screen.
+function Stick({ place: { x, y, scale } }) {
   const base = useRef(null)
   const knob = useRef(null)
   const busy = useRef(false)
@@ -32,18 +23,21 @@ function Stick() {
   const start = (e) => {
     if (busy.current) return
     busy.current = true
-    const area = e.currentTarget.getBoundingClientRect()
+    const area = base.current.parentElement.getBoundingClientRect()
+    const { style } = base.current
+    const half = (SIZES.stick * scale) / 2
     let [x0, y0] = [e.clientX, e.clientY]
     const place = () => {
-      base.current.style.left = `${x0 - area.left}px`
-      base.current.style.top = `${y0 - area.top}px`
+      style.left = `${x0 - area.left - half}px`
+      style.top = `${y0 - area.top - half}px`
+      style.right = style.bottom = 'auto'
     }
     place()
     base.current.classList.add('held')
     follow(e, (m) => {
       let dx = m.clientX - x0
       let dy = m.clientY - y0
-      const far = Math.hypot(dx, dy) / REACH
+      const far = Math.hypot(dx, dy) / (REACH * scale)
       if (far > 1) {
         // The stick trails behind a thumb that wanders off, so turning back is instant.
         x0 += dx - dx / far
@@ -60,22 +54,26 @@ function Stick() {
       for (const action of ['left', 'right', 'down']) holdTouch(action, false)
       if (!base.current) return
       base.current.classList.remove('held')
-      base.current.style.left = base.current.style.top = ''
+      const { left, right, top, bottom } = placeStyle('stick', { x, y, scale })
+      Object.assign(style, { left, right, top, bottom })
       knob.current.style.transform = ''
     })
   }
 
+  const reach = (SIZES.stick * scale) / 2 // so that it always includes the stick itself
   return (
-    <div className="stick-area" onPointerDown={start}>
-      <div className="stick" ref={base}>
-        <span className="hint-left">◀</span><span className="hint-right">▶</span><span className="hint-down">crawl</span>
-        <i ref={knob} />
-      </div>
-    </div>
+    <>
+      <div className="stick-area" onPointerDown={start} style={{
+        [x < 0 ? 'right' : 'left']: 0,
+        width: `max(45%, ${Math.abs(x) + reach}px + var(--edge-${x < 0 ? 'r' : 'l'}))`,
+        height: `max(72%, ${y + reach}px + var(--edge-b))`,
+      }} />
+      <div className="touch-area"><div className="stick" ref={base} style={placeStyle('stick', { x, y, scale })}><StickFace knob={knob} /></div></div>
+    </>
   )
 }
 
-function Hold({ action, className = '', label, children }) {
+function Hold({ action, place, className = '', label, children }) {
   // A button can go away under the finger, as after the last grenade. Nobody hears of the finger lifting then.
   useEffect(() => () => holdTouch(action, false), [action])
   const press = (e) => {
@@ -87,7 +85,7 @@ function Hold({ action, className = '', label, children }) {
       classList.remove('held')
     })
   }
-  return <div role="button" aria-label={label} className={`touch-button ${action} ${className}`} onPointerDown={press}>{children}</div>
+  return <div role="button" aria-label={label} className={`touch-button ${action} ${className}`} style={placeStyle(action, place)} onPointerDown={press}>{children}</div>
 }
 
 export function TouchControls() {
@@ -97,6 +95,7 @@ export function TouchControls() {
   const door = useStore((s) => s.hud?.door ?? 'none')
   const alive = useStore((s) => s.hud?.alive ?? false)
   const paused = useStore((s) => s.paused)
+  const layout = useStore((s) => s.settings.layout) ?? DEFAULT_LAYOUT
   useEffect(() => {
     clearTouch()
     return clearTouch
@@ -104,13 +103,13 @@ export function TouchControls() {
   if (!alive) return null
   return (
     <div className="touch" onContextMenu={(e) => e.preventDefault()}>
-      <Stick />
-      <div className="touch-buttons">
-        <Hold action="interact" className={door} label={door === 'locked' ? 'Door, locked' : 'Door'}>{door === 'locked' ? 'Locked' : 'Door'}</Hold>
-        {guns > 1 && <Hold action="swap" label="Switch weapon">Switch</Hold>}
-        {grenades > 0 && <Hold action="throw" label="Throw grenade">Grenade<b>{grenades}</b></Hold>}
-        <Hold action="jump" label="Jump">Jump</Hold>
-        <Hold action="shoot" label={knife ? 'Stab' : 'Fire'}>{knife ? 'Stab' : 'Fire'}</Hold>
+      <Stick place={layout.stick} />
+      <div className="touch-area">
+        <Hold action="interact" place={layout.interact} className={door} label={door === 'locked' ? 'Door, locked' : 'Door'}>{door === 'locked' ? 'Locked' : 'Door'}</Hold>
+        {guns > 1 && <Hold action="swap" place={layout.swap} label="Switch weapon">Switch</Hold>}
+        {grenades > 0 && <Hold action="throw" place={layout.throw} label="Throw grenade">Grenade<b>{grenades}</b></Hold>}
+        <Hold action="jump" place={layout.jump} label="Jump">Jump</Hold>
+        <Hold action="shoot" place={layout.shoot} label={knife ? 'Stab' : 'Fire'}>{knife ? 'Stab' : 'Fire'}</Hold>
       </div>
     </div>
   )

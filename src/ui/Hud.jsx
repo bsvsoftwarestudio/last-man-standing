@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { CONFIG } from '../config.js'
 import { drawGun, NAMES } from '../game/gunArt.js'
+import { DEFAULT_KEYS, keyNames } from '../game/keys.js'
 import { chooseWeapon } from '../game/touch.js'
 import { SHOW_TUNING } from '../game/tuning.js'
 import { view } from '../game/view.js'
 import { ROUNDS, WEAPONS } from '../sim/weapons.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
-import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
 import { clock } from './time.js'
 
@@ -61,7 +61,11 @@ export function Hud() {
   const practice = useStore((s) => s.practice)
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
+  const keys = useStore((s) => s.settings.keys) ?? DEFAULT_KEYS
+  const letters = useStore((s) => s.settings.letters)
   if (!hud) return null
+  const swapKeys = keyNames(keys, 'swap', letters)
+  const throwKeys = keyNames(keys, 'throw', letters)
   const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft, alone } = hud
   return (
     <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
@@ -77,8 +81,8 @@ export function Hud() {
             </div>
             {alone && <span className="left-count">Nobody else is here yet. Others can join.</span>}
             {hud.guns === 1 && <span className="find">Find a weapon!</span>}
-            {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
-            {grenades > 0 && !view.touch && <div className="grenades"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
+            {hud.guns > 1 && !view.touch && swapKeys && <span className="swap-key">{swapKeys} to switch</span>}
+            {grenades > 0 && !view.touch && <div className="grenades"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'}{throwKeys && ` (${throwKeys})`}</div>}
           </>
         ) : respawn ? (
           <div className="spectating" role="status">{deaths ? 'Knocked out. Back' : 'You are in. Starting'} in <b>{backIn}</b></div>

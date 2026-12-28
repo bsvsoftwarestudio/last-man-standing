@@ -1,44 +1,38 @@
+import { useId, useState } from 'react'
 import { CONFIG } from '../config.js'
-import { isMac } from '../game/keyboard.js'
+import { ACTIONS, DEFAULT_KEYS, keyNames } from '../game/keys.js'
 import { view } from '../game/view.js'
 import { changeSettings } from './actions.js'
+import { ButtonEditor } from './ButtonEditor.jsx'
+import { KeyEditor } from './KeyEditor.jsx'
 import { useStore } from './store.js'
 import { minutesText } from './time.js'
 
-export const SWAP_KEYS = `${isMac ? 'Option' : 'Ctrl'} or Q`
-const CONTROLS = [
-  ['Move', '← → or A D'],
-  ['Jump', '↑ or W'],
-  ['Lie down and crawl', 'Hold ↓ or S'],
-  ['Drop off stairs', '↓ or S'],
-  ['Shoot or stab', 'Space'],
-  ['Throw grenade', 'G'],
-  ['Switch weapon', SWAP_KEYS],
-  ['Open or close door', 'Shift or E'],
-  ['Mute', 'M'],
-  ['Pause', 'Esc or P'],
-]
-
 const TOUCH_CONTROLS = [
-  ['Move', 'Left thumb: slide'],
+  ['Move', 'Slide a thumb on the stick'],
   ['Lie down and crawl', 'Slide down and hold'],
   ['Drop off stairs', 'Slide down'],
-  ['Everything else', 'Buttons on the right'],
+  ['Everything else', 'The other buttons'],
   ['See more of the arena', 'Wide view'],
 ]
+
+// Not a fieldset: browsers do not agree on where the name of one goes.
+function Row({ label, children }) {
+  const id = useId()
+  return <div className="row choices" role="radiogroup" aria-labelledby={id}><span id={id} className="label">{label}</span>{children}</div>
+}
 
 function Choice({ setting, label, options }) {
   const value = useStore((s) => s.settings[setting])
   return (
-    <fieldset className="row">
-      <legend>{label}</legend>
+    <Row label={label}>
       {options.map((option) => (
         <label key={option} className="choice">
           <input type="radio" name={setting} checked={value === option} onChange={() => changeSettings({ [setting]: option })} />
           <span>{option[0].toUpperCase() + option.slice(1)}</span>
         </label>
       ))}
-    </fieldset>
+    </Row>
   )
 }
 
@@ -56,15 +50,14 @@ function Either({ setting, label, options, about, onChange }) {
   }
   return (
     <div className="either">
-      <fieldset className="row">
-        <legend>{label}</legend>
+      <Row label={label}>
         {options.map(([value, text]) => (
           <label key={text} className="choice">
             <input type="radio" name={setting} checked={chosen === value} onChange={() => choose(value)} />
             <span>{text}</span>
           </label>
         ))}
-      </fieldset>
+      </Row>
       {about && <p className="quiet">{about}</p>}
     </div>
   )
@@ -137,11 +130,20 @@ export function SoundSettings() {
 }
 
 export function Controls() {
+  const keys = useStore((s) => s.settings.keys) ?? DEFAULT_KEYS
+  const letters = useStore((s) => s.settings.letters)
+  const [editing, setEditing] = useState(false)
+  const Editor = view.touch ? ButtonEditor : KeyEditor
+  const list = view.touch ? TOUCH_CONTROLS : Object.entries(ACTIONS).map(([action, label]) => [label, [action === 'pause' && 'Esc', keyNames(keys, action, letters)].filter(Boolean).join(' or ') || 'No key'])
   return (
-    <dl className="controls">
-      {(view.touch ? TOUCH_CONTROLS : CONTROLS).map(([action, keys]) => (
-        <div key={action}><dt>{action}</dt><dd>{keys}</dd></div>
-      ))}
-    </dl>
+    <>
+      <dl className="controls">
+        {list.map(([action, how]) => (
+          <div key={action}><dt>{action}</dt><dd>{how}</dd></div>
+        ))}
+      </dl>
+      <button type="button" className="small" onClick={() => setEditing(true)}>{view.touch ? 'Move or resize the buttons' : 'Change keys'}</button>
+      {editing && <Editor onClose={() => setEditing(false)} />}
+    </>
   )
 }

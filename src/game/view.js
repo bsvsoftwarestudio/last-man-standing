@@ -4,7 +4,11 @@ import { CONFIG } from '../config.js'
 const { width: W, height: H } = CONFIG.world
 const CLOSE_HEIGHT = 600 // how much of the arena's height the close view shows
 const BELOW = 150 // room under the arena, so the controls do not cover anybody on the ground floor
-const ABOVE = 120 // sky over the arena, so the display does not cover anybody on the top floor
+// The installed game on an iPad, where the system's own bar lies over the top of the page.
+const { userAgent = '', maxTouchPoints = 0, standalone } = globalThis.navigator ?? {}
+export const ipadApp = standalone === true && maxTouchPoints > 1 && !/iPhone|iPod/.test(userAgent)
+// Sky over the arena, so the display does not cover anybody on the top floor. On an iPad the display is further down.
+const ABOVE = ipadApp ? 190 : 120
 const BESIDE = 70
 
 const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -70,4 +74,14 @@ export async function enterFullscreen() {
   } catch {
     // Not supported or not allowed: the game still fills whatever space there is.
   }
+}
+
+// Somebody may have zoomed the page on the menu, which would leave the display and the buttons outside the screen.
+// A page cannot set the zoom, but not allowing any for a moment brings it back.
+export function undoZoom() {
+  const viewport = document.querySelector('meta[name=viewport]')
+  if (!(window.visualViewport?.scale > 1.01) || viewport.content.includes('maximum')) return
+  const { content } = viewport
+  viewport.content = `${content}, maximum-scale=1`
+  setTimeout(() => { viewport.content = content }, 500)
 }
