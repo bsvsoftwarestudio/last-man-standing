@@ -21,14 +21,15 @@ export function CreateRoom({ onClose }) {
   )
 }
 
+// Only what keeps somebody from playing at once.
 function describe({ problem, playing, respawn }) {
   if (problem === 'version') return 'Uses another version of the game'
   if (problem === 'full') return 'Full'
-  if (!playing) return 'Waiting to start'
-  return respawn ? 'Playing now: you can join in' : 'Playing now: you join the next round'
+  return playing && !respawn ? 'You join the next round' : null
 }
 
 function Entry({ room }) {
+  const note = describe(room)
   const arena = BUILT_IN.find((level) => level.id === room.arena)
   return (
     <li className="open-room">
@@ -36,7 +37,7 @@ function Entry({ room }) {
       <div>
         <b>{room.host}</b>
         <span>{gameText(room)}{arena && `, ${arena.name}`}</span>
-        <span className="quiet">{room.players} of {CONFIG.match.maxPlayers} players. {describe(room)}</span>
+        <span className="quiet">{room.players} of {CONFIG.match.maxPlayers} players{note && `. ${note}`}</span>
       </div>
       <button type="button" disabled={!!room.problem} aria-label={`Join the room of ${room.host}`} onClick={() => joinRoom(room.code)}>Join</button>
     </li>

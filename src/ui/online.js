@@ -7,8 +7,10 @@ import { keepScreenOn } from '../online/awake.js'
 import { isCode, joinRoom as connect, openRoom, tidyCode } from '../online/peer.js'
 import { updateBeforeRound } from '../pwa/update.js'
 import { backToMenu, showRoom, playRound, prepareGame, readyToPlay, showLoading } from './actions.js'
-import { playerName } from './ranking.js'
+import { myHandle, playerName } from './ranking.js'
 import { getStore, setStore } from './store.js'
+
+const ENTER_WAIT = 25_000 // ms: a slow phone needs a while to check and draw the arena
 
 /* global __VERSION__ */
 
@@ -20,6 +22,7 @@ const PROBLEMS = {
   settings: 'This version of the game was built with wrong relay settings, so nobody can connect. See "The relay" in the README.',
   unsupported: 'This browser cannot connect to other players. Try a current version of Chrome, Edge, Firefox or Safari.',
   full: 'That room is full.',
+  twice: 'You are already in this room on another device. Leave it there first. If you have only just left, wait a few seconds and try again.',
   level: 'The room\'s arena could not be used by this version of the game.',
   gone: 'The room has closed, or the connection to it was lost.',
 }
@@ -98,6 +101,7 @@ export async function createRoom() {
     const room = createHostRoom({
       version: __VERSION__,
       name: playerName(),
+      handle: myHandle(),
       level,
       rules: getStore().settings,
       onChange(members, playing) {
@@ -142,11 +146,18 @@ export async function joinRoom(typed) {
     attempt.room = joinHostRoom(link, {
       version: __VERSION__,
       name: playerName(),
+      handle: myHandle(),
       checkLevel: (text, done) => checkLevel(text).then(done),
       onRoom(members, playerId, rules, playing) {
         if (attempt.over) return
         setStore({ room: { code, host: false, playerId, members, playing, arena: attempt.arena, rules } })
-        if (getStore().screen === 'connecting') setStore({ screen: 'room' })
+        if (getStore().screen !== 'connecting') return
+        // Straight into a game that can be joined. The room is for waiting, or for when they are not let in after all.
+        clearTimeout(attempt.entering)
+        const show = () => { if (!attempt.over && getStore().screen === 'connecting') setStore({ screen: 'room' }) }
+        if (!playing || !rules.respawn) return show()
+        setStore({ connecting: 'Joining the game…' })
+        attempt.entering = setTimeout(show, ENTER_WAIT)
       },
       onLevel(level) {
         attempt.arena = level.name

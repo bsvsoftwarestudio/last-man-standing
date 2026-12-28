@@ -85,7 +85,7 @@ To tell others about the game, choose "Share the game" on the menu. To play toge
    - **Public:** everybody sees it under "Open rooms" on their menu, with the host's name, and can join.
    - **Private:** only people with its 5-letter code, or the link from "Invite with a link", can join.
 2. The others choose "Open rooms" and then "Join", or type the code, or open the link. Everybody must have the same version of the game: the menu shows it.
-3. The person who opened the room can add bots, and starts each round. A [timed game](#timed-games) can be joined at any time. If the last one standing wins, whoever joins during a round waits for the next one.
+3. The person who opened the room can add bots, and starts each round. A [timed game](#timed-games) can be joined at any time. If the last one standing wins, whoever joins during a round waits for the next one. With a [handle](#global-ranking), you can be in a room on one device at a time.
 
 Good to know:
 - The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.

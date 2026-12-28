@@ -53,6 +53,7 @@ const say = (changes) => setStore({ ranking: { ...getStore().ranking, ...changes
 say({ handle: who?.handle ?? null, waiting: box.waiting })
 
 export const myCode = () => who?.code ?? ''
+export const myHandle = () => who?.handle ?? null
 // What others see in a round.
 export const playerName = () => who?.handle ?? getStore().settings.name
 

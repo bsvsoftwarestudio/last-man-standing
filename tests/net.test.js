@@ -194,6 +194,28 @@ describe('a room', () => {
     expect(openRoom(createNetwork(), 1, makeLevel(), { version: '2' }).guests[0].end).toBe('version')
   })
 
+  it('does not take the same handle twice, until it has left', () => {
+    const net = createNetwork()
+    const room = createHostRoom({ version: '1', name: 'Ann', handle: 'Ann_1', level: makeLevel(), onChange: () => {} })
+    const join = (handle) => {
+      const [near, far] = net.connect()
+      const g = { end: null }
+      room.connect(far)
+      g.room = joinHostRoom(near, { version: '1', name: 'Same', handle, onRoom() {}, onStart() {}, onEnd: (reason) => { g.end = reason } })
+      settle(net)
+      return g
+    }
+    const first = join('Ben_2')
+    // Capitals make no difference, and neither does being the host. Without a handle, or with nonsense, a name may be shared.
+    expect(['BEN_2', 'ann_1', null, null, 7, 'no spaces'].map((handle) => join(handle).end)).toEqual(['twice', 'twice', null, null, null, null])
+    expect(first.end).toBe(null)
+    expect(room.members()).toHaveLength(6)
+    first.room.leave()
+    settle(net)
+    expect(join('ben_2').end).toBe(null)
+    expect(room.members()).toHaveLength(6)
+  })
+
   it('tidies names, and fills up with bots only as far as ten', () => {
     const net = createNetwork()
     const { room } = openRoom(net, 2, makeLevel(), { name: '  a\u0000\u202eb   c-far-too-long-name' })
@@ -276,7 +298,12 @@ describe('joining while a round goes on', () => {
     g.room = joinHostRoom(near, {
       version: '1', name: 'Late',
       onRoom: (members, id, rules, playing) => Object.assign(g, { members, id, playing }),
-      onStart: (round) => { g.rounds.push(round); g.transport = round.transport },
+      onStart: (round) => {
+        g.rounds.push(round)
+        g.transport = round.transport
+        const { alive, x, y } = g.transport.state.players.find((p) => p.id === g.id)
+        g.first = { alive, x, y }
+      },
       onEnd: (reason) => { g.end = reason },
       ...changes,
     })
@@ -298,6 +325,9 @@ describe('joining while a round goes on', () => {
     const all = [...guests, late]
     const seen = play(net, host, all, 900)
     expect(late.rounds).toHaveLength(1)
+    expect(late.first).toMatchObject({ alive: true }) // no waiting, and seen from where they start
+    const arrived = seen.host.find((e) => e.type === 'respawn' && e.playerId === 'p3')
+    expect(Math.abs(late.first.x - arrived.x) + Math.abs(late.first.y - arrived.y)).toBeLessThan(2)
     const ids = ['p1', 'p2', 'bot1', 'bot2', 'p3']
     for (const t of [host, guests[0].transport, late.transport]) expect(t.state.players.map((p) => p.id)).toEqual(ids)
     expect(seen.host.filter((e) => e.type === 'enter')).toMatchObject([{ player: { id: 'p3', name: 'Late' } }])

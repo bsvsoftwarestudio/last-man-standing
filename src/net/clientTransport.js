@@ -35,6 +35,7 @@ const WAIT = 0.1 // how much slower than real the others may be shown, to fall f
 const WAIT_DRY = 0.25 // the same when snapshots are missing
 const CATCH_UP = 0.03 // how much faster, to come closer again
 const BLEND = { x: 2, y: 5 } // px a step at most, in which a wrong guess is put right
+const PATIENCE = 300 // steps after which somebody who joins stops waiting to be in
 const DOOR_WAIT = 60 // steps to wait for the referee to agree about a door
 
 const NOTHING = Object.freeze(emptyInput())
@@ -116,12 +117,16 @@ export function createClientTransport({ playerId, players, level, round, countdo
     }
     const s = readSnapshot(bytes, geom, state.players.length)
     if (!s || s.round !== round || (snapshots.length && s.tick <= newest().tick)) return
+    // Somebody who joins sees nothing until they are in themselves, so that they start where they stand.
+    if (soFar && !snapshots.length && !s.players[index].alive && s.tick < soFar.backAt + PATIENCE) return
     // At the start, and after this computer has been asleep.
     const slept = s.tick + 1 > state.tick
     if (slept) jumpTo(s.tick + (gaps.length ? Math.max(1, Math.round(quantile(gaps, 0.5) + gained)) : FIRST_LEAD))
     if (!snapshots.length) {
       behind = wanted = state.tick - s.tick + MARGIN
       state.players.forEach((p, i) => Object.assign(p, { x: s.players[i].x, y: s.players[i].y, facing: s.players[i].facing }))
+      if (soFar) me.alive = s.players[index].alive
+      Object.assign(body, { x: me.x, y: me.y, facing: me.facing })
     }
     snapshots.push(s)
     if (snapshots.length > 60) snapshots.shift()

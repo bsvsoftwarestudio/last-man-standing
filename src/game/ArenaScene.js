@@ -12,7 +12,7 @@ import { NAMES } from './gunArt.js'
 import { createHazards, drawThing, THING } from './hazardArt.js'
 import { PARTS } from './itemArt.js'
 import { playSound } from './sounds.js'
-import { drawEarth, drawWall } from './themes.js'
+import { drawAbove, drawEarth, drawWall } from './themes.js'
 import { DETAIL, frameArena, MARGIN, SHARP, view } from './view.js'
 
 const { width: W, height: H } = CONFIG.world
@@ -85,19 +85,21 @@ export class ArenaScene extends Phaser.Scene {
     this.pickups = new Map()
     this.grenades = new Map()
     this.effects = createEffects(this, this.geom, { blood: this.blood, depth: DEPTH })
-    this.findMe = this.makeFinder(state.startTick, true)
+    this.findMe = this.makeFinder(Math.max(state.startTick, state.tick), true) // later for somebody who joins
     this.draw(0)
   }
 
-  // Solid ground below the arena and walls beside it, which a following camera can see.
+  // Solid ground below the arena, walls beside it and more of its sky above, which a following camera can see.
   drawSurround() {
-    const { below, beside } = MARGIN
+    const { above, below, beside } = MARGIN
     const { theme } = this.session.state.level
     this.canvas('earth', W + beside * 2, below, 1, (c) => drawEarth(c, theme, W + beside * 2, below))
-    this.canvas('wall', beside, H, 1, (c) => drawWall(c, theme, beside, H))
+    this.canvas('wall', beside, H + above, 1, (c) => drawWall(c, theme, beside, H + above))
+    this.canvas('sky', W, above, 1, (c) => drawAbove(c, theme, this.textures.get('arena').getSourceImage(), W, above))
+    this.add.image(0, -above, 'sky').setOrigin(0).setDepth(DEPTH.arena)
     this.add.image(-beside, H, 'earth').setOrigin(0).setDepth(DEPTH.label)
-    this.add.image(-beside, 0, 'wall').setOrigin(0).setDepth(DEPTH.label)
-    this.add.image(W, 0, 'wall').setOrigin(0).setFlipX(true).setDepth(DEPTH.label)
+    this.add.image(-beside, -above, 'wall').setOrigin(0).setDepth(DEPTH.label)
+    this.add.image(W, -above, 'wall').setOrigin(0).setFlipX(true).setDepth(DEPTH.label)
   }
 
   // An image from itemArt.js at its real size, however finely it was drawn.

@@ -30,18 +30,16 @@ function Picture({ weapon }) {
   return <canvas ref={canvas} width={144} height={60} />
 }
 
-// Everything they can use, from the lowest in rank. The one in hand has its name written out.
-// Tapping one takes it in hand as soon as the finger lands. The names then move the others along, so the click that
-// follows may be on a neighbour: only clicks without a pointer count, as from a keyboard or a screen reader.
+// Everything they can use, from the lowest in rank. Tapping one takes it in hand as soon as the finger lands: no
+// click follows while another finger steers. Clicks count only without a pointer, as from a keyboard or a screen reader.
 function Weapons({ hud }) {
   return (
     <ul className="weapons" aria-label="Weapons">
       {WEAPONS.filter((weapon) => weapon === 'knife' || hud[ROUNDS[weapon]] > 0).map((weapon) => (
         <li key={weapon}>
-          <button type="button" className={hud.gun === weapon ? 'selected' : ''} aria-pressed={hud.gun === weapon} aria-label={NAMES[weapon]}
+          <button type="button" className={hud.gun === weapon ? 'selected' : ''} aria-pressed={hud.gun === weapon} aria-label={NAMES[weapon]} title={NAMES[weapon]}
             onPointerDown={() => chooseWeapon(weapon)} onMouseDown={(e) => e.preventDefault()} onClick={press((e) => { if (!e.detail) chooseWeapon(weapon) })}>
             <Picture weapon={weapon} />
-            {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
             {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
           </button>
         </li>
@@ -70,11 +68,13 @@ export function Hud() {
       <div className="hud-left">
         {alive ? (
           <>
-            <div className={`health ${health <= 30 ? 'low' : ''}`} role="meter" aria-label="Health" aria-valuenow={health} aria-valuemin={0} aria-valuemax={CONFIG.health.start}>
-              <i style={{ width: `${(health / CONFIG.health.start) * 100}%` }} />
-              <span>{health}</span>
+            <div className="hud-bar">
+              <div className={`health ${health <= 30 ? 'low' : ''}`} role="meter" aria-label="Health" aria-valuenow={health} aria-valuemin={0} aria-valuemax={CONFIG.health.start}>
+                <i style={{ width: `${(health / CONFIG.health.start) * 100}%` }} />
+                <span>{health}</span>
+              </div>
+              <Weapons hud={hud} />
             </div>
-            <Weapons hud={hud} />
             {alone && <span className="left-count">Nobody else is here yet. Others can join.</span>}
             {hud.guns === 1 && <span className="find">Find a weapon!</span>}
             {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
