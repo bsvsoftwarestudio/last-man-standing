@@ -1,22 +1,47 @@
+import { useEffect, useRef } from 'react'
 import { CONFIG } from '../config.js'
+import { drawGun, NAMES } from '../game/gunArt.js'
 import { SHOW_TUNING } from '../game/tuning.js'
 import { view } from '../game/view.js'
+import { ROUNDS, WEAPONS } from '../sim/weapons.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
 import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
 import { clock } from './time.js'
-
-const GUNS = [
-  { gun: 'gun', name: 'Pistol', field: 'ammo' },
-  { gun: 'machineGun', name: 'Machine gun', field: 'machineGunRounds' },
-  { gun: 'shotgun', name: 'Shotgun', field: 'shotgunRounds' },
-]
 
 const CAUSES = { fall: 'fell too far', hazard: 'was caught by a hazard' }
 
 function Name({ id }) {
   const { name, color } = playerInfo(id)
   return <b style={{ color }}>{name}</b>
+}
+
+// Drawn by the game's own art, 48 by 20.
+function Picture({ weapon }) {
+  const canvas = useRef(null)
+  useEffect(() => {
+    const ctx = canvas.current.getContext('2d')
+    ctx.setTransform(3, 0, 0, 3, 0, 0)
+    ctx.clearRect(0, 0, 48, 20)
+    ctx.translate({ knife: 17, gun: 21, bazooka: 19 }[weapon] ?? 16, 9)
+    drawGun(ctx, weapon)
+  }, [weapon])
+  return <canvas ref={canvas} width={144} height={60} />
+}
+
+// Everything they can use, from the lowest in rank. The one in hand has its name written out.
+function Weapons({ hud }) {
+  return (
+    <ul className="weapons" aria-label="Weapons">
+      {WEAPONS.filter((weapon) => weapon === 'knife' || hud[ROUNDS[weapon]] > 0).map((weapon) => (
+        <li key={weapon} className={hud.gun === weapon ? 'selected' : ''} aria-current={hud.gun === weapon} aria-label={NAMES[weapon]}>
+          <Picture weapon={weapon} />
+          {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
+          {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 // Buttons give up focus so that Space goes on shooting instead of pressing them again.
@@ -43,13 +68,10 @@ export function Hud() {
               <i style={{ width: `${(health / CONFIG.health.start) * 100}%` }} />
               <span>{health}</span>
             </div>
-            {GUNS.map(({ gun, name, field }) => (hud[field] > 0 || gun === 'gun') && (
-              <div key={gun} className={`ammo ${hud.gun === gun && hud.guns > 1 ? 'selected' : ''} ${hud[field] === 0 ? 'low' : ''}`}>
-                {hud[field] > 0 ? <>{name}: <b>{hud[field]}</b></> : hud.guns ? 'Pistol: empty' : 'No ammo: find a green box'}
-              </div>
-            ))}
+            <Weapons hud={hud} />
+            {hud.guns === 1 && <span className="find">Find a weapon!</span>}
             {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
-            {grenades > 0 && !view.touch && <div className="ammo special"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
+            {grenades > 0 && !view.touch && <div className="grenades"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : respawn ? (
           <div className="spectating" role="status">Knocked out. Back in <b>{backIn}</b></div>

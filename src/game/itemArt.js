@@ -22,12 +22,6 @@ function box(c, x, y, w, h, { lid, front, edge }) {
   stroke(c, 'rgba(0,0,0,0.35)', 0.8, [[x + 0.6, y + 7], [x + w - 0.6, y + 7]])
 }
 
-function cartridge(c, x, y) {
-  rect(c, EDGE, x - 0.4, y - 3, 3.4, 9.4, 1.2)
-  rect(c, across(c, x, x + 2.6, ['#f6dd8c', '#d9a43a', '#8a5d17']), x, y, 2.6, 6, 0.5)
-  polygon(c, '#c4693a', [[x, y], [x + 0.6, y - 2.2], [x + 1.3, y - 2.8], [x + 2, y - 2.2], [x + 2.6, y]])
-}
-
 function grenade(c) {
   // Lever, pin and a ribbed body
   rect(c, EDGE, 4.4, 0.6, 5, 4.4, 1)
@@ -70,6 +64,37 @@ export const PARTS = {
       rect(c, across(c, x - 8, x, ['rgba(255,170,50,0)', 'rgba(255,210,110,0.85)']), x - 8, y - 0.8, 8, 1.6, 0.8)
       disc(c, x, y, r, '#fff6d8')
     }
+  }, 3],
+  // A sniper's bullet: a long, cold streak
+  tracer: [90, 7, (c) => {
+    c.fillStyle = across(c, 0, 90, ['rgba(120,200,255,0)', 'rgba(170,225,255,0.5)', '#f4fbff'])
+    c.beginPath()
+    c.moveTo(0, 3.5)
+    c.lineTo(84, 1.6)
+    c.quadraticCurveTo(90, 3.5, 84, 5.4)
+    c.fill()
+    rect(c, '#ffffff', 70, 2.7, 17, 1.6, 0.8)
+  }, 3],
+  // The flame is behind the fins
+  rocket: [44, 14, (c) => {
+    polygon(c, 'rgba(255,130,40,0.75)', [[17, 3.6], [8, 4.6], [0, 7], [8, 9.4], [17, 10.4]])
+    polygon(c, '#ffe59a', [[17, 5], [10, 5.8], [6, 7], [10, 8.2], [17, 9]])
+    for (const way of [-1, 1]) polygon(c, EDGE, [[16, 7], [13.4, 7 + way * 6.6], [18, 7 + way * 6.6], [23, 7 + way * 2]])
+    for (const way of [-1, 1]) polygon(c, '#7f8a52', [[17, 7], [14.8, 7 + way * 5.8], [17.6, 7 + way * 5.8], [22, 7 + way * 2]])
+    rect(c, EDGE, 15.4, 3.2, 20, 7.6, 1.6)
+    rect(c, gradient(c, 4, 10, ['#a9b67a', '#6b7843', '#3a4424']), 16, 3.8, 19, 6.4, 1.2)
+    rect(c, '#e8b23a', 29, 3.8, 2.4, 6.4)
+    polygon(c, EDGE, [[34, 2.6], [39, 3.6], [44, 7], [39, 10.4], [34, 11.4]])
+    polygon(c, gradient(c, 3, 11, ['#ff9a5c', '#d8431f', '#7a1c0c']), [[34.6, 3.4], [38.8, 4.3], [42.8, 7], [38.8, 9.7], [34.6, 10.6]])
+  }, 3],
+  // What a knife leaves in the air
+  slash: [34, 30, (c) => {
+    c.fillStyle = across(c, 0, 34, ['rgba(255,255,255,0)', 'rgba(225,240,255,0.95)'])
+    c.beginPath()
+    c.moveTo(4, 1)
+    c.quadraticCurveTo(40, 10, 24, 29)
+    c.quadraticCurveTo(28, 13, 4, 1)
+    c.fill()
   }, 3],
   // Soft shapes, tinted and scaled by whatever uses them
   glow: [90, 90, (c) => soft(c, 90, [[0, 0.9], [0.2, 0.55], [0.5, 0.18], [1, 0]]), 1],
@@ -129,17 +154,6 @@ export const PARTS = {
     c.fill()
   }, 3]])),
 
-  ammo: [30, 28, (c) => {
-    for (const x of [6, 10.2, 14.4, 18.6]) cartridge(c, x, 6)
-    box(c, 3, 8, 23, 19, { lid: ['#a9c47c', '#7c9a52'], front: ['#66843f', '#3a5122'], edge: '#d3e6a8' })
-    rect(c, '#273817', 11.6, 12, 6, 4.6, 0.8)
-    rect(c, '#c9cfd6', 12.6, 12.8, 4, 2, 0.5)
-    // A stencilled bullet
-    for (const x of [8.4, 13, 17.6]) {
-      rect(c, '#ffe27a', x, 20, 2.4, 4.6, 0.4)
-      polygon(c, '#ffe27a', [[x, 19.6], [x + 1.2, 17.6], [x + 2.4, 19.6]])
-    }
-  }, 3],
   health: [30, 28, (c) => {
     stroke(c, EDGE, 3, [[10.5, 8], [10.5, 4.6], [18.5, 4.6], [18.5, 8]])
     stroke(c, '#9aa3b0', 1.6, [[10.5, 8], [10.5, 4.6], [18.5, 4.6], [18.5, 8]])
@@ -166,8 +180,8 @@ export const PARTS = {
     rect(c, '#ffd866', 10, 19.4, 9, 4.6, 0.6)
     stroke(c, '#3b331a', 1, [[12, 21.7], [17, 21.7]])
   }, 3],
-  ...Object.fromEntries(['machineGun', 'shotgun'].map((gun) => [gun, [46, 22, (c) => {
-    c.translate(16, 8.5)
+  ...Object.fromEntries([['gun', 7.5], ['machineGun', 16], ['sniper', 16], ['shotgun', 16], ['bazooka', 18.5]].map(([gun, left]) => [gun, [gun === 'gun' ? 22 : 48, 22, (c) => {
+    c.translate(left, 9.5)
     drawGun(c, gun)
   }, 4]])),
 

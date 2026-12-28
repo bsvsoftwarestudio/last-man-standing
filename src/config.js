@@ -65,6 +65,14 @@ export const CONFIG = {
     drop: { gravity: 0.5, size: 24, damage: 25 }, // size: how tall the falling thing is
   },
 
+  // The one weapon everybody always has. It reaches whoever is in front, and not through anything solid.
+  knife: {
+    cooldown: 30,
+    damage: 40,
+    reach: 26, // from the middle of whoever holds it to the nearest part of the other
+  },
+
+  // The pistol
   gun: {
     cooldown: 36, // 600 ms
     bodyDamage: 6,
@@ -73,8 +81,7 @@ export const CONFIG = {
     bulletSpeed: 9,
     bulletHeight: 30, // above the feet
     proneBulletHeight: 8,
-    startAmmo: 20,
-    maxAmmo: 60,
+    maxRounds: 60,
   },
 
   // Fires for as long as the key is held.
@@ -84,6 +91,15 @@ export const CONFIG = {
     legDamage: 1,
     legWound: 0.5,
     maxRounds: 80,
+  },
+
+  // Knocks out whoever it hits, wherever it hits them. single: one shot for each press of the key.
+  sniper: {
+    cooldown: 60,
+    single: true,
+    deadly: true,
+    bulletSpeed: 24,
+    maxRounds: 3,
   },
 
   // The further it has flown, the less it hurts: full strength up to
@@ -96,6 +112,15 @@ export const CONFIG = {
     bodyDamage: [80, 8],
     legDamage: [45, 4],
     legWound: 1,
+  },
+
+  // Its rocket goes off like a grenade, on the first person or solid thing it meets.
+  bazooka: {
+    cooldown: 60,
+    single: true,
+    explodes: true,
+    bulletSpeed: 7,
+    maxRounds: 3,
   },
 
   grenade: {
@@ -117,11 +142,13 @@ export const CONFIG = {
   // not counting what players leave behind when they are knocked out.
   items: {
     pickupRadius: 24,
-    ammo: { amount: 20, atStart: 3, every: 600, max: 5 },
+    gun: { amount: 20, atStart: 7, every: 360, max: 8 },
     health: { amount: 25, atStart: 2, every: 1200, max: 3 },
     grenade: { amount: 2, atStart: 1, every: 1200, max: 2 },
     machineGun: { amount: 40, atStart: 1, every: 1800, max: 1 },
     shotgun: { amount: 2, atStart: 1, every: 1500, max: 2 },
+    sniper: { amount: 1, atStart: 1, every: 1800, max: 1 },
+    bazooka: { amount: 1, atStart: 1, every: 1800, max: 1 },
     dropSpacing: 26, // between the things somebody leaves behind
   },
 
@@ -158,6 +185,13 @@ export const CONFIG = {
     preferredDistance: 330, // comes no closer than this to somebody it can shoot
     minDistance: 200, // and backs away from anybody nearer than this
     shotgun: { preferredDistance: 150, minDistance: 70, range: 220 }, // the same with a shotgun, and how far it is worth using
+    sniper: { range: 1300, aim: 50 }, // sees further with one, and takes at least this long to aim
+    bazooka: { nearest: 180 }, // not used on anybody nearer than this
+    knifePause: 20, // between two stabs, on top of what the knife itself needs
+    knifeOnly: 800, // how much further away than a gun an enemy may seem, to somebody with only a knife
+    // Bots keep away from places where several are together. across, up: how near counts. cost: how much further away each
+    // other player there makes somebody seem; itemCost: the same for an item. again: least time between two escapes.
+    crowd: { across: 320, up: 170, cost: 260, itemCost: 90, leaveFor: 300, again: 420 },
     lowAmmo: 10, // goes looking for ammo below this
     lowHealth: 60, // and for health at or below this
     grenadeRange: [150, 330],

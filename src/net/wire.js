@@ -2,9 +2,9 @@
 // the read functions return a clean copy, or null.
 import { CONFIG } from '../config.js'
 import { getGeometry } from '../sim/collision.js'
-import { GUNS, weapon } from '../sim/combat.js'
 import { SUPPORT } from '../sim/movement.js'
 import { ITEM_KINDS } from '../sim/items.js'
+import { GUNS, ROUNDS, weapon, WEAPONS } from '../sim/weapons.js'
 
 export const INPUTS_PER_MESSAGE = 20 // each message repeats recent inputs, in case one is lost
 export const SNAPSHOT_EVERY = 2 // steps: 30 a second
@@ -14,7 +14,7 @@ const INPUTS = 2
 const EVENT_LIST = 3
 const MAX_EVENT_BYTES = 1100 // what fits in one network packet
 const NONE = 255
-const MAX_PICKUPS = 60 // 13 at the item points, and what up to 9 players leave behind
+const MAX_PICKUPS = 70 // 18 at the item points, and what up to 9 players leave behind
 const MAX_GRENADES = 40 // 10 players carrying 4 each
 const buffer = new DataView(new ArrayBuffer(2048))
 
@@ -113,9 +113,8 @@ export function writeSnapshot(round, state, playerId, lead) {
     w.i8(clamp(p.vy * 8, -127, 127))
     w.u8(clamp(p.health, 0, 255))
     w.u8(clamp(p.legWounds * 2, 0, 255))
-    w.u8(clamp(p.machineGunRounds, 0, 255))
-    w.u8(clamp(p.shotgunRounds, 0, 255))
-    w.u8(GUNS.indexOf(weapon(p)))
+    for (const field of Object.values(ROUNDS)) w.u8(p[field])
+    w.u8(WEAPONS.indexOf(weapon(p)))
     w.u8(p.support === SUPPORT.LIFT ? p.supportIndex : NONE)
   }
   w.bits(state.doors)
@@ -138,14 +137,13 @@ export function writeSnapshot(round, state, playerId, lead) {
   const me = state.players.find((p) => p.id === playerId)
   for (const key of ['x', 'y', 'vx', 'vy']) w.f64(me[key])
   w.bits([me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld, me.swapHeld])
-  w.u8(GUNS.indexOf(me.gun))
+  w.u8(WEAPONS.indexOf(me.gun))
   w.u8(me.support)
   w.u8(me.support === SUPPORT.LIFT || me.support === SUPPORT.SLOPE ? me.supportIndex : 0)
   w.u8(me.portal < 0 ? NONE : me.portal)
   w.u16(Math.min(65535, me.airTime))
   w.u8(me.jumpBuffer)
   w.u8(me.cooldown)
-  w.u8(me.ammo)
   w.u8(me.grenades)
   w.u16(Math.min(65535, me.shots))
   w.u16(Math.min(65535, me.hits))
@@ -167,7 +165,7 @@ export function readSnapshot(bytes, geom, playerCount) {
       s.players.push(inside({
         alive, prone, grounded, safe: Number(safe), facing: right ? 1 : -1,
         x: r.u16() / 16, y: r.u16() / 16, vx: r.i8() / 16, vy: r.i8() / 8,
-        health: r.u8(), legWounds: r.u8() / 2, machineGunRounds: r.u8(), shotgunRounds: r.u8(), gun: GUNS[r.u8()] ?? 'gun', lift: r.u8(),
+        health: r.u8(), legWounds: r.u8() / 2, ...Object.fromEntries(Object.values(ROUNDS).map((field) => [field, r.u8()])), gun: WEAPONS[r.u8()] ?? 'knife', lift: r.u8(),
       }))
       if (!geom.lifts[s.players[i].lift]) s.players[i].lift = -1
     }
@@ -185,14 +183,14 @@ export function readSnapshot(bytes, geom, playerCount) {
     }
     const me = inside({ x: r.f64(), y: r.f64(), vx: r.f64(), vy: r.f64() })
     ;[me.jumpHeld, me.shootHeld, me.throwHeld, me.interactHeld, me.swapHeld] = r.bits(5)
-    me.gun = GUNS[r.u8()] ?? 'gun'
+    me.gun = WEAPONS[r.u8()] ?? 'knife'
     me.support = r.u8()
     me.supportIndex = r.u8()
     if (me.support === SUPPORT.LIFT ? !geom.lifts[me.supportIndex] : me.support === SUPPORT.SLOPE ? !geom.slopes[me.supportIndex] : false) return null
     if (me.support !== SUPPORT.LIFT && me.support !== SUPPORT.SLOPE) me.supportIndex = -1
     me.portal = r.u8()
     if (!geom.portals[me.portal]) me.portal = -1
-    Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), ammo: r.u8(), grenades: r.u8(), shots: r.u16(), hits: r.u16() })
+    Object.assign(me, { airTime: r.u16(), jumpBuffer: r.u8(), cooldown: r.u8(), grenades: r.u8(), shots: r.u16(), hits: r.u16() })
     s.me = me
     return r.atEnd() ? s : null
   })
@@ -226,8 +224,9 @@ export function eventsFor(playerId, events) {
 // For each kind of event: the fields it must have, and what they may be.
 const EVENTS = {
   shot: { playerId: 'player', bullet: 'bullet' },
+  stab: { playerId: 'player' },
   throw: { playerId: 'player', grenadeId: 'number' },
-  explosion: { x: 'number', y: 'number', grenadeId: 'number' },
+  explosion: { playerId: 'player', x: 'number', y: 'number', grenadeId: 'number' },
   hit: { playerId: 'player', by: 'player?', damage: 'number', health: 'number', part: 'part', x: 'number', y: 'number', bulletId: 'number?' },
   pickup: { kind: 'item', amount: 'number', playerId: 'player', x: 'number', y: 'number' },
   eliminated: { playerId: 'player', by: 'player?', cause: 'cause', x: 'number', y: 'number' },
@@ -249,7 +248,7 @@ export function cleanEvents(list, state) {
     number: isNumber,
     'number?': (v) => v === undefined || isNumber(v),
     boolean: (v) => typeof v === 'boolean',
-    part: (v) => ['legs', 'body', 'blast', 'fall', 'hazard'].includes(v),
+    part: (v) => ['legs', 'body', 'knife', 'blast', 'fall', 'hazard'].includes(v),
     cause: (v) => [null, 'fall', 'hazard'].includes(v),
     item: (v) => ITEM_KINDS.includes(v),
     door: (v) => Number.isInteger(v) && v >= 0 && v < state.doors.length,

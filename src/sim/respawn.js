@@ -5,6 +5,7 @@ import { CONFIG } from '../config.js'
 import { getGeometry } from './collision.js'
 import { createBody } from './movement.js'
 import { randomInt } from './rng.js'
+import { noRounds } from './weapons.js'
 
 const { wait, shield, spawns, streakBonus, bestStreak, setback, mostMinutes } = CONFIG.respawn
 
@@ -13,10 +14,9 @@ export const newLife = (spawn) => ({
   ...createBody(spawn.x, spawn.y),
   facing: spawn.x < CONFIG.world.width / 2 ? 1 : -1,
   alive: true,
-  ammo: CONFIG.gun.startAmmo,
-  machineGunRounds: 0,
-  shotgunRounds: 0,
-  gun: 'gun', // the chosen one; see weapon in combat.js
+  ...noRounds(),
+  gun: 'knife', // the chosen weapon; see weapon in combat.js
+  trail: [], // where they were lately; see stab in combat.js
   swapHeld: false,
   grenades: 0,
   cooldown: 0,

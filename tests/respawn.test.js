@@ -27,7 +27,7 @@ describe('respawning', () => {
     expect(run(s, wait - 1).some((e) => e.type === 'respawn')).toBe(false)
     const events = run(s, 1)
     expect(events.filter((e) => e.type === 'respawn')).toMatchObject([{ playerId: 'b' }])
-    expect(b).toMatchObject({ alive: true, health: 100, legWounds: 0, grenades: 0, ammo: CONFIG.gun.startAmmo, deaths: 1 })
+    expect(b).toMatchObject({ alive: true, health: 100, legWounds: 0, grenades: 0, ammo: 0, gun: 'knife', deaths: 1 })
     for (const other of [a, c]) expect(Math.abs(other.x - b.x)).toBeGreaterThan(250)
     expect(s.phase).toBe('playing')
   })

@@ -1,47 +1,31 @@
 import { CONFIG } from '../config.js'
 import { dropItems } from './items.js'
 import { comeBackLater, countKnockout, endRound, finish } from './respawn.js'
-import { bodyHeight, lineDistance, muzzleHeight, reachHalf } from './collision.js'
+import { bodyHeight, lineDistance, lineIsClear, muzzleHeight, reachHalf } from './collision.js'
+import { ROUNDS, weapon } from './weapons.js'
 
-// What each gun uses up. 'gun' is the pistol everybody has.
-const ROUNDS = { gun: 'ammo', machineGun: 'machineGunRounds', shotgun: 'shotgunRounds' }
-export const GUNS = Object.keys(ROUNDS)
-export const loadedGuns = (player) => GUNS.filter((gun) => player[ROUNDS[gun]] > 0)
-export const canShoot = (player) => loadedGuns(player).length > 0
-
-// The gun in hand: the chosen one, or once that is empty the first that is not.
-export function weapon(player) {
-  const loaded = loadedGuns(player)
-  return loaded.includes(player.gun) ? player.gun : loaded[0] ?? 'gun'
-}
-
-// Goes round the guns that have rounds left, one for each press.
-export function swapGun(player, pressed) {
-  if (pressed && !player.swapHeld) {
-    const loaded = loadedGuns(player)
-    if (loaded.length) player.gun = loaded[(loaded.indexOf(weapon(player)) + 1) % loaded.length]
-  }
-  player.swapHeld = !!pressed
-}
-
+// pressed: whether the key went down on this step. Uses whatever is in hand. For the knife it only pushes the
+// event 'stab'; whom that hurts is up to `stab`, once everybody has moved.
 export function shoot(state, player, pressed, events) {
   if (player.cooldown > 0) return
-  if (!canShoot(player)) {
-    if (pressed) events.push({ type: 'empty', playerId: player.id })
-    return
-  }
   const gun = weapon(player)
-  player[ROUNDS[gun]]--
-  player.shots++
+  if (CONFIG[gun].single && !pressed) return
   player.safe = 0
   player.cooldown = CONFIG[gun].cooldown
+  if (gun === 'knife') {
+    events.push({ type: 'stab', playerId: player.id })
+    return
+  }
+  player[ROUNDS[gun]]--
+  player.gun = weapon(player) // now, so that finding another later does not bring back an old choice
+  player.shots++
   const bullet = {
     id: state.nextId++,
     owner: player.id,
     gun,
     x: player.x,
     y: player.y - muzzleHeight(player.prone),
-    vx: player.facing * CONFIG.gun.bulletSpeed,
+    vx: player.facing * (CONFIG[gun].bulletSpeed ?? CONFIG.gun.bulletSpeed),
     from: player.x,
     age: 0, // steps in flight
     end: null, // how far it got, once it has hit something solid or left the arena
@@ -50,6 +34,45 @@ export function shoot(state, player, pressed, events) {
   }
   state.bullets.push(bullet)
   events.push({ type: 'shot', playerId: player.id, bullet: { ...bullet } })
+}
+
+// Hurts the nearest one in front within reach. Somebody playing over the internet sees the others a little
+// late, so for them it goes by where the others were then: `trail` holds that, the newest last.
+export function stab(state, player, solids, events) {
+  if (!player.alive || state.phase === 'over') return
+  const { reach, damage: amount } = CONFIG.knife
+  const middle = (body) => body.y - bodyHeight(body) / 2
+  let victim = null
+  let nearest = Infinity
+  for (const p of state.players) {
+    if (p === player || !p.alive || p.safe) continue
+    const seen = p.trail[p.trail.length - 1 - player.delay] ?? p
+    const ahead = (seen.x - player.x) * player.facing
+    const gap = Math.max(0, Math.abs(ahead) - reachHalf(seen))
+    if (ahead < -reachHalf(seen) || gap > reach || gap >= nearest) continue
+    if (seen.y - bodyHeight(seen) >= player.y || seen.y <= player.y - bodyHeight(player)) continue
+    if (!lineIsClear(solids, player.x, middle(player), seen.x, middle(seen))) continue
+    victim = p
+    nearest = gap
+  }
+  if (victim) damage(state, victim, player.id, amount, { part: 'knife', x: victim.x, y: middle(victim) }, events)
+}
+
+// Remembers where everybody was, for as far back as the slowest connection needs.
+export function keepTrails(state) {
+  const longest = Math.max(0, ...state.players.map((p) => p.delay))
+  for (const p of state.players) {
+    if (longest) p.trail.push({ x: p.x, y: p.y, prone: p.prone })
+    while (p.trail.length > (longest && longest + 1)) p.trail.shift()
+  }
+}
+
+// Something goes off. The blast hurts nobody yet: see `hurt` in grenades.js. `id` is the grenade's or the rocket's.
+export function explode(state, { id, owner, x, y, rocket = false }, events) {
+  events.push({ type: 'explosion', playerId: owner, x, y, grenadeId: id })
+  const blast = { x, y, owner, rocket, tick: state.tick, waiting: state.players.filter((p) => p.alive).map((p) => p.id) }
+  state.blasts.push(blast)
+  return blast
 }
 
 // byId is null when nobody did it. Then cause is 'fall' or 'hazard', or null for somebody who left.
@@ -68,6 +91,7 @@ export function eliminate(state, player, byId, events, cause = null) {
 // two players on the same step, the older bullet decides, so there is always one winner.
 // Somebody playing over the internet sees bullets a little late, so for them each bullet is judged
 // where they saw it: `delay` steps behind. A bullet that has hit a wall is kept, spent, until then.
+// A rocket goes off where it is, for everybody; its blast waits for them, as a grenade's does.
 export function moveBullets(state, solids, events) {
   const kept = []
   const longest = Math.max(0, ...state.players.map((p) => (p.alive ? p.delay : 0)))
@@ -75,6 +99,7 @@ export function moveBullets(state, solids, events) {
     b.age++
     const speed = Math.abs(b.vx)
     const way = Math.sign(b.vx)
+    const rocket = CONFIG[b.gun].explodes
     let impact = null
     if (!b.spent) {
       const next = b.x + b.vx
@@ -92,19 +117,28 @@ export function moveBullets(state, solids, events) {
       if (!p.alive || p.safe || p.id === b.owner) continue
       if (b.y >= p.y || b.y <= p.y - bodyHeight(p)) continue
       const half = reachHalf(p)
+      const delay = rocket ? 0 : p.delay
       const edge = (p.x - b.from) * way - half // distance along its path at which it touches them
       const meets = (age, slack) => {
         const reached = Math.min(age * speed, b.end ?? Infinity)
         return age > 0 && edge <= reached && edge >= (age - 1 - slack) * speed - 2 * half
       }
-      if (p.delay && !b.spent && meets(b.age, 0)) b.unsure = state.tick + p.delay
+      if (delay && !b.spent && meets(b.age, 0)) b.unsure = state.tick + delay
       // One step of slack, because the delay may shrink by a step at a time.
-      if (!meets(b.age - p.delay, p.delay ? 1 : 0)) continue
-      const distance = Math.max(0, edge - (b.age - p.delay - 1) * speed)
+      if (!meets(b.age - delay, delay ? 1 : 0)) continue
+      const distance = Math.max(0, edge - (b.age - delay - 1) * speed)
       if (!victim || distance < nearest) {
         victim = p
         nearest = distance
       }
+    }
+    if (rocket) {
+      const edge = way > 0 ? CONFIG.world.width - b.from : b.from
+      const flown = victim ? (victim.x - b.from) * way - reachHalf(victim) : Math.min(b.end, edge)
+      // Just short of what it hit, so that nobody on this side of a wall is shielded by it.
+      if (victim || b.spent) explode(state, { id: b.id, owner: b.owner, x: b.from + way * Math.max(0, flown - 1), y: b.y, rocket }, events)
+      else kept.push(b)
+      continue
     }
     if (impact && !victim) events.push(impact)
     if (victim) {
@@ -131,11 +165,11 @@ function strength(damage, gun, distance) {
 
 function hit(state, bullet, victim, events) {
   const part = partHit(bullet, victim)
-  const { legDamage, bodyDamage, legWound } = CONFIG[bullet.gun]
-  if (part === 'legs') victim.legWounds += legWound
+  const { deadly, legDamage, bodyDamage, legWound } = CONFIG[bullet.gun]
+  if (part === 'legs' && !deadly) victim.legWounds += legWound
   const shooter = state.players.find((p) => p.id === bullet.owner)
   if (shooter) shooter.hits++
-  const amount = strength(part === 'legs' ? legDamage : bodyDamage, bullet.gun, Math.abs(victim.x - bullet.from))
+  const amount = deadly ? victim.health : strength(part === 'legs' ? legDamage : bodyDamage, bullet.gun, Math.abs(victim.x - bullet.from))
   damage(state, victim, bullet.owner, amount, { part, x: victim.x, y: bullet.y, bulletId: bullet.id }, events)
 }
 
