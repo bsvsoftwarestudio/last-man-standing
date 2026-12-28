@@ -3,7 +3,7 @@ import { CONFIG } from '../src/config.js'
 import { botInput, createBot } from '../src/bots/bot.js'
 import { createState, removePlayer, step } from '../src/sim/index.js'
 import { ITEM_KINDS } from '../src/sim/items.js'
-import { ROUNDS, weapon, WEAPONS } from '../src/sim/weapons.js'
+import { ROUNDS, weapon, WEAPONS, weaponsOf } from '../src/sim/weapons.js'
 import { AMMO, FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
 const { knife, gun, machineGun, sniper, shotgun, bazooka, grenade, health, items } = CONFIG
@@ -185,14 +185,15 @@ describe('shotgun', () => {
     expect(s.players[0].shotgunRounds).toBe(6)
   })
 
-  it('hands over to the next one down when it is empty', () => {
+  it('goes down to the knife when it is empty', () => {
     const s = makeState([200, 1800])
     s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
     run(s, 1)
     expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'gun' })
     s.players[0].gun = 'shotgun'
     const shots = run(s, shotgun.cooldown * 2 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
-    expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun', 'gun'])
+    expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun'])
+    expect(weapon(s.players[0])).toBe('knife')
   })
 })
 
@@ -224,30 +225,21 @@ describe('the order of the weapons', () => {
     s.players[0].gun = 'gun'
     expect(take(s, 'bazooka')).toBe('gun')
     // Nor does the chosen one come back by itself after it ran out
-    Object.assign(s.players[0], { gun: 'bazooka', bazookaRounds: 0, shotgunRounds: 0, sniperRounds: 0, machineGunRounds: 0 })
-    expect(weapon(s.players[0])).toBe('gun')
-    expect(take(s, 'bazooka')).toBe('gun')
+    Object.assign(s.players[0], { gun: 'bazooka', bazookaRounds: 0 })
+    expect(weapon(s.players[0])).toBe('knife')
+    expect(take(s, 'bazooka')).toBe('knife')
   })
 
-  it('hands over to the next one down, and to the knife last of all', () => {
+  it.each(Object.keys(ROUNDS))('goes down to the knife when the %s runs out, whatever else there is', (kind) => {
     const s = bare()
     const [p] = s.players
-    p.gun = 'bazooka'
     for (const field of Object.values(ROUNDS)) p[field] = 1
-    const used = []
-    for (let i = 0; i < 7; i++) {
-      used.push(weapon(p))
-      run(s, 1, { a: press('shoot') })
-      run(s, 70)
-    }
-    expect(used).toEqual(['bazooka', 'shotgun', 'sniper', 'machineGun', 'gun', 'knife', 'knife'])
-  })
-
-  it('goes up only when there is nothing below but the knife', () => {
-    const s = bare()
-    Object.assign(s.players[0], { ammo: 1, shotgunRounds: 2, gun: 'gun' })
+    p.gun = kind
     run(s, 1, { a: press('shoot') })
-    expect(weapon(s.players[0])).toBe('shotgun')
+    expect(p[ROUNDS[kind]]).toBe(0)
+    expect(weapon(p)).toBe('knife')
+    expect(weaponsOf(p)).toHaveLength(5) // the empty one is no longer offered
+    expect(weaponsOf(p)).not.toContain(kind)
   })
 })
 
