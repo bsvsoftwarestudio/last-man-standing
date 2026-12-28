@@ -2,12 +2,13 @@
 import Phaser from 'phaser'
 import { CONFIG } from '../config.js'
 import { bodyHeight, getGeometry, slopeY } from '../sim/collision.js'
-import { weapon } from '../sim/combat.js'
 import { escalatorDx, liftMove, liftY } from '../sim/movers.js'
 import { hazardNow } from '../sim/hazards.js'
+import { weapon } from '../sim/weapons.js'
 import { drawArena, drawDoor, drawLift, LIFT_EXTRA, LIFT_SIDE, LIFT_TOP } from './arenaArt.js'
 import { BOB, CRAWL_FRAMES, createCharacterTexture, FRAME, limpLevel, RUN_FRAMES } from './characterArt.js'
 import { createEffects } from './effects.js'
+import { NAMES } from './gunArt.js'
 import { createHazards, drawThing, THING } from './hazardArt.js'
 import { PARTS } from './itemArt.js'
 import { playSound } from './sounds.js'
@@ -18,12 +19,21 @@ const { width: W, height: H } = CONFIG.world
 const DEPTH = { arena: 0, steps: 1, stain: 1.5, lift: 2, door: 3, ammo: 4, shadow: 5, player: 6, you: 7, bullet: 8, effect: 9, label: 10, finder: 11 }
 
 const ITEMS = {
-  ammo: { image: 'ammo', color: '#a6f08a', text: (n) => `+${n}` },
   health: { image: 'health', color: '#ffffff', text: (n) => `+${n} health` },
   grenade: { image: 'grenadeBox', color: '#ffd866', text: (n) => `+${n} grenade${n === 1 ? '' : 's'}`, label: 'GRENADES' },
-  machineGun: { image: 'machineGun', color: '#ffb648', text: () => 'Machine gun!', label: 'MACHINE GUN' },
-  shotgun: { image: 'shotgun', color: '#ff7a5c', text: () => 'Shotgun!', label: 'SHOTGUN' },
+  ...Object.fromEntries([['gun', '#a6f08a'], ['machineGun', '#ffb648'], ['sniper', '#8fd4ff'], ['shotgun', '#ff7a5c'], ['bazooka', '#dca6ff']]
+    .map(([gun, color]) => [gun, { image: gun, color, text: () => `${NAMES[gun]}!`, label: NAMES[gun].toUpperCase() }])),
 }
+
+// How each gun sounds, how far in front of the feet its barrel ends, how hard it kicks, and what flies out of it.
+const SHOTS = {
+  gun: { sound: 'shot', muzzle: 25, kick: 2.4, image: 'bullet' },
+  machineGun: { sound: 'rapid', muzzle: 39, kick: 2.4, image: 'bullet' },
+  sniper: { sound: 'crack', muzzle: 40, kick: 7, image: 'tracer' },
+  shotgun: { sound: 'blast', muzzle: 39, kick: 5, image: 'pellets' },
+  bazooka: { sound: 'rocket', muzzle: 38, kick: 6, image: 'rocket' },
+}
+const STAB = 170 // ms that the arm is stretched out
 
 // Showing players where they are: steps after the start until it is gone, and until the arena is fully lit.
 const FINDER = { lasts: 150, dimFor: 40 }
@@ -223,6 +233,7 @@ export class ArenaScene extends Phaser.Scene {
       sprite: figure('idle0_0'),
       arms: figure('gunUp'), // with the gun, over the rest
       kick: 0, // how far the last shot still pushes them back
+      stab: 0, // ms left of a stab with the knife
       shadow: this.part(0, 0, 'shadow').setDepth(DEPTH.shadow),
       label,
       barBack: this.add.rectangle(0, 0, 30, 5, 0x0b1020, 0.85).setDepth(DEPTH.label),
@@ -332,7 +343,9 @@ export class ArenaScene extends Phaser.Scene {
 
     // The feet are off-centre in the frame, so mirroring needs a mirrored origin.
     const flip = p.facing < 0
-    for (const [part, name] of [[view.sprite, frame], [view.arms, `${weapon(p)}${p.prone ? 'Down' : 'Up'}`]]) {
+    view.stab = Math.max(0, view.stab - delta)
+    const inHand = weapon(p)
+    for (const [part, name] of [[view.sprite, frame], [view.arms, `${inHand === 'knife' && view.stab ? 'stab' : inHand}${p.prone ? 'Down' : 'Up'}`]]) {
       part.setFrame(name, false, false).setFlipX(flip).setOrigin(flip ? 1 - FRAME.footX / FRAME.w : FRAME.footX / FRAME.w, FRAME.footY / FRAME.h)
     }
     view.kick *= Math.exp(-delta / 45)
@@ -382,8 +395,11 @@ export class ArenaScene extends Phaser.Scene {
 
   drawBullets(state, alpha) {
     this.sync(this.bullets, state.bullets.filter((b) => !b.spent && !(b.unsure > state.tick)),
-      (b) => this.part(0, 0, b.gun === 'shotgun' ? 'pellets' : 'bullet').setOrigin(0.85, 0.5).setFlipX(b.vx < 0).setDepth(DEPTH.bullet),
-      (view, b) => view.setPosition(b.x - b.vx * (1 - alpha), b.y))
+      (b) => this.part(0, 0, SHOTS[b.gun].image).setOrigin(b.vx < 0 ? 0.15 : 0.85, 0.5).setFlipX(b.vx < 0).setDepth(DEPTH.bullet),
+      (view, b) => {
+        view.setPosition(b.x - b.vx * (1 - alpha), b.y)
+        if (b.gun === 'bazooka' && !this.session.paused) this.effects.trail(view.x - Math.sign(b.vx) * 34, b.y)
+      })
   }
 
   drawPickups(state, time) {
@@ -400,7 +416,7 @@ export class ArenaScene extends Phaser.Scene {
     const tint = Phaser.Display.Color.HexStringToColor(color).color
     return this.add.container(0, 0, [
       this.add.image(0, -16, 'glow').setTint(tint).setName('glow'),
-      this.part(0, -14, image).setScale((1.25 * PARTS[image][0]) / this.textures.getFrame(image).width),
+      this.part(0, -14, image).setScale(((image === 'gun' ? 1.5 : 1.25) * PARTS[image][0]) / this.textures.getFrame(image).width),
       this.add.text(0, -34, label, {
         fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color, stroke: '#0b1020', strokeThickness: 4,
       }).setOrigin(0.5, 1).setResolution(2).setScale(view.touch ? 1.2 : 1),
@@ -430,14 +446,20 @@ export class ArenaScene extends Phaser.Scene {
         const p = find(e.playerId)
         this.effects.land(p.x, p.y)
       }
-      if (e.type === 'jump' || e.type === 'land' || e.type === 'empty' || e.type === 'locked') {
+      if (e.type === 'jump' || e.type === 'land' || e.type === 'locked') {
         if (e.playerId === you) playSound(e.type, place)
       } else if (e.type === 'shot') {
-        playSound({ machineGun: 'rapid', shotgun: 'blast' }[e.bullet.gun] ?? 'shot', place)
+        const { sound, muzzle, kick } = SHOTS[e.bullet.gun]
+        playSound(sound, place)
         const p = find(e.playerId)
-        this.effects.shot(p.x + p.facing * ((p.prone ? 29 : 25) + (e.bullet.gun === 'gun' ? 0 : 14)), e.bullet.y, p.facing, e.bullet.gun)
+        this.effects.shot(p.x + p.facing * (muzzle + (p.prone ? 4 : 0)), e.bullet.y, p.facing, e.bullet.gun)
         const shooter = this.players.get(p.id)
-        if (shooter) shooter.kick = e.bullet.gun === 'shotgun' ? 5 : 2.4
+        if (shooter) shooter.kick = kick
+      } else if (e.type === 'stab') {
+        playSound('stab', place)
+        const p = find(e.playerId)
+        this.players.get(p.id).stab = STAB
+        this.effects.slash(p.x + p.facing * 24, p.y - (p.prone ? 9 : 29), p.facing)
       } else if (e.type === 'portal') {
         playSound('portal', { ...place, gain: e.playerId === you ? 1 : 0.4 })
         const out = this.geom.portals[e.portal]

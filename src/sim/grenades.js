@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js'
 import { bodyHeight, lineIsClear, reachHalf, slopeY } from './collision.js'
-import { damage } from './combat.js'
+import { damage, explode } from './combat.js'
 import { liftMove, liftY } from './movers.js'
 
 const G = CONFIG.grenade
@@ -77,10 +77,7 @@ export function moveGrenades(state, geom, solids, events) {
       kept.push(g)
       continue
     }
-    events.push({ type: 'explosion', x: g.x, y: g.y, grenadeId: g.id })
-    const blast = { x: g.x, y: g.y, owner: g.owner, tick: state.tick, waiting: state.players.filter((p) => p.alive).map((p) => p.id) }
-    state.blasts.push(blast)
-    hurt(state, blast, solids, events)
+    hurt(state, explode(state, g, events), solids, events)
     if (state.phase === 'over') return
   }
   state.grenades = kept
@@ -112,6 +109,12 @@ function hurt(state, blast, solids, events) {
     if (seen) caught.push({ p, distance })
   }
   caught.sort((a, b) => a.distance - b.distance)
+  // A rocket is one shot, so it counts as one hit at most, for whoever fired it.
+  if (blast.rocket && caught.some(({ p }) => p.id !== blast.owner && !p.safe)) {
+    blast.rocket = false
+    const shooter = state.players.find((p) => p.id === blast.owner)
+    if (shooter) shooter.hits++
+  }
   for (const { p, distance } of caught) {
     const amount = gapTo(p, blast) <= G.killRange
       ? p.health

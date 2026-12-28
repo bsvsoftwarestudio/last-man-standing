@@ -122,13 +122,28 @@ export function createEffects(scene, geom, { blood, depth }) {
     },
 
     shot(x, y, facing, gun) {
-      const big = gun === 'shotgun' ? 1.35 : gun === 'machineGun' ? 1 : 0.8
+      const big = { shotgun: 1.35, bazooka: 1.3, sniper: 1.25, machineGun: 1 }[gun] ?? 0.8
       const flash = scene.add.image(x, y, 'muzzle').setOrigin(facing > 0 ? 0.05 : 0.95, 0.5).setFlipX(facing < 0).setDepth(depth.effect).setBlendMode('ADD')
       flash.setScale(((34 / flash.width) * big * random(0.75, 1.05))).setFlipY(Math.random() < 0.5)
       const light = scene.add.image(x + facing * 8, y, 'glow').setTint(0xffc060).setScale(0.9 * big).setAlpha(0.6).setDepth(depth.effect).setBlendMode('ADD')
       scene.tweens.add({ targets: [flash, light], alpha: 0, duration: 75, onComplete: () => { flash.destroy(); light.destroy() } })
-      wisps.explode(gun === 'shotgun' ? 5 : 1, x + facing * 5, y)
+      wisps.explode({ shotgun: 5, sniper: 4, bazooka: 5 }[gun] ?? 1, x + facing * 5, y)
+      if (gun === 'bazooka') { // it blows out of the back, and there is no spent case
+        smoke.explode(5, x - facing * 62, y)
+        fire.explode(5, x - facing * 58, y)
+        return
+      }
       ;(facing > 0 ? casesLeft : casesRight).explode(1, x - facing * 22, y - 2)
+    },
+
+    // Behind a rocket
+    trail(x, y) { wisps.explode(1, x, y + random(-2, 2)) },
+
+    slash(x, y, facing) {
+      const image = scene.add.image(x, y, 'slash').setFlipX(facing < 0).setDepth(depth.effect)
+      const unit = 34 / image.width
+      image.setScale(unit * 0.7)
+      scene.tweens.add({ targets: image, x: x + facing * 9, scale: unit, alpha: 0, duration: 170, ease: 'Quad.easeOut', onComplete: () => image.destroy() })
     },
 
     land(x, y) { dust.explode(6, x, y - 2) },

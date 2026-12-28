@@ -31,21 +31,34 @@ Open the address it prints. The "Network" address works from other devices on th
 | Jump | ↑ or W |
 | Lie down and crawl | Hold ↓ or S |
 | Drop off stairs | ↓ or S |
-| Shoot | Space |
+| Shoot or stab | Space |
 | Throw grenade | G |
-| Switch gun | Ctrl (Option on a Mac) or Q |
+| Switch weapon | Ctrl (Option on a Mac) or Q |
 | Open or close door | Shift or E |
 | Mute | M |
 | Pause | Esc or P |
 
 ### On a phone or tablet
-Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch guns and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
+Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch weapons and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
 For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install, choose "Install the app" on the menu. It appears only where the browser can install the game and it is not running as an app already. On an iPhone, iPad or Mac with Safari it explains the steps, because Safari does not let a page do it. An app installed before version 1.1.0 may need removing and installing again.
 
-You start with 20 bullets and 100 health. A hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
+You start with 100 health and only a knife, so run and find a weapon first. A pistol's hit to the body takes 6. A hit to the legs takes only 3, but slows you more and makes you limp. The more you are hurt, the slower you walk and the lower you jump. Shots from somebody standing pass over anybody lying down. Shots fired lying down hit the legs, and are stopped by low boxes. Doors close behind you, and cannot be opened again for 5 seconds.
 
-Items appear at random places through the round: green boxes hold 20 bullets, and white boxes give back 25 health. Hand grenades, a machine gun and a shotgun are there from the start too, though fewer of them. The machine gun fires while the key is held. Each shotgun holds 2 rounds, and you can carry 6: right next to somebody a hit to the body takes 80, far away only 8. A new gun goes straight into your hand, and you can switch between the guns you have. Whoever is knocked out leaves everything they carried behind for others. A grenade kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
+Items appear at random places through the round: weapons, hand grenades, and white boxes that give back 25 health. The weapons, from the lowest in rank to the highest:
+
+| Weapon | What it does | Rounds in each, and the most you can carry |
+|---|---|---|
+| Knife | Takes 40 from whoever is right in front of you. You always have it | |
+| Pistol | 6 to the body, 3 to the legs | 20, 60 |
+| Machine gun | Fires for as long as the key is held: 3 to the body, 1 to the legs | 40, 80 |
+| Sniper rifle | One fast shot that knocks out whoever it hits, wherever it hits them and from any distance | 1, 3 |
+| Shotgun | 80 to the body right next to somebody, only 8 far away | 2, 6 |
+| Bazooka | Its rocket goes off like a grenade on the first person, box, door or wall it meets. It flies through stairs and escalators | 1, 3 |
+
+A weapon that ranks above the one in your hand goes straight into it. A lower one is kept for later: switch to it whenever you like. When one runs out, you go on with the next one down that you have, and with the knife when there is nothing else. Whoever is knocked out leaves everything they carried behind for others.
+
+A grenade or a rocket kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
 
 Choose the arena on the menu, or in the room if you opened one:
 
@@ -59,6 +72,7 @@ Choose the arena on the menu, or in the room if you opened one:
 | Jungle Canopy | Branches to climb instead of stairs, platforms hauled up by ropes, no escalators |
 | Star Station | A one-way lift through the middle, escalators, four pairs of portals |
 | Sunken Temple | Stone stairs and many short lifts carried by bubbles |
+| Neon Sunset | Straight out of the eighties: 17 short lifts, 10 escalators, four pairs of portals and no stairs |
 
 Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 

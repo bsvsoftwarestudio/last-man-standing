@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CONFIG } from '../config.js'
 import { applyTuning, defaultTuning, loadTuning, saveTuning, TUNABLE, tuningText } from '../game/tuning.js'
 import { view } from '../game/view.js'
+import { ROUNDS } from '../sim/weapons.js'
 import { setPracticeCondition } from './actions.js'
 import { setStore, useStore } from './store.js'
 
@@ -58,7 +59,7 @@ export function Practice() {
       <div className="buttons">
         <button type="button" className="small" onClick={(e) => {
           release(e)
-          setPracticeCondition({ machineGunRounds: CONFIG.items.machineGun.amount, shotgunRounds: CONFIG.shotgun.maxRounds, grenades: CONFIG.grenade.maxCarried })
+          setPracticeCondition({ ...Object.fromEntries(Object.entries(ROUNDS).map(([gun, field]) => [field, CONFIG[gun].maxRounds])), grenades: CONFIG.grenade.maxCarried })
         }}>All weapons</button>
         <button type="button" className="small" onClick={(e) => { release(e); change(defaultTuning()) }}>Reset</button>
         <button type="button" className="small" onClick={copy}>Copy values</button>

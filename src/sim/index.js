@@ -1,7 +1,7 @@
 // The game's referee. Plain data in, plain data out: no Phaser, React or browser code.
 import { CONFIG } from '../config.js'
 import { activeSolids, bodyHeight, getGeometry } from './collision.js'
-import { checkWinner, damage, eliminate, moveBullets, shoot, swapGun } from './combat.js'
+import { checkWinner, damage, eliminate, keepTrails, moveBullets, shoot, stab } from './combat.js'
 import { moveHazards } from './hazards.js'
 import { moveGrenades, throwGrenade } from './grenades.js'
 import { emptyInput } from './input.js'
@@ -10,6 +10,7 @@ import { fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
 import { bringBack, endRound, newLife, newTally } from './respawn.js'
 import { shuffled } from './rng.js'
+import { swapGun } from './weapons.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
 
@@ -100,10 +101,14 @@ export function step(state, inputsByPlayerId) {
     if (amount && state.phase === 'playing') damage(state, player, null, amount, { part: 'fall', x: player.x, y: player.y - bodyHeight(player) / 2 }, events)
   }
 
-  if (active) moveHazards(state, geom, events)
+  keepTrails(state)
+  const solids = activeSolids(geom, state.doors)
+  for (const { playerId } of events.filter((e) => e.type === 'stab')) stab(state, state.players.find((p) => p.id === playerId), solids, events)
+
+  if (active && state.phase === 'playing') moveHazards(state, geom, events)
   if (active && state.phase === 'playing') {
-    moveBullets(state, activeSolids(geom, state.doors), events)
-    if (state.phase === 'playing') moveGrenades(state, geom, activeSolids(geom, state.doors), events)
+    moveBullets(state, solids, events)
+    if (state.phase === 'playing') moveGrenades(state, geom, solids, events)
     if (state.phase === 'playing') updateItems(state, geom, events)
   }
   if (state.endTick && state.tick >= state.endTick) endRound(state, events)

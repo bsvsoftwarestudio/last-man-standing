@@ -9,7 +9,8 @@ import { emptyInput } from '../src/sim/input.js'
 import { createState, step } from '../src/sim/index.js'
 import { random, randomInt } from '../src/sim/rng.js'
 import { secondsLeft } from '../src/sim/respawn.js'
-import { FLOOR, makeLevel, press } from './helpers.js'
+import { ROUNDS, weapon } from '../src/sim/weapons.js'
+import { AMMO, FLOOR, makeLevel, press } from './helpers.js'
 
 // Two ends of a connection. Time is counted in steps; `deliver` moves it on.
 // hold, every: now and then, about `every` steps apart, each direction holds everything back for about
@@ -122,7 +123,7 @@ describe('messages', () => {
     const source = { rng: 3 }
     let largest = 0
     for (let i = 0; i < 1200; i++) {
-      if (i === 300) for (const p of s.players) Object.assign(p, { grenades: 4, machineGunRounds: 40, shotgunRounds: 2 })
+      if (i === 300) for (const p of s.players) Object.assign(p, { grenades: 4, ammo: 20, machineGunRounds: 40, sniperRounds: 1, shotgunRounds: 2, bazookaRounds: 1 })
       step(s, Object.fromEntries(s.players.map((p) => [p.id, { ...emptyInput(), right: i % 200 < 100, left: i % 200 >= 100, jump: randomInt(source, 20) === 0, throw: i % 40 === 0, interact: i % 30 === 0 }])))
       if (i % 10) continue
       const bytes = writeSnapshot(1, s, 'p4', 5)
@@ -130,9 +131,13 @@ describe('messages', () => {
       const back = readSnapshot(bytes, geom, 10)
       const me = s.players[3]
       expect(back).toMatchObject({ round: 1, tick: s.tick, lead: 5, doors: s.doors, pickups: s.pickups.map(({ id, kind, x, y }) => ({ id, kind, x, y })) })
-      expect(back.me).toMatchObject({ x: me.x, y: me.y, vx: me.vx, vy: me.vy, ammo: me.ammo, cooldown: me.cooldown, jumpHeld: me.jumpHeld })
+      expect(back.me).toMatchObject({ x: me.x, y: me.y, vx: me.vx, vy: me.vy, cooldown: me.cooldown, jumpHeld: me.jumpHeld })
       expect(back.grenades.map((g) => g.id)).toEqual(s.grenades.map((g) => g.id))
-      s.players.forEach((p, k) => expect(Math.abs(back.players[k].x - p.x)).toBeLessThan(0.1))
+      s.players.forEach((p, k) => {
+        expect(Math.abs(back.players[k].x - p.x)).toBeLessThan(0.1)
+        for (const field of Object.values(ROUNDS)) expect(back.players[k][field]).toBe(p[field])
+        expect(back.players[k].gun).toBe(weapon(p))
+      })
     }
     expect(largest).toBeLessThan(1150) // fits in one network packet
   })
@@ -267,6 +272,7 @@ describe('a round over the internet', () => {
     const { room, guests: list } = openRoom(net, guests, level)
     const { transport: host } = room.start({ bots, difficulty: 'normal', seed: 4 })
     for (const kind of Object.keys(host.state.itemTimers)) host.state.itemTimers[kind] = Infinity
+    for (const p of host.state.players) Object.assign(p, { ammo: AMMO, gun: 'gun' })
     return { net, room, host, guests: list, me: () => list[0].transport.state.players.find((p) => p.id === list[0].id) }
   }
 
@@ -475,6 +481,49 @@ describe('a round over the internet', () => {
     })
     expect(seen.host.filter((e) => e.type === 'explosion')).toHaveLength(1)
     expect(host.state.players[1].health).toBe(100)
+  })
+
+  it.each([['near', HOME], ['far', FAR]])('shows your own rocket at once, and one explosion for each, where the referee has it (%s)', (_, conditions) => {
+    for (const [shooter, wall] of [[0, false], [1, false], [0, true], [1, true]]) {
+      const { net, host, guests } = setUp(conditions, 1, 0, makeLevel(wall ? [{ type: 'door', x: 900, y: FLOOR - 160, h: 160, open: false }] : []))
+      host.state.players.forEach((p, i) => Object.assign(p, { x: i === shooter ? 300 : wall ? 1300 : 800, y: FLOOR, facing: 1, bazookaRounds: 1, gun: 'bazooka' }))
+      let pressed = null
+      let first = null
+      const hold = (i) => press(...(i > 300 ? ['shoot'] : []))
+      const seen = play(net, host, guests, 520, {
+        hostKeys: shooter ? undefined : hold,
+        keys: shooter ? hold : undefined,
+        each: (i) => {
+          const { state } = guests[0].transport ?? {}
+          if (!state) return
+          if (i === 301) pressed = state.tick
+          if (state.bullets.some((b) => b.gun === 'bazooka')) first ??= state.tick
+        },
+      })
+      if (shooter) expect(first - pressed).toBeLessThan(3)
+      const [there, here] = [seen.host, seen.guests[0]].map((events) => events.filter((e) => e.type === 'explosion'))
+      expect(there).toHaveLength(1)
+      expect(here).toHaveLength(1)
+      expect(Math.abs(here[0].x - there[0].x)).toBeLessThan(3)
+      expect(host.state.players[1 - shooter].alive).toBe(wall)
+      expect(guests[0].transport.state.players[1 - shooter].alive).toBe(wall)
+    }
+  })
+
+  it('shows your own stab at once, and only once', () => {
+    const { net, host, guests } = setUp(FAR)
+    host.state.players.forEach((p, i) => Object.assign(p, { x: 600 - i * 32, y: FLOOR, facing: 1, ammo: 0, gun: 'knife' }))
+    let pressed = null
+    let first = null
+    const seen = play(net, host, guests, 420, {
+      keys: (i) => press(...(i > 300 && i < 306 ? ['shoot'] : [])),
+      each: (i) => { if (i === 301) pressed = guests[0].transport.state.tick },
+    })
+    first = seen.guests[0].filter((e) => e.type === 'stab')
+    expect(pressed).not.toBeNull()
+    expect(first).toHaveLength(1)
+    expect(host.state.players[0].health).toBe(60)
+    expect(guests[0].transport.state.players[0].health).toBe(60)
   })
 
   it('switches guns at once, and agrees with the referee about what is fired and left', () => {

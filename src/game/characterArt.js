@@ -55,7 +55,7 @@ const POSES = [
   ['jump', { feet: [{ x: 7, y: -7, pitch: 0.15 }, { x: -6, y: -2.5, pitch: 0.7 }], bob: -0.5, lean: 2.4, limp: 0 }],
   ['fall', { feet: [{ x: 6, y: -2.5, pitch: -0.15 }, { x: -7, y: -5, pitch: 0.35 }], bob: -0.5, lean: -0.6, limp: 0 }],
   ...Array.from({ length: CRAWL_FRAMES }, (_, i) => [`crawl${i}`, { crawl: Math.sin((i / CRAWL_FRAMES) * Math.PI * 2) }]),
-  ...['gun', 'machineGun', 'shotgun'].flatMap((gun) => [[`${gun}Up`, { gun }], [`${gun}Down`, { gun, prone: true }]]),
+  ...['knife', 'stab', 'gun', 'machineGun', 'sniper', 'shotgun', 'bazooka'].flatMap((gun) => [[`${gun}Up`, { gun }], [`${gun}Down`, { gun, prone: true }]]),
 ]
 // How far the body sinks in each frame, so that the arms can go with it.
 export const BOB = Object.fromEntries(POSES.map(([name, pose]) => [name, pose.bob ?? 0]))
@@ -325,9 +325,13 @@ function drawHand(ctx, x, y) {
   disc(ctx, x + 0.4, y - 0.5, 0.8, '#6d694f')
 }
 
-const HOLDS = { // where the hands go, measured from the middle of the gun
+const HOLDS = { // where the hands go, measured from the middle of the weapon
+  knife: { at: 10, near: [-1.6, 0.6], far: [-1, -4.6] },
+  stab: { at: 20, near: [-1.6, 0.6], far: [-13, -1] }, // the arm stretched out
   gun: { at: 15, near: [-0.5, 2.6], far: [1.6, 3] },
   machineGun: { at: 12, near: [-1.4, 3], far: [12.5, 1.8] },
+  sniper: { at: 11, near: [-1.4, 2.8], far: [12, 2.2] },
+  bazooka: { at: 12, near: [-0.8, 5.4], far: [10.4, 5.4] },
   shotgun: { at: 12, near: [-2.6, 2.6], far: [14, 2.2] },
 }
 
@@ -346,7 +350,7 @@ function drawArms(ctx, { gun, prone }, { uniform, far, color }) {
     ctx.clip()
   }
   ctx.translate(gx, gy)
-  drawGun(ctx, gun)
+  drawGun(ctx, gun === 'stab' ? 'knife' : gun)
   ctx.restore()
   drawHand(ctx, ...farHand)
   const nearHand = hand(hold.near)

@@ -129,7 +129,7 @@ tr.you { background: #ffffff17; }
 
 .hud {
   position: fixed; inset: 0; padding: 14px 18px; pointer-events: none;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 16px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; align-content: start; gap: 16px;
 }
 .hud button { pointer-events: auto; }
 .hud-left { display: flex; align-items: center; gap: 14px; }
@@ -138,20 +138,27 @@ tr.you { background: #ffffff17; }
 .health i { position: absolute; inset: 0 auto 0 0; background: #3fae5c; transition: width 0.15s; }
 .health.low i { background: #d64545; }
 .health span { position: relative; display: block; text-align: center; font-weight: 800; line-height: 20px; text-shadow: 0 1px 2px #000; }
-.ammo, .left-count, .spectating { padding: 4px 10px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
+.find, .grenades, .left-count, .spectating { padding: 4px 10px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
 @keyframes chosen { from { background: var(--accent); } }
-.ammo.selected { outline: 2px solid var(--accent); color: var(--accent); animation: chosen 0.4s; }
+.weapons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.weapons li { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
+.weapons li:not(.selected) { background: #1c2540d9; }
+.weapons canvas { width: 48px; height: 20px; filter: brightness(1.6); }
+.weapons .selected { outline: 2px solid var(--accent); color: var(--accent); background: #26304dee; animation: chosen 0.4s; }
 .swap-key { color: var(--quiet); font-size: 0.85rem; }
 .time-left { font-weight: 700; font-variant-numeric: tabular-nums; }
 .time-left.low { background: #a8262b; }
-.ammo.special { color: var(--accent); }
-.ammo.low { color: #a6f08a; font-weight: 700; }
+.grenades { color: var(--accent); }
+.find { color: #a6f08a; font-weight: 700; }
 .spectating { display: flex; align-items: center; gap: 12px; }
 .feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: center; font-size: 0.9rem; }
 .feed li { padding: 2px 10px; background: #0b1020b3; border-radius: 6px; white-space: nowrap; }
 .countdown { position: fixed; inset: 0; display: grid; place-items: center; font-size: 26vh; font-weight: 900; color: var(--accent); text-shadow: 0 6px 0 #0009; animation: pop 1s ease-out; }
 @keyframes pop { from { transform: scale(1.5); opacity: 0.4; } 20% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .countdown { animation: none; } }
+/* With every weapon the top row is long: one line of it, and what happened goes below */
+@media (min-width: 1200px) { .weapons { flex-wrap: nowrap; } .swap-key { white-space: nowrap; } }
+@media (max-width: 1640px) { .hud { grid-template-columns: auto auto; row-gap: 8px; } .feed { grid-area: 2 / 1 / 3 / 3; } }
 @media (max-width: 800px) { .feed { display: none; } .hud { grid-template-columns: auto auto; } }
 #arena.beside-panel, .hud.beside-panel { right: 260px; }
 

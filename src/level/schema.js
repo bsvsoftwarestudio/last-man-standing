@@ -12,7 +12,7 @@ const y = int(0, H)
 
 // Every block type and its adjustable properties. x and y are the top-left corner,
 // except for spawns, ammo points and portals, where they mark the feet of whoever stands there.
-// Every kind of item (ammo, health, grenades, machine guns) appears at the ammo points.
+// Every kind of item (health, grenades and guns) appears at the ammo points.
 // `fallback` marks optional properties. The level editor can build its forms from this.
 export const BLOCKS = {
   platform: { x, y, w: int(20, W), h: int(20, 400) },
@@ -49,7 +49,7 @@ export const BLOCKS = {
 }
 
 // What a level looks like. It changes nothing about how it plays.
-export const THEMES = ['foundry', 'mall', 'park', 'cave', 'construction', 'jungle', 'space', 'reef']
+export const THEMES = ['foundry', 'mall', 'park', 'cave', 'construction', 'jungle', 'space', 'reef', 'retro']
 
 export const LEVEL_FIELDS = ['formatVersion', 'id', 'name', 'author', 'theme', 'blocks']
 export const TEXT_LIMITS = { id: 40, name: 40, author: 40 }

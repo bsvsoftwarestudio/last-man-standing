@@ -1,15 +1,12 @@
 import { CONFIG } from '../config.js'
 import { bodyIsClear, getGeometry, slopeY } from './collision.js'
 import { random, randomInt } from './rng.js'
+import { GUNS, ROUNDS, takeGun } from './weapons.js'
 
-export const ITEM_KINDS = ['ammo', 'health', 'grenade', 'machineGun', 'shotgun']
+export const ITEM_KINDS = ['health', 'grenade', ...GUNS]
 
 // What each kind does. `room` is how much more of it the player could use.
 const EFFECTS = {
-  ammo: {
-    room: (p) => CONFIG.gun.maxAmmo - p.ammo,
-    give: (p, amount) => { p.ammo += amount },
-  },
   health: {
     room: (p) => CONFIG.health.start - p.health,
     give: (p, amount) => {
@@ -21,20 +18,10 @@ const EFFECTS = {
     room: (p) => CONFIG.grenade.maxCarried - p.grenades,
     give: (p, amount) => { p.grenades += amount },
   },
-  machineGun: {
-    room: (p) => CONFIG.machineGun.maxRounds - p.machineGunRounds,
-    give: (p, amount) => {
-      if (!p.machineGunRounds) p.gun = 'machineGun' // a new gun goes straight into the hand
-      p.machineGunRounds += amount
-    },
-  },
-  shotgun: {
-    room: (p) => CONFIG.shotgun.maxRounds - p.shotgunRounds,
-    give: (p, amount) => {
-      if (!p.shotgunRounds) p.gun = 'shotgun'
-      p.shotgunRounds += amount
-    },
-  },
+  ...Object.fromEntries(GUNS.map((gun) => [gun, {
+    room: (p) => CONFIG[gun].maxRounds - p[ROUNDS[gun]],
+    give: (p, amount) => takeGun(p, gun, amount),
+  }])),
 }
 
 export const canUse = (player, kind) => EFFECTS[kind].room(player) > 0
@@ -66,7 +53,7 @@ function groundBelow(geom, x, y) {
 // Whoever is out leaves everything they carried where they were, side by side, for anybody to take.
 export function dropItems(state, player) {
   const geom = getGeometry(state.level)
-  const left = [['ammo', 'ammo'], ['grenade', 'grenades'], ['machineGun', 'machineGunRounds'], ['shotgun', 'shotgunRounds']]
+  const left = [['grenade', 'grenades'], ...Object.entries(ROUNDS)]
     .filter(([, field]) => player[field] > 0)
   const floor = groundBelow(geom, player.x, player.y - 2)
   left.forEach(([kind, field], i) => {

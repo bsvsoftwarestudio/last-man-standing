@@ -6,13 +6,14 @@
 //   smoothly and at its real speed. The referee is told how long ago, and judges hits on this player by it.
 import { CONFIG } from '../config.js'
 import { activeSolids, bodyHeight, bodyIsClear, getGeometry, lineDistance, reachHalf, slopeY } from '../sim/collision.js'
-import { shoot, swapGun } from '../sim/combat.js'
+import { shoot } from '../sim/combat.js'
 import { fly, throwGrenade } from '../sim/grenades.js'
 import { createState, moveEvent } from '../sim/index.js'
 import { emptyInput, ONCE, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
 import { comeBackLater, countKnockout } from '../sim/respawn.js'
 import { doorInReach, liftY } from '../sim/movers.js'
+import { ROUNDS, swapGun } from '../sim/weapons.js'
 import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, SNAPSHOT_EVERY, writeInputs } from './wire.js'
 
 const FIRST_LEAD = 8 // steps ahead of the first snapshot
@@ -72,7 +73,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
   let closed = false
   const gone = new Set() // players known to be out
   const back = new Map() // player id -> the step at which they last came back
-  const exploded = new Set() // grenades
+  const exploded = new Set() // grenades and rockets
   let bullets = []
   let thrown = [] // this player's own grenades
   let doors = [] // this player's own use of doors, until a snapshot includes it: { door, open, tick }
@@ -244,7 +245,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
     const was = body
     body = {
       ...me, ...s.me, facing: shared.facing, safe: shared.safe, prone: shared.prone, grounded: shared.grounded,
-      health: shared.health, legWounds: shared.legWounds, machineGunRounds: shared.machineGunRounds, shotgunRounds: shared.shotgunRounds,
+      health: shared.health, legWounds: shared.legWounds,
+      ...Object.fromEntries(Object.values(ROUNDS).map((field) => [field, shared[field]])),
     }
     for (let t = s.tick + 1; t < state.tick; t++) predict(t, history[t % HISTORY], null)
     // Not from where they were knocked out to where they come back.
@@ -386,6 +388,18 @@ export function createClientTransport({ playerId, players, level, round, countdo
       if (!b.sure && now - b.fired > STALL) return false // the referee never saw this shot
       const x = b.from + way * b.gone
       const wall = lineDistance(solids, x, b.from + way * along, b.y)
+      if (CONFIG[b.gun].explodes && (wall <= along - b.gone || b.from + way * along <= 0 || b.from + way * along >= CONFIG.world.width)) {
+        // This player's own goes off at once, unless the referee has yet to hear of it or it seems to have hit somebody.
+        // Everybody else's goes off when the referee says so, which is now.
+        if (!b.own || now < b.waitUntil) return !b.own ? false : now - b.fired < STALL
+        if (!b.sure) {
+          b.stuck = true
+          return true
+        }
+        exploded.add(b.id)
+        out.push({ type: 'explosion', playerId, x: way > 0 ? Math.min(x + wall, CONFIG.world.width) : Math.max(x - wall, 0), y: b.y, grenadeId: b.id })
+        return false
+      }
       if (wall <= along - b.gone) {
         if (now >= b.waitUntil) out.push({ type: 'impact', x: x + way * wall, y: b.y })
         return false
@@ -403,7 +417,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
       }
       return true
     })
-    state.bullets = bullets.filter((b) => (b.own ? state.tick : othersAt()) >= b.waitUntil).map(({ id, owner, gun, x, y, vx }) => ({ id, owner, gun, x, y, vx }))
+    state.bullets = bullets.filter((b) => !b.stuck && (b.own ? state.tick : othersAt()) >= b.waitUntil).map(({ id, owner, gun, x, y, vx }) => ({ id, owner, gun, x, y, vx }))
   }
 
   // What this player did is acted on at once, and so is what happens to them. The rest waits until
@@ -432,7 +446,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
         }
       } else if (e.type === 'door') {
         if (mine && lastDoor.door === e.door && Math.abs(lastDoor.tick - tick) <= 4) continue // already heard
-      } else if (e.type === 'portal') {
+      } else if (e.type === 'portal' || e.type === 'stab') {
         if (mine) continue // already seen and heard
       } else if (e.type === 'hit') {
         stopped.add(e.bulletId)
@@ -440,6 +454,8 @@ export function createClientTransport({ playerId, players, level, round, countdo
       } else if (e.type === 'explosion') {
         if (exploded.has(e.grenadeId)) continue
         exploded.add(e.grenadeId)
+        stopped.add(e.grenadeId)
+        bullets = bullets.filter((b) => b.id !== e.grenadeId)
         thrown = thrown.filter((g) => g.id !== e.grenadeId)
       } else if (e.type === 'eliminated') {
         countKnockout(state.players, e)
