@@ -6,6 +6,7 @@ import { BACKDROPS } from './backdrops.js'
 import { BACK, bolt, corners, disc, front, FRONT, glow, gradient, grain, inside, lip, polygon, rect, scatter, shade, stroke, topSurface, tufts } from './draw.js'
 import { jungle } from './looks/jungle.js'
 import { reef } from './looks/reef.js'
+import { retro } from './looks/retro.js'
 import { space } from './looks/space.js'
 
 // A steel girder: two flanges and a recessed web with stiffeners and rivets.
@@ -387,6 +388,7 @@ export const LOOKS = {
   jungle,
   space,
   reef,
+  retro,
 }
 
 // The ground below the arena and the walls beside it, which a following camera can see.

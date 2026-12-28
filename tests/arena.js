@@ -66,7 +66,7 @@ export function testArena(id) {
       const state = createState({ level, players: [{ id: 'a' }, { id: 'b' }], seed: 3, countdown: 0 })
       const me = state.players[0]
       me.health = health
-      me.ammo = state.players[1].ammo = 0
+      state.players[1].safe = Infinity // or the walker stabs them on the way, and the round is over
       state.pickups = []
       for (const kind of Object.keys(state.itemTimers)) state.itemTimers[kind] = Infinity
       const bot = createBot('a', 'easy', 5)

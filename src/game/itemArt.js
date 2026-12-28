@@ -48,6 +48,31 @@ function grenade(c) {
   for (const x of [4.8, 7, 9.2]) stroke(c, 'rgba(15,25,5,0.4)', 0.6, [[x, 5.8], [x, 14.8]])
 }
 
+// A picture with a thin edge in another colour, so that dark things stand out against a dark arena.
+function outlined(c, color, width, draw) {
+  const copy = (paint) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = c.canvas.width
+    canvas.height = c.canvas.height
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(c.getTransform())
+    paint(ctx)
+    return canvas
+  }
+  const picture = copy(draw)
+  const flat = copy((ctx) => {
+    draw(ctx)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, c.canvas.width, c.canvas.height)
+  })
+  const far = width * c.getTransform().a
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  for (const [x, y] of [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]]) c.drawImage(flat, x * far, y * far)
+  c.drawImage(picture, 0, 0)
+}
+
 export const PARTS = {
   bullet: [26, 8, (c) => {
     c.fillStyle = across(c, 0, 26, ['rgba(255,150,40,0)', 'rgba(255,190,70,0.65)', '#fff6d8'])
@@ -180,10 +205,10 @@ export const PARTS = {
     rect(c, '#ffd866', 10, 19.4, 9, 4.6, 0.6)
     stroke(c, '#3b331a', 1, [[12, 21.7], [17, 21.7]])
   }, 3],
-  ...Object.fromEntries([['gun', 7.5], ['machineGun', 16], ['sniper', 16], ['shotgun', 16], ['bazooka', 18.5]].map(([gun, left]) => [gun, [gun === 'gun' ? 22 : 48, 22, (c) => {
-    c.translate(left, 9.5)
-    drawGun(c, gun)
-  }, 4]])),
+  ...Object.fromEntries([['gun', 7.5], ['machineGun', 16], ['sniper', 16], ['shotgun', 16], ['bazooka', 18.5]].map(([gun, left]) => [gun, [gun === 'gun' ? 22 : 48, 22, (c) => outlined(c, 'rgba(232,240,255,0.85)', 0.8, (ctx) => {
+    ctx.translate(left, 9.5)
+    drawGun(ctx, gun)
+  }), 4]])),
 
   // A doorway of light in the arena's side wall, which is on the left: the light, tinted in the portal's
   // colour, the waves that rise through it, and the frame.

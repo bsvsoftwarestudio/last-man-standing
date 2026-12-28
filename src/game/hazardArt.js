@@ -110,6 +110,30 @@ const THINGS = {
     stroke(c, 'rgba(230,250,245,0.55)', 1.2, [[18.8, 13], [18.8, 37]])
     for (const [x, y, r] of [[21, 30, 2], [12, 37, 1.8], [27, 16, 1.5]]) disc(c, x, y, r, '#b0623c')
   },
+  retro(c) { // a mirror ball
+    stroke(c, '#c9cfea', 1.4, [[20, 0], [20, 7]])
+    rect(c, EDGE, 15.4, 4.4, 9.2, 5.4, 1.4)
+    rect(c, across(c, 16, 24, ['#6d739a', '#ffffff', '#5a5f86']), 16, 5, 8, 4.2, 1)
+    glow(c, 20, 26, 20, '255,150,220', 0.45)
+    disc(c, 20, 26, 17.6, EDGE)
+    c.save()
+    c.beginPath()
+    c.arc(20, 26, 16.8, 0, 7)
+    c.clip()
+    rect(c, '#3b3f66', 0, 8, 40, 36)
+    const tones = ['#ffffff', '#ff9ad4', '#9defff', '#c9b4ff', '#8088b8', '#5b6090', '#ffe08a', '#b9c0e6']
+    for (let row = 0; row < 11; row++) {
+      const [low, high] = [-1 + (row / 11) * 2, -1 + ((row + 1) / 11) * 2]
+      const half = Math.sqrt(1 - ((low + high) / 2) ** 2) * 16.8
+      for (let i = 0; i < 12; i++) {
+        const [a, b] = [i, i + 1].map((k) => 20 - Math.cos((k / 12) * Math.PI) * half)
+        const lit = scatter(row * 13 + i * 7) * 0.6 + (row < 6 && i < 7 ? 0.35 : 0)
+        rect(c, shade(tones[Math.floor(scatter(row * 5 + i * 3) * tones.length)], lit - 0.55 < 0 ? lit - 0.55 : 0), a + 0.3, 26 + low * 16.8 + 0.3, Math.max(0.3, b - a - 0.6), (high - low) * 16.8 - 0.6)
+      }
+    }
+    c.restore()
+    for (const [x, y, r] of [[13, 18, 5], [28, 30, 3.4]]) for (const [dx, dy] of [[r, 0], [0, r]]) stroke(c, 'rgba(255,255,255,0.95)', 0.9, [[x - dx, y - dy], [x + dx, y + dy]])
+  },
 }
 export const drawThing = (ctx, theme) => (THINGS[theme] ?? THINGS.foundry)(ctx)
 
@@ -180,6 +204,17 @@ const STYLES = {
   jungle: { jet: 'spores', light: 0xc8e85a },
   space: { jet: 'plasma', light: 0x6fe4ff },
   reef: { jet: 'vent', light: 0xffb066 },
+  retro: { jet: 'lasers', light: 0xff4fae },
+}
+const BEAMS = [0xff4fae, 0x40e2ff, 0xffd24a, 0xa478ff, 0x3fe0b0]
+
+// Beams from the floor that sweep from side to side.
+function lasers(g, { x, y, w, h }, time, strength) {
+  BEAMS.forEach((color, i) => {
+    const from = x + ((i + 1) * w) / (BEAMS.length + 1)
+    const to = Math.max(x, Math.min(x + w, from + Math.sin(time / (9 + i * 1.7) + i * 1.9) * w * 0.42 * strength))
+    for (const [width, tone, alpha] of [[9, color, 0.14], [4, color, 0.5], [1.4, 0xffffff, 0.95]]) g.lineStyle(width, tone, alpha).lineBetween(from, y + h - 2, to, y + h - h * strength)
+  })
 }
 
 function electric(g, { x, y, w, h }, time, strength) {
@@ -195,6 +230,9 @@ function electric(g, { x, y, w, h }, time, strength) {
     }
   }
 }
+
+// These are drawn with lines rather than images.
+const LINES = { electric, lasers }
 
 // Returns what draws them, for the step `time` (with a fraction). Needs the images from itemArt.js and `thing`.
 export function createHazards(scene, hazards, theme, depth) {
@@ -216,7 +254,7 @@ export function createHazards(scene, hazards, theme, depth) {
     for (let x = h.x + 3; x < h.x + h.w - 4; x += 7) g.fillRoundedRect(x, floor - 1.6, 4.4, 3, 1)
     const strength = phase === 'warn' ? 0.06 + (t / warn) * 0.16 : phase === 'on' ? Math.min(1, 0.3 + t / 8) : 0
     light.setVisible(strength > 0).setScale((h.w / 45) * (0.8 + strength), 0.5 + strength * 1.8).setAlpha(0.15 + strength * 0.4 + scatter(Math.floor(time / 2)) * 0.12)
-    if (style.jet === 'electric' && strength) electric(g, h, time, strength)
+    if (strength) LINES[style.jet]?.(g, h, time, strength)
     bits.forEach((image, i) => {
       image.setVisible(strength > 0)
       if (!strength) return

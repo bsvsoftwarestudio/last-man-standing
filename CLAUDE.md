@@ -29,8 +29,11 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
 - Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
 
-- Items (ammo, health, grenades, machine guns, shotguns) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
-- Guns: `GUNS` in `src/sim/combat.js`. `player.gun` is the chosen one, `weapon(player)` the one in hand. A new gun needs a config section with the pistol's damage fields, rounds on the player, an item kind, art, a sound and a place in `writeSnapshot`.
+- Items (health, grenades and every gun) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
+- Weapons: `src/sim/weapons.js`. `ROUNDS` lists the guns by rank, from the pistol (`gun`) up, and says where a player's rounds for each are kept; the knife ranks below them all and is always there. Everybody starts with only the knife. `player.gun` is the chosen one, `weapon(player)` the one in hand: the next one down once the chosen one is empty. Picking up a higher one than is in hand selects it. A new gun needs a place in `ROUNDS`, a config section (`maxRounds`, `cooldown`, damage fields; or `deadly`, `explodes`, `single`), an entry in `items`, art and a name (`gunArt.js`), a hold (`characterArt.js`), and entries in `SHOTS` and `ITEMS` (`ArenaScene.js`). Items, snapshots and the display follow from `ROUNDS`.
+- `single` guns fire once for each press, so that one picked up while the key is held does not go off by itself.
+- The knife: `stab` in `combat.js`, after everybody has moved. For players elsewhere it goes by where they saw the others (`player.trail`). Stabs are not counted as shots.
+- Explosions, of grenades and rockets alike, start with `explode` in `combat.js` and hurt through `hurt` in `grenades.js`. A rocket goes off once, at the same place for everybody.
 - All damage goes through `damage` in `src/sim/combat.js`, one victim at a time, so there is always exactly one winner.
 - Portals (`portal` blocks, two with the same `pair`) act inside `moveBody`, so prediction and route finding include them. They are doorways in the arena's side walls (`x` 0 or 1920), and `CONFIG.portal.reach` covers everything up to the wall, so nobody can get behind one. `body.portal` is the one somebody has just come out of, which does nothing until they step away. Shots do not pass through.
 - One-way lifts: a `lift` block with `cars` above 1. They only go up. `getGeometry` makes one lift per platform and groups them in `geom.shafts`. Use `liftMove` for how far a platform moved: it is 0 on the step it wraps back to the start, so nobody is carried along. In the route graph such a lift has a node per floor it passes, joined by `ride` links.
@@ -38,6 +41,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Respawning (`respawn`, the third such rule, off by default): `src/sim/respawn.js`, values in `CONFIG.respawn`. Such a round has no last one standing: it ends when its time is up (`minutes`, 0 for endless, at most `mostMinutes`; `state.endTick`), through `transport.end()` (host or solo player only), or when everybody else has left. A client waits for the referee's `over`, whatever its own clock says. `credit` tells who did best; keep it in step on clients through `countKnockout`. Anything new about a player that starts afresh with each life belongs in `newLife`. What is dropped lies there for a limited time, so items do not pile up.
 - Falls: `CONFIG.fall`, measured from `player.highest`. Links in the route graph have a `height`, and `findRoute` avoids harmful falls when given the bot's health.
 - Hazards: `hazard` blocks, `src/sim/hazards.js`. They depend only on `state.tick`, and warn before they strike. Each theme draws its own in `src/game/hazardArt.js`. The validator checks them, but routes ignore them.
+- Bots (`src/bots/bot.js`) avoid crowds and prefer somebody on their own: `CONFIG.bots.crowd`. After changing them, check that whole rounds still finish: two bots can keep each other from getting anywhere, as on either side of a door.
 - A door somebody has gone through locks for `CONFIG.door.lockFor` steps once shut.
 
 - Touch screens (`src/game/view.js`): the canvas fills the screen and a camera follows the player, always covering the edges. On-screen controls (`src/ui/TouchControls.jsx`; a button that goes away must let go of its key) write to `src/game/touch.js`, which is merged with the keyboard into the same input. Computers keep the whole arena in view.
@@ -59,7 +63,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 
-- The jungle, space and reef themes each have a file in `src/game/looks`, scenery included. A theme can draw its own stairs, lift shafts, lifts, doors and side walls: see the top of `themes.js`. One-way shafts must show that they only go up.
+- The jungle, space, reef and retro themes each have a file in `src/game/looks`, scenery included. A theme can draw its own stairs, lift shafts, lifts, doors and side walls: see the top of `themes.js`. One-way shafts must show that they only go up.
 - A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. Keep doors clear of boxes: the validator does not check that. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
 
 ## Global ranking
@@ -76,7 +80,7 @@ Raise `version` in `package.json` in every pull request that changes the game. T
 `src/pwa/update.js` applies new versions only on the menu or on the way into a rematch, never during a round, even if another tab updates first. Keep `index.html`, `sw.js` and the manifest `no-cache` in `firebase.json`.
 
 ## Iteration 1 (built)
-One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, eight built-in arenas. Decided: no time limit, except the one players can choose for rounds with respawning.
+One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, nine built-in arenas. Decided: no time limit, except the one players can choose for rounds with respawning.
 
 ## Iteration 2 (built): online multiplayer
 - `src/net/room.js`: members, versions, the arena (the host can change it between rounds), starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.

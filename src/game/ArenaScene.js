@@ -416,7 +416,7 @@ export class ArenaScene extends Phaser.Scene {
     const tint = Phaser.Display.Color.HexStringToColor(color).color
     return this.add.container(0, 0, [
       this.add.image(0, -16, 'glow').setTint(tint).setName('glow'),
-      this.part(0, -14, image).setScale((1.25 * PARTS[image][0]) / this.textures.getFrame(image).width),
+      this.part(0, -14, image).setScale(((image === 'gun' ? 1.5 : 1.25) * PARTS[image][0]) / this.textures.getFrame(image).width),
       this.add.text(0, -34, label, {
         fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color, stroke: '#0b1020', strokeThickness: 4,
       }).setOrigin(0.5, 1).setResolution(2).setScale(view.touch ? 1.2 : 1),
