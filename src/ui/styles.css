@@ -49,10 +49,10 @@ h2 { margin: 0; font-size: 1.6rem; }
 .row { display: flex; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; }
 .row > label:first-child, .row > .label, legend { width: 84px; flex: none; color: var(--quiet); padding: 0; float: left; }
 .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-.on-off { display: grid; gap: 6px; }
+.on-off { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .on-off legend { width: 120px; }
 .row output { width: 1.5ch; font-weight: 700; }
-.row output.wide { width: 11ch; }
+.row output.wide { width: 10ch; flex: none; white-space: nowrap; }
 input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
   background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
