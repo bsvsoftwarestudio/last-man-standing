@@ -52,9 +52,9 @@ function blend(slip) {
 }
 
 /** @returns {import('./transport.js').Transport} */
-export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards, respawn }) {
+export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards, respawn, minutes }) {
   const geom = getGeometry(level)
-  const state = createState({ level, players, countdown, fallDamage, hazards, respawn })
+  const state = createState({ level, players, countdown, fallDamage, hazards, respawn, minutes })
   state.pickups = []
   const index = players.findIndex((p) => p.id === playerId)
   const me = state.players[index]

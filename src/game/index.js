@@ -7,6 +7,7 @@ import { createKeyboard } from './keyboard.js'
 import { getGeometry } from '../sim/collision.js'
 import { loadedGuns, weapon } from '../sim/combat.js'
 import { doorInReach } from '../sim/movers.js'
+import { secondsLeft } from '../sim/respawn.js'
 import { createSession } from './session.js'
 import { playSound } from './sounds.js'
 import { clearTouch, readTouch } from './touch.js'
@@ -119,13 +120,16 @@ export function startRound(transport, { online, blood, onHud, onFeed, onOver, on
         playSound(countdown ? 'count' : 'go')
       }
       const me = state.players.find((p) => p.id === transport.playerId)
+      const timeLeft = secondsLeft(state)
+      const lastSeconds = state.endTick - state.tick
+      if (state.phase === 'playing' && lastSeconds > 0 && lastSeconds <= 5 * CONFIG.stepsPerSecond && lastSeconds % CONFIG.stepsPerSecond === 0) playSound('count')
       onHud({
         health: me.health, legWounds: me.legWounds, ammo: me.ammo, machineGunRounds: me.machineGunRounds, shotgunRounds: me.shotgunRounds, grenades: me.grenades, alive: me.alive, countdown,
         gun: weapon(me), guns: loadedGuns(me).length,
         door: view.touch ? doorNearby(state, me) : 'none',
         stalled: !!transport.stalled,
         playersLeft: state.players.filter((p) => p.alive).length,
-        respawn: state.respawn, kills: me.kills, deaths: me.deaths,
+        respawn: state.respawn, timeLeft, kills: me.kills, deaths: me.deaths,
         backIn: state.respawn && !me.alive ? Math.max(1, Math.ceil((me.respawnAt - state.tick) / CONFIG.stepsPerSecond)) : 0,
       })
       if (state.phase === 'over') count?.()

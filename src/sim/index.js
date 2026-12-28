@@ -8,13 +8,14 @@ import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
 import { fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
-import { bringBack, newLife, newTally } from './respawn.js'
+import { bringBack, endRound, newLife, newTally } from './respawn.js'
 import { shuffled } from './rng.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
 
-// players: [{ id, name, color }]. fallDamage, hazards, respawn: whether those are on. The level must already have passed the validator.
-export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false, respawn = false }) {
+// players: [{ id, name, color }]. fallDamage, hazards, respawn: whether those are on. minutes: how long a round with respawning lasts, 0 for
+// no limit. The level must already have passed the validator.
+export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false, respawn = false, minutes = 0 }) {
   const geom = getGeometry(level)
   const state = {
     tick: 0,
@@ -24,6 +25,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     fallDamage: falls,
     hazards,
     respawn,
+    endTick: respawn && minutes ? countdown + minutes * 60 * CONFIG.stepsPerSecond : 0, // when its time is up; 0 for never
     rng: seed | 0,
     nextId: 1,
     level,
@@ -104,6 +106,7 @@ export function step(state, inputsByPlayerId) {
     if (state.phase === 'playing') moveGrenades(state, geom, activeSolids(geom, state.doors), events)
     if (state.phase === 'playing') updateItems(state, geom, events)
   }
+  if (state.endTick && state.tick >= state.endTick) endRound(state, events)
   return events
 }
 

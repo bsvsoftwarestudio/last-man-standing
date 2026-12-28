@@ -2,6 +2,7 @@
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { parseLevel } from '../level/validate.js'
 import { BOT_LEVELS } from '../score/points.js'
+import { cleanMinutes } from '../sim/respawn.js'
 import { createClientTransport } from './clientTransport.js'
 import { createHostTransport } from './hostTransport.js'
 
@@ -27,7 +28,9 @@ function parse(text, limit) {
 const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, NAME_LENGTH).join('').trim() : '')
 
 // What the room's creator can turn on for everybody.
-const cleanRules = (rules) => ({ fallDamage: rules?.fallDamage === true, hazards: rules?.hazards === true, respawn: rules?.respawn === true })
+const cleanRules = (rules) => ({
+  fallDamage: rules?.fallDamage === true, hazards: rules?.hazards === true, respawn: rules?.respawn === true, minutes: cleanMinutes(rules?.minutes),
+})
 
 // Everybody's name is different, and nobody is called "You": that is the setting's starting value.
 function uniqueName(wanted, members, number) {
@@ -116,7 +119,7 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       levelText = JSON.stringify(level)
       for (const link of links.values()) tell(link, { t: 'level', level: levelText })
     },
-    // { fallDamage, hazards, respawn }, from the next round on.
+    // { fallDamage, hazards, respawn, minutes }, from the next round on.
     setRules(next) {
       current = cleanRules(next)
       changed()

@@ -7,8 +7,8 @@ import { endRound } from '../sim/respawn.js'
 
 export class Host {
   // players: [{ id, name, color, bot?: 'easy' | 'normal' | 'hard' }]
-  constructor({ level, players, seed, countdown, fallDamage, hazards, respawn }) {
-    this.state = createState({ level, players, seed, countdown, fallDamage, hazards, respawn })
+  constructor({ level, players, seed, countdown, fallDamage, hazards, respawn, minutes }) {
+    this.state = createState({ level, players, seed, countdown, fallDamage, hazards, respawn, minutes })
     this.bots = players.filter((p) => p.bot).map((p, i) => createBot(p.id, p.bot, seed + (i + 1) * 7919))
     this.inputs = {}
     this.pending = []
@@ -30,7 +30,7 @@ export class Host {
     this.pending.push(...removePlayer(this.state, playerId))
   }
 
-  // Only for rounds with respawning, which have no end of their own.
+  // Only for rounds with respawning, before their time is up or when they have no limit.
   end() {
     endRound(this.state, this.pending)
   }

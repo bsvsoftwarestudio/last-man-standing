@@ -1,7 +1,9 @@
+import { CONFIG } from '../config.js'
 import { isMac } from '../game/keyboard.js'
 import { view } from '../game/view.js'
 import { changeSettings } from './actions.js'
 import { useStore } from './store.js'
+import { minutesText } from './time.js'
 
 export const SWAP_KEYS = `${isMac ? 'Option' : 'Ctrl'} or Q`
 const CONTROLS = [
@@ -67,11 +69,32 @@ function OnOff({ setting, label, about, onChange }) {
   )
 }
 
+// Only for rounds with respawning: the others end by themselves.
+function TimeLimit({ explain, onChange }) {
+  const minutes = useStore((s) => s.settings.minutes)
+  const choose = (e) => {
+    changeSettings({ minutes: Number(e.target.value) })
+    onChange?.()
+  }
+  return (
+    <div className="on-off">
+      <div className="row">
+        <label htmlFor="minutes">Play for</label>
+        <input id="minutes" type="range" min="0" max={CONFIG.respawn.mostMinutes} value={minutes} aria-valuetext={minutesText(minutes)} onChange={choose} />
+        <output htmlFor="minutes" className="wide">{minutesText(minutes)}</output>
+      </div>
+      {explain && <p className="quiet">{minutes ? 'Or until you choose "End round" in the menu of the round.' : 'Until you choose "End round" in the menu of the round.'}</p>}
+    </div>
+  )
+}
+
 // The rules of a round. In a room, whoever opened it decides for everybody.
 export function Rules({ explain, onChange }) {
+  const respawn = useStore((s) => s.settings.respawn)
   return (
     <>
-      <OnOff setting="respawn" label="Respawn" about={explain && 'Knocked out? You come back after 3 seconds, and the round goes on until you choose "End round" in its menu. Every time out costs points.'} onChange={onChange} />
+      <OnOff setting="respawn" label="Respawn" about={explain && 'Knocked out? You come back after 3 seconds. Every time out costs points.'} onChange={onChange} />
+      {respawn && <TimeLimit explain={explain} onChange={onChange} />}
       <OnOff setting="fallDamage" label="Fall damage" about={explain && 'Falling two floors or more hurts. From very high it is deadly.'} onChange={onChange} />
       <OnOff setting="hazards" label="Arena hazards" about={explain && 'Each arena has dangers of its own. They light up red before they strike.'} onChange={onChange} />
     </>

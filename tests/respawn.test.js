@@ -5,8 +5,8 @@ import { Host } from '../src/net/host.js'
 import { asRounds, MOST_POINTS, roundPoints } from '../src/score/points.js'
 import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 import { damage } from '../src/sim/combat.js'
-import { removePlayer, step } from '../src/sim/index.js'
-import { countKnockout, endRound, newTally } from '../src/sim/respawn.js'
+import { createState, removePlayer, step } from '../src/sim/index.js'
+import { countKnockout, endRound, newTally, secondsLeft } from '../src/sim/respawn.js'
 import { makeState, press, run } from './helpers.js'
 
 const { wait, shield } = CONFIG.respawn
@@ -103,6 +103,29 @@ describe('respawning', () => {
     expect(s.phase).toBe('playing')
     removePlayer(s, 'c')
     expect(s).toMatchObject({ phase: 'over', winnerId: 'a' })
+  })
+
+  it('ends when its time is up, counted from the start of the round', () => {
+    const level = loadBuiltInLevel()
+    const players = ['a', 'b'].map((id) => ({ id, name: id }))
+    const make = (rules) => createState({ level, players, countdown: 180, ...rules })
+    const s = make({ respawn: true, minutes: 1 })
+    expect(secondsLeft(s)).toBe(60)
+    run(s, 180)
+    expect(secondsLeft(s)).toBe(60)
+    s.players[0].credit = 1
+    run(s, 3599)
+    expect(s.phase).toBe('playing')
+    expect(secondsLeft(s)).toBe(1)
+    expect(step(s, {}).at(-1)).toMatchObject({ type: 'over', winnerId: 'a' })
+    expect(secondsLeft(s)).toBe(0)
+    // No limit, or a round without respawning
+    for (const rules of [{ respawn: true }, { respawn: false, minutes: 1 }]) {
+      const t = make(rules)
+      run(t, 3900)
+      expect(t.phase).toBe('playing')
+      expect(secondsLeft(t)).toBeNull()
+    }
   })
 
   it('is off unless asked for', () => {

@@ -49,6 +49,7 @@ export const CONFIG = {
     setback: 0.5, // what being knocked out costs, as a part of a knockout
     dropsLast: 1800, // what people leave behind disappears after this long
     maxDrops: 40, // and the oldest goes when there is more than this
+    mostMinutes: 10, // the longest time limit that can be chosen; 0 is none
   },
 
   // Only in rounds with fall damage. Measured from the highest point of the fall.
