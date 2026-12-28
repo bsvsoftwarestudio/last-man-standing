@@ -3,9 +3,10 @@ import { install, installWay, onInstallChange } from '../pwa/install.js'
 import { changeSettings, play, practise } from './actions.js'
 import { ArenaChoice } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
-import { createRoom, invitedTo, joinRoom } from './online.js'
+import { invitedTo, joinRoom } from './online.js'
 import { Blood, Controls, Difficulty, Rules, SoundSettings } from './Settings.jsx'
 import { Ranking } from './Ranking.jsx'
+import { CreateRoom, RoomList } from './RoomList.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { useStore } from './store.js'
 import { Version } from './Version.jsx'
@@ -22,7 +23,7 @@ export function Menu() {
   const { handle, me } = useStore((s) => s.ranking)
   const error = useStore((s) => s.error)
   const [code, setCode] = useState(invitation)
-  const [dialog, setDialog] = useState(null) // 'ranking' | 'settings' | 'controls' | 'install'
+  const [dialog, setDialog] = useState(null) // 'rooms' | 'create' | 'ranking' | 'settings' | 'controls' | 'install'
   const way = useSyncExternalStore(onInstallChange, installWay)
   const close = () => setDialog(null)
   return (
@@ -51,14 +52,17 @@ export function Menu() {
         </form>
         <form className="panel" onSubmit={(e) => { e.preventDefault(); joinRoom(code) }}>
           <h2>Play online</h2>
-          <p className="quiet">{invitation ? 'You have been invited. Choose your name, then join.' : 'Open a room and invite up to 9 others, or join theirs with its code.'}</p>
+          <p className="quiet">{invitation ? 'You have been invited. Choose your name, then join.' : 'Join a room that is open to everybody, or create your own for up to 10 players.'}</p>
+          <div className="buttons">
+            <button type="button" onClick={() => setDialog('rooms')}>Open rooms</button>
+            <button type="button" onClick={() => setDialog('create')}>Create a room</button>
+          </div>
           <div className="row">
             <label htmlFor="code">Code</label>
             <input id="code" type="text" className="code" maxLength={8} value={code} autoComplete="off" autoCapitalize="characters" spellCheck={false}
               onChange={(e) => setCode(e.target.value.toUpperCase())} />
             <button type="submit" className={invitation ? 'primary' : ''} disabled={!code.trim()}>Join</button>
           </div>
-          <div className="buttons"><button type="button" onClick={createRoom}>Create a room</button></div>
         </form>
       </div>
       <div className="buttons extra">
@@ -69,6 +73,8 @@ export function Menu() {
         {way && <button type="button" onClick={way === 'ask' ? install : () => setDialog('install')}>Install the app</button>}
       </div>
       <Version />
+      {dialog === 'rooms' && <RoomList onClose={close} onCreate={() => setDialog('create')} />}
+      {dialog === 'create' && <CreateRoom onClose={close} />}
       {dialog === 'ranking' && <Ranking onClose={close} />}
       {dialog === 'settings' && <Dialog title="Settings" columns onClose={close}><Rules explain /><Blood /><SoundSettings /></Dialog>}
       {dialog === 'controls' && <Dialog title="Controls" onClose={close}><Controls /></Dialog>}

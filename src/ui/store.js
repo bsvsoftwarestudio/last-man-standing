@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { cleanMinutes } from '../sim/respawn.js'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 0, blood: 'none' }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 5, publicRoom: true, blood: 'none' }
 
 export function loadSettings() {
   try {
@@ -20,7 +20,8 @@ export function loadSettings() {
     s.wide = saved.wide === true
     if (typeof saved.hazards === 'boolean') s.hazards = saved.hazards
     if (typeof saved.respawn === 'boolean') s.respawn = saved.respawn
-    s.minutes = cleanMinutes(saved.minutes)
+    s.minutes = cleanMinutes(saved.minutes) || DEFAULT_SETTINGS.minutes
+    if (typeof saved.publicRoom === 'boolean') s.publicRoom = saved.publicRoom
     if (['none', 'some', 'lots'].includes(saved.blood)) s.blood = saved.blood
     if (typeof saved.fallDamage === 'boolean') s.fallDamage = saved.fallDamage
     return s
@@ -31,7 +32,7 @@ export function loadSettings() {
 
 let state = {
   screen: 'menu', // menu | connecting | room | loading | playing | results
-  room: null, // while in an online room: { code, host, playerId, members, arena, rules }
+  room: null, // while in an online room: { code, host, playerId, members, playing, listed, arena, rules }. listed: whether it is in the list of open rooms; null for not known yet
   connecting: '',
   players: [], // in this round: { id, name, color }
   playerId: null, // you

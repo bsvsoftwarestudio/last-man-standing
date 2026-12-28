@@ -8,13 +8,13 @@ import { CONFIG } from '../config.js'
 import { activeSolids, bodyHeight, bodyIsClear, getGeometry, lineDistance, reachHalf, slopeY } from '../sim/collision.js'
 import { shoot } from '../sim/combat.js'
 import { fly, throwGrenade } from '../sim/grenades.js'
-import { createState, moveEvent } from '../sim/index.js'
+import { addPlayer, createState, moveEvent } from '../sim/index.js'
 import { emptyInput, ONCE, packInput, unpackInput } from '../sim/input.js'
 import { createBody, moveBody } from '../sim/movement.js'
 import { comeBackLater, countKnockout } from '../sim/respawn.js'
 import { doorInReach, liftY } from '../sim/movers.js'
 import { ROUNDS, swapGun } from '../sim/weapons.js'
-import { cleanEvents, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, SNAPSHOT_EVERY, writeInputs } from './wire.js'
+import { cleanEvents, fitPlayers, INPUTS_PER_MESSAGE, NO_LEAD, readEvents, readSnapshot, SNAPSHOT_EVERY, writeInputs } from './wire.js'
 
 const FIRST_LEAD = 8 // steps ahead of the first snapshot
 const WANTED_LEAD = 1 // steps early that nearly all inputs should arrive
@@ -52,13 +52,20 @@ function blend(slip) {
   for (const key of ['x', 'y']) slip[key] -= Math.sign(slip[key]) * Math.min(Math.abs(slip[key]) * 0.15, BLEND[key])
 }
 
-/** @returns {import('./transport.js').Transport} */
-export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards, respawn, minutes }) {
+/**
+ * soFar: only for somebody who joins while the round goes on: { players: how each of them has done until now, backAt: the step at which
+ * this player comes in }.
+ * @returns {import('./transport.js').Transport}
+ */
+export function createClientTransport({ playerId, players, level, round, countdown, link, fallDamage, hazards, respawn, minutes, soFar = null }) {
   const geom = getGeometry(level)
   const state = createState({ level, players, countdown, fallDamage, hazards, respawn, minutes })
   state.pickups = []
+  soFar?.players.forEach((tally, i) => Object.assign(state.players[i], tally))
   const index = players.findIndex((p) => p.id === playerId)
   const me = state.players[index]
+  if (soFar) Object.assign(me, { alive: false, respawnAt: soFar.backAt })
+  const arrivals = [] // who joined since the last step
   let body = createBody(me.x, me.y) // this player as predicted, without the smoothing
 
   const history = new Uint8Array(HISTORY)
@@ -104,10 +111,10 @@ export function createClientTransport({ playerId, players, level, round, countdo
     if (closed) return
     const early = readEvents(bytes)
     if (early) {
-      receiveEvents(early)
+      receiveEvents(early, true)
       return
     }
-    const s = readSnapshot(bytes, geom, players.length)
+    const s = readSnapshot(bytes, geom, state.players.length)
     if (!s || s.round !== round || (snapshots.length && s.tick <= newest().tick)) return
     // At the start, and after this computer has been asleep.
     const slept = s.tick + 1 > state.tick
@@ -131,11 +138,23 @@ export function createClientTransport({ playerId, players, level, round, countdo
     if (s.lead !== NO_LEAD && arrived >= leadsFrom && arrived <= state.tick && state.phase === 'playing') keepTime(s.lead - gainedAt[arrived % HISTORY])
   }
 
-  function receiveEvents(message) {
+  // early: the copy that may overtake the news of somebody joining. If it is about them, wait for the other one.
+  function receiveEvents(message, early = false) {
     if (closed || message.round !== round || !Number.isInteger(message.tick) || told.has(message.tick)) return
+    const events = cleanEvents(message.events, state)
+    if (early && events.length !== message.events?.length) return
     told.add(message.tick)
-    for (const e of cleanEvents(message.events, state)) news.push({ tick: message.tick, e })
+    for (const e of events) news.push({ tick: message.tick, e })
     news.sort((a, b) => a.tick - b.tick)
+  }
+
+  // Somebody joins while the round goes on: { id, name, color }.
+  function enter(player) {
+    if (closed || !respawn || state.players.length >= CONFIG.match.mostInRound || state.players.some((p) => p.id === player.id)) return
+    addPlayer(state, player)
+    slips.push({ x: 0, y: 0 })
+    for (const s of snapshots) fitPlayers(s, state.players.length)
+    arrivals.push({ type: 'enter', player })
   }
 
   // On a steady connection the others are shown very little late, on an unsteady one later but smoothly.
@@ -488,6 +507,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
     state,
     receive,
     receiveEvents,
+    enter,
     get started() { return snapshots.length > 0 },
     get stalled() { return snapshots.length > 0 && state.phase === 'playing' && state.tick - newest().tick >= STALL },
     get rate() { return 1 + pace() },
@@ -504,6 +524,7 @@ export function createClientTransport({ playerId, players, level, round, countdo
         used = input & ONCE
         return out
       }
+      out.push(...arrivals.splice(0))
       keepPace()
       state.tick++
       takeNews(out)

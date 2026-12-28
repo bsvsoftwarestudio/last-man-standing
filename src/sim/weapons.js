@@ -8,21 +8,9 @@ export const noRounds = () => Object.fromEntries(Object.values(ROUNDS).map((fiel
 export const loadedGuns = (player) => GUNS.filter((gun) => player[ROUNDS[gun]] > 0)
 export const canShoot = (player) => loadedGuns(player).length > 0
 export const weaponsOf = (player) => ['knife', ...loadedGuns(player)]
-const rank = (weapon) => WEAPONS.indexOf(weapon)
 
-// What is in hand: the chosen weapon, or once that is empty the next one down. The knife is the last resort,
-// so when only something higher is left, it is that.
-export function weapon(player) {
-  const loaded = loadedGuns(player)
-  if (player.gun === 'knife' || loaded.includes(player.gun)) return player.gun
-  return loaded.findLast((gun) => rank(gun) < rank(player.gun)) ?? loaded.at(-1) ?? 'knife'
-}
-
-// A better weapon than the one in hand goes straight into it.
-export function takeGun(player, gun, rounds) {
-  if (rank(gun) > rank(weapon(player))) player.gun = gun
-  player[ROUNDS[gun]] += rounds
-}
+// What is in hand: the chosen weapon, or the knife once that is empty, whatever else they carry.
+export const weapon = (player) => (player[ROUNDS[player.gun]] > 0 ? player.gun : 'knife')
 
 // Goes round everything that can be used, one for each press.
 export function swapGun(player, pressed) {

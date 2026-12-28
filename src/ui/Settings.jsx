@@ -47,20 +47,21 @@ export const Difficulty = () => <Choice setting="difficulty" label="Difficulty" 
 // Only what this player sees: everybody chooses for themselves, also in a room.
 export const Blood = () => <Choice setting="blood" label="Blood" options={['none', 'some', 'lots']} />
 
-function OnOff({ setting, label, about, onChange }) {
-  const on = useStore((s) => s.settings[setting])
+// One of two, with an explanation. options: [[value, text], [value, text]].
+function Either({ setting, label, options, about, onChange }) {
+  const chosen = useStore((s) => s.settings[setting])
   const choose = (value) => {
     changeSettings({ [setting]: value })
     onChange?.()
   }
   return (
-    <div className="on-off">
+    <div className="either">
       <fieldset className="row">
         <legend>{label}</legend>
-        {[false, true].map((value) => (
-          <label key={String(value)} className="choice">
-            <input type="radio" name={setting} checked={on === value} onChange={() => choose(value)} />
-            <span>{value ? 'On' : 'Off'}</span>
+        {options.map(([value, text]) => (
+          <label key={text} className="choice">
+            <input type="radio" name={setting} checked={chosen === value} onChange={() => choose(value)} />
+            <span>{text}</span>
           </label>
         ))}
       </fieldset>
@@ -69,32 +70,52 @@ function OnOff({ setting, label, about, onChange }) {
   )
 }
 
-// Only for rounds with respawning: the others end by themselves.
-function TimeLimit({ explain, onChange }) {
+const OnOff = (props) => <Either options={[[false, 'Off'], [true, 'On']]} {...props} />
+
+// Only for timed games: the others end by themselves.
+function TimeLimit({ onChange }) {
   const minutes = useStore((s) => s.settings.minutes)
   const choose = (e) => {
     changeSettings({ minutes: Number(e.target.value) })
     onChange?.()
   }
   return (
-    <div className="on-off">
-      <div className="row">
-        <label htmlFor="minutes">Play for</label>
-        <input id="minutes" type="range" min="0" max={CONFIG.respawn.mostMinutes} value={minutes} aria-valuetext={minutesText(minutes)} onChange={choose} />
-        <output htmlFor="minutes" className="wide">{minutesText(minutes)}</output>
-      </div>
-      {explain && <p className="quiet">{minutes ? 'Or until you choose "End round" in the menu of the round.' : 'Until you choose "End round" in the menu of the round.'}</p>}
+    <div className="row">
+      <label htmlFor="minutes">Time</label>
+      <input id="minutes" type="range" min="1" max={CONFIG.respawn.mostMinutes} value={minutes} aria-valuetext={minutesText(minutes)} onChange={choose} />
+      <output htmlFor="minutes" className="wide">{minutesText(minutes)}</output>
     </div>
+  )
+}
+
+// Whether people come back after a knockout, which also decides how the game ends.
+export function GameType({ explain, onChange }) {
+  const timed = useStore((s) => s.settings.respawn)
+  return (
+    <div className="either">
+      <Either setting="respawn" label="Game" options={[[false, 'Last man standing'], [true, 'Timed']]} onChange={onChange}
+        about={explain && (timed
+          ? 'Knocked out? You come back after 3 seconds, but it costs points. The best score wins when the time is up. Online, others can join at any time.'
+          : 'One life each: the last one left wins. Online, others can only join before it starts.')} />
+      {timed && <TimeLimit onChange={onChange} />}
+    </div>
+  )
+}
+
+// Only in a room, for whoever opens it.
+export function Visibility({ onChange }) {
+  const shown = useStore((s) => s.settings.publicRoom)
+  return (
+    <Either setting="publicRoom" label="Room" options={[[true, 'Public'], [false, 'Private']]} onChange={onChange}
+      about={shown ? 'Everybody sees it under "Open rooms", with your name, and can join.' : 'Only people with the code or the link can join.'} />
   )
 }
 
 // The rules of a round. In a room, whoever opened it decides for everybody.
 export function Rules({ explain, onChange }) {
-  const respawn = useStore((s) => s.settings.respawn)
   return (
     <>
-      <OnOff setting="respawn" label="Respawn" about={explain && 'Knocked out? You come back after 3 seconds. Every time out costs points.'} onChange={onChange} />
-      {respawn && <TimeLimit explain={explain} onChange={onChange} />}
+      <GameType explain={explain} onChange={onChange} />
       <OnOff setting="fallDamage" label="Fall damage" about={explain && 'Falling two floors or more hurts. From very high it is deadly.'} onChange={onChange} />
       <OnOff setting="hazards" label="Arena hazards" about={explain && 'Each arena has dangers of its own. They light up red before they strike.'} onChange={onChange} />
     </>

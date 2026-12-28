@@ -49,10 +49,17 @@ h2 { margin: 0; font-size: 1.6rem; }
 .row { display: flex; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; }
 .row > label:first-child, .row > .label, legend { width: 84px; flex: none; color: var(--quiet); padding: 0; float: left; }
 .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-.on-off { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.on-off legend { width: 120px; }
+.either { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* In a pop-up the choices stand in line on the right */
+.overlay fieldset.row { gap: 8px; }
+.overlay legend { width: auto; margin-right: auto; }
+.open-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.open-room { display: flex; align-items: center; gap: 14px; padding: 8px; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
+.open-room .arena-picture { width: 96px; flex: none; }
+.open-room div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.open-room b { color: var(--accent); }
 .row output { width: 1.5ch; font-weight: 700; }
-.row output.wide { width: 10ch; flex: none; white-space: nowrap; }
+.row output.wide { width: 10ch; text-align: right; flex: none; white-space: nowrap; }
 input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
   background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
@@ -141,10 +148,12 @@ tr.you { background: #ffffff17; }
 .find, .grenades, .left-count, .spectating { padding: 4px 10px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
 @keyframes chosen { from { background: var(--accent); } }
 .weapons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.weapons li { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
-.weapons li:not(.selected) { background: #1c2540d9; }
-.weapons canvas { width: 48px; height: 20px; filter: brightness(1.6); }
-.weapons .selected { outline: 2px solid var(--accent); color: var(--accent); background: #26304dee; animation: chosen 0.4s; }
+.weapons button {
+  display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; font-weight: 400; white-space: nowrap;
+  color: #fff; background: #4a5d90f2; border: 1px solid #a9b9e6; border-radius: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.weapons canvas { width: 48px; height: 20px; filter: brightness(2.1); }
+.weapons .selected { outline: 2px solid var(--accent); color: var(--accent); background: #26304dee; border-color: transparent; animation: chosen 0.4s; }
 .swap-key { color: var(--quiet); font-size: 0.85rem; }
 .time-left { font-weight: 700; font-variant-numeric: tabular-nums; }
 .time-left.low { background: #a8262b; }
@@ -204,6 +213,7 @@ tr.you { background: #ffffff17; }
   .hud { padding: var(--edge-t) var(--edge-r) 0 var(--edge-l); font-size: 0.85rem; }
   .hud-left { flex-wrap: wrap; gap: 6px 10px; }
   .health { width: 130px; }
+  .weapons button { min-height: 40px; }
   .hud button.small { min-height: 40px; background: #1a2440cc; }
   .practice { padding-right: max(16px, env(safe-area-inset-right)); width: calc(260px + env(safe-area-inset-right)); }
   .screen { padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); }
@@ -235,10 +245,13 @@ tr.you { background: #ffffff17; }
   .overlay .panel { width: min(520px, 90vw); }
   th, td { padding: 2px 8px; }
 }
-@media (max-height: 500px) and (min-width: 600px) {
+/* Also in a low window on a computer, so that nothing has to scroll */
+@media (max-height: 800px) and (min-width: 600px) {
   .overlay .panel.columns { width: min(820px, 96vw); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; align-items: start; }
-  .panel.columns .on-off { gap: 3px; }
+  .panel.columns .either { gap: 3px; }
   .panel.columns fieldset.row { flex-wrap: nowrap; }
   .panel.columns .quiet { font-size: 0.8rem; line-height: 1.25; }
   .panel.columns > h2, .panel.columns > .buttons { grid-column: 1 / -1; }
 }
+@media (min-height: 501px) and (max-height: 800px) and (min-width: 600px) { .overlay .panel.columns { gap: 16px 28px; } }
+@media (max-width: 420px) { fieldset.row { gap: 6px; } }

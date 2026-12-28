@@ -39,7 +39,7 @@ Open the address it prints. The "Network" address works from other devices on th
 | Pause | Esc or P |
 
 ### On a phone or tablet
-Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch weapons and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
+Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch weapons and open doors. You can also tap a weapon at the top of the screen to take it in hand. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
 For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install, choose "Install the app" on the menu. It appears only where the browser can install the game and it is not running as an app already. On an iPhone, iPad or Mac with Safari it explains the steps, because Safari does not let a page do it. An app installed before version 1.1.0 may need removing and installing again.
 
@@ -49,14 +49,14 @@ Items appear at random places through the round: weapons, hand grenades, and whi
 
 | Weapon | What it does | Rounds in each, and the most you can carry |
 |---|---|---|
-| Knife | Takes 40 from whoever is right in front of you. You always have it | |
+| Knife | Takes 20, so five stabs, from whoever is right in front of you. You always have it | |
 | Pistol | 6 to the body, 3 to the legs | 20, 60 |
 | Machine gun | Fires for as long as the key is held: 3 to the body, 1 to the legs | 40, 80 |
 | Sniper rifle | One fast shot that knocks out whoever it hits, wherever it hits them and from any distance | 1, 3 |
 | Shotgun | 80 to the body right next to somebody, only 8 far away | 2, 6 |
 | Bazooka | Its rocket goes off like a grenade on the first person, box, door or wall it meets. It flies through stairs and escalators | 1, 3 |
 
-A weapon that ranks above the one in your hand goes straight into it. A lower one is kept for later: switch to it whenever you like. When one runs out, you go on with the next one down that you have, and with the knife when there is nothing else. Whoever is knocked out leaves everything they carried behind for others.
+Picking up a weapon adds it to what you carry, but does not change what is in your hand: switch to it whenever you like. When one runs out, you have the knife in hand, whatever else you carry. Whoever is knocked out leaves everything they carried behind for others.
 
 A grenade or a rocket kills anybody within about a body length of it, and hurts those a little further away. That includes you, but it does not reach through walls or floors.
 
@@ -73,6 +73,7 @@ Choose the arena on the menu, or in the room if you opened one:
 | Star Station | A one-way lift through the middle, escalators, four pairs of portals |
 | Sunken Temple | Stone stairs and many short lifts carried by bubbles |
 | Neon Sunset | Straight out of the eighties: 17 short lifts, 10 escalators, four pairs of portals and no stairs |
+| Pixel Arcade | Inside an old computer game: seven low storeys, 20 short lifts, 12 escalators and a portal at both ends of every storey |
 
 Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 
@@ -80,9 +81,11 @@ Portals are glowing doorways in the arena's side walls. Walk into one and you co
 
 ## Play online
 To tell others about the game, choose "Share the game" on the menu. To play together:
-1. One person chooses "Create a room" and gives the others its 5-letter code, or sends the link from "Invite with a link".
-2. The others type the code on their menu and choose "Join", or open the link. Everybody must have the same version of the game: the menu shows it.
-3. The person who opened the room can add bots, and starts each round. Anybody who joins during a round waits for the next one.
+1. One person chooses "Create a room", and whether it is public or private:
+   - **Public:** everybody sees it under "Open rooms" on their menu, with the host's name, and can join.
+   - **Private:** only people with its 5-letter code, or the link from "Invite with a link", can join.
+2. The others choose "Open rooms" and then "Join", or type the code, or open the link. Everybody must have the same version of the game: the menu shows it.
+3. The person who opened the room can add bots, and starts each round. A [timed game](#timed-games) can be joined at any time. If the last one standing wins, whoever joins during a round waits for the next one.
 
 Good to know:
 - The game runs in the browser of whoever opened the room. They should have the best connection, and keep the page open: on a phone, switching to another app stops the round for everybody. If they leave, the room closes.
@@ -91,9 +94,12 @@ Good to know:
   - "late": the share of updates that still came too late. A few percent does not show.
   - "(TCP)" after "relay": the network blocks the faster way (UDP), so expect more hiccups.
 - There is no pausing online. "Menu" only opens a menu over the round.
-- Browsers connect directly to each other, so players in a room can technically find out each other's internet address. Only share codes with people you know.
+- Browsers connect directly to each other, so players in a room can technically find out each other's internet address. That includes strangers in a public room. Make it private to play only with people you know.
 - Connecting uses [PeerJS](https://peerjs.com)'s free public service. No account is needed, but there is no guarantee that it is always available.
 - Many networks, mobile data above all, do not allow direct connections. Those players need the relay below.
+
+### The list of open rooms
+It is kept in the same Firebase database as the [ranking](#setting-it-up), and shares its free 50,000 reads and 20,000 writes a day. An open public room writes about 40 times an hour, and looking at the list reads each room in it every 20 seconds. If a day's share is used up, codes and links still work. A room that disappears without a word leaves the list after 4 minutes. Its rules are in `firestore.rules`, which `npm run deploy` sends along. To remove a rude entry, delete it in the Firebase console under `rooms`.
 
 ### The relay
 A relay (a "TURN server") passes the game along when two networks cannot connect directly. PeerJS's own relays no longer exist, so the game needs one of its own. [ExpressTURN](https://www.expressturn.com) has a free plan of 1000 GB a month.
@@ -130,7 +136,7 @@ Every round against bots or people earns points, also offline. Practising alone 
 - **A knockout:** half of what the average opponent is worth.
 - **Accuracy:** up to 50% more. Fewer than 5 shots count as 5.
 - You may leave once you have been knocked out: the round still counts. Leaving earlier gives nothing.
-- With respawning on, other rules apply: see [Respawning](#respawning).
+- Timed games have other rules: see [Timed games](#timed-games).
 
 "Ranking" on the menu shows the best 50 of this month and of all time, and your own place. To join, choose a handle. The game gives you a private code with it: with both, you can go on with your score on another device or after installing the game again. There is no e-mail address and no password, so **a lost code cannot be replaced**. Rounds played before joining, or offline, wait on the device and are sent later. They count for the month in which they arrive.
 
@@ -149,10 +155,14 @@ It uses Firebase's free Spark plan (50,000 reads and 20,000 writes a day; about 
 
 To remove a cheater or a rude handle, delete their entry in Firestore under `players` and under `months`, and disable their account in Authentication, or they can come back with it.
 
-## Respawning
-Off at first. Turn it on under Settings, on the menu or in a room. Whoever is knocked out then comes back after 3 seconds, far from the others, with full health, 20 bullets and no other weapons. For 2 seconds nothing can hurt them, unless they shoot first.
+## Timed games
+Under Settings, on the menu or in a room, choose what "Game" to play:
+- **Last man standing:** one life each, and the last one left wins. In a room, people can only join before the round starts.
+- **Timed:** it lasts 1 to 10 minutes, and people can join a room at any time, also while the game is going on.
 
-Under "Play for", choose how long the round lasts: 1 to 10 minutes, or "Endless". The time left is shown during the round, and whoever did best when it is up comes first. With or without a limit you can choose "End round" in the menu of the round. In a room, only whoever opened it can do that and set the time. The round also ends when everybody else has left.
+Whoever is knocked out of a timed game comes back after 3 seconds, far from the others, with full health and only the knife. For 2 seconds nothing can hurt them, unless they shoot first.
+
+The time left is shown during the game, and whoever did best when it is up comes first. "End round" in the menu of the round ends it sooner; in a room, only whoever opened it can do that and set the time. The host can also begin alone. If somebody joins when there are ten already, a bot makes way.
 
 Being knocked out costs points, so living long pays:
 - Each knockout scores 100. Each further one without being knocked out in between scores 25 more than the one before, up to 200.
@@ -165,7 +175,7 @@ These rounds count for the global ranking too, for what you did in them: the sco
 ## Fall damage and arena hazards
 Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
-- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave, loose bricks in High Rise, hornets' nests in the jungle, plasma in the station and anchors in the temple. The place lights up red for just over a second before it strikes.
+- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave, loose bricks in High Rise, hornets' nests in the jungle, plasma in the station, anchors in the temple, lasers in Neon Sunset and falling blocks in the Pixel Arcade. The place lights up red for just over a second before it strikes.
 
 ## Blood
 Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody is hit, stays on the ground and fades away after about 12 seconds. Everybody chooses for their own screen, also online, and it changes nothing in play.

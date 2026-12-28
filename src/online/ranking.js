@@ -1,54 +1,27 @@
-// The global ranking's store: Firebase, on its free plan. This is the only file that knows about it, and it is
-// loaded when first needed. A handle is an account: its address is made up from the handle, so there can be only
-// one of each, and the private code is its password.
-import { initializeApp } from 'firebase/app'
+// The global ranking's store, in Firebase. A handle is an account: its address is made up from the handle, so there
+// can be only one of each, and the private code is its password.
 import {
   browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, initializeAuth,
   signInWithEmailAndPassword, signOut as leave,
 } from 'firebase/auth'
-import {
-  collection, connectFirestoreEmulator, doc, getCount, getDoc, getDocs, getFirestore, increment, limit, orderBy,
-  query, serverTimestamp, where, writeBatch,
-} from 'firebase/firestore/lite'
-import { FIREBASE, HANDLE_DOMAIN } from './firebaseSettings.js'
+import { collection, doc, getCount, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore/lite'
+import { connect, guarded as guard, pretend } from './firebase.js'
+import { HANDLE_DOMAIN } from './firebaseSettings.js'
 
 const FIRST_MONTH = [2026, 12]
 const TOP = 50
 
-// For trying it out against Firebase's emulator on this computer.
-const pretend = import.meta.env.VITE_RANKING_EMULATOR
-const settings = pretend ? { projectId: 'demo-lms', apiKey: 'none' } : FIREBASE
-
 let auth = null
 let db = null
-function connect() {
-  if (auth) return
-  if (!settings) throw problem('closed')
-  const app = initializeApp(settings)
-  auth = initializeAuth(app, { persistence: browserLocalPersistence })
-  db = getFirestore(app)
-  if (!pretend) return
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-  connectFirestoreEmulator(db, '127.0.0.1', 8080)
-}
-
-// reason: 'taken' | 'wrong' | 'busy' | 'offline' | 'refused' | 'closed'
-const problem = (reason, cause) => Object.assign(new Error(`Ranking: ${reason}`, { cause }), { reason, refused: reason === 'refused' })
-const REASONS = {
-  'auth/email-already-in-use': 'taken',
-  'auth/invalid-credential': 'wrong', 'auth/wrong-password': 'wrong', 'auth/user-not-found': 'wrong', 'auth/user-disabled': 'wrong',
-  'auth/too-many-requests': 'busy', 'resource-exhausted': 'busy',
-  'permission-denied': 'refused',
-}
-
-const guarded = (work) => async (...values) => {
-  try {
-    connect()
-    return await work(...values)
-  } catch (error) {
-    throw error.reason ? error : problem(REASONS[error.code] ?? 'offline', error)
+const guarded = (work) => guard((...values) => {
+  if (!auth) {
+    const connection = connect()
+    db = connection.db
+    auth = initializeAuth(connection.app, { persistence: browserLocalPersistence })
+    if (pretend) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   }
-}
+  return work(...values)
+})
 
 const address = (handle) => `${handle.toLowerCase()}@${HANDLE_DOMAIN}`
 const monthOf = (time) => new Date(time).toISOString().slice(0, 7)

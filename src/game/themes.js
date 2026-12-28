@@ -4,6 +4,7 @@
 // The newer themes have files of their own, in looks.
 import { BACKDROPS } from './backdrops.js'
 import { BACK, bolt, corners, disc, front, FRONT, glow, gradient, grain, inside, lip, polygon, rect, scatter, shade, stroke, topSurface, tufts } from './draw.js'
+import { arcade } from './looks/arcade.js'
 import { jungle } from './looks/jungle.js'
 import { reef } from './looks/reef.js'
 import { retro } from './looks/retro.js'
@@ -389,6 +390,7 @@ export const LOOKS = {
   space,
   reef,
   retro,
+  arcade,
 }
 
 // The ground below the arena and the walls beside it, which a following camera can see.

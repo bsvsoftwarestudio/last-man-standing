@@ -9,6 +9,7 @@ import { emptyInput } from '../src/sim/input.js'
 import { createState, step } from '../src/sim/index.js'
 import { random, randomInt } from '../src/sim/rng.js'
 import { secondsLeft } from '../src/sim/respawn.js'
+import { chooseWeapon, readChoice } from '../src/game/touch.js'
 import { ROUNDS, weapon } from '../src/sim/weapons.js'
 import { AMMO, FLOOR, makeLevel, press } from './helpers.js'
 
@@ -145,7 +146,8 @@ describe('messages', () => {
   it('are refused, never half used, when cut short or scrambled', () => {
     const bytes = writeSnapshot(1, createState({ level, players }), 'p2', 0)
     for (let n = 0; n < bytes.length; n++) expect(readSnapshot(bytes.slice(0, n), geom, 10)).toBeNull()
-    expect(readSnapshot(bytes, geom, 9)).toBeNull()
+    expect(readSnapshot(bytes, geom, 9).players).toHaveLength(9) // one more than this computer has been told of
+    expect(readSnapshot(bytes, geom, 11).players[10]).toMatchObject({ alive: false }) // from before the last one came
     const source = { rng: 11 }
     for (let i = 0; i < 3000; i++) {
       const bad = bytes.slice()
@@ -263,6 +265,115 @@ describe('a room', () => {
     near.sendFast(new Uint8Array(3))
     settle(net)
     expect(room.members()).toHaveLength(1)
+  })
+})
+
+describe('joining while a round goes on', () => {
+  const guest = (net, room, changes = {}) => {
+    const [near, far] = net.connect()
+    const g = { rounds: [], playing: null, end: null }
+    room.connect(far)
+    g.room = joinHostRoom(near, {
+      version: '1', name: 'Late',
+      onRoom: (members, id, rules, playing) => Object.assign(g, { members, id, playing }),
+      onStart: (round) => { g.rounds.push(round); g.transport = round.transport },
+      onEnd: (reason) => { g.end = reason },
+      ...changes,
+    })
+    return g
+  }
+  const begin = (conditions, { guests = 1, bots = 0, rules = { respawn: true, minutes: 3 } } = {}) => {
+    const net = createNetwork(conditions)
+    const opened = openRoom(net, guests)
+    opened.room.setRules(rules)
+    const { transport: host } = opened.room.start({ bots, difficulty: 'normal', seed: 4 })
+    return { net, ...opened, host }
+  }
+  const tallies = ({ state }) => state.players.map(({ id, kills, deaths, credit, left }) => ({ id, kills, deaths, credit, left }))
+
+  it.each([['near', HOME], ['far', FAR], ['held up', { delay: 5, jitter: 2, loss: 0.02, hold: 24, every: 300 }]])('lets somebody into a timed game, the same for everybody (%s)', (_, conditions) => {
+    const { net, room, guests, host } = begin(conditions, { bots: 2 })
+    play(net, host, guests, 1200)
+    const late = guest(net, room)
+    const all = [...guests, late]
+    const seen = play(net, host, all, 900)
+    expect(late.rounds).toHaveLength(1)
+    const ids = ['p1', 'p2', 'bot1', 'bot2', 'p3']
+    for (const t of [host, guests[0].transport, late.transport]) expect(t.state.players.map((p) => p.id)).toEqual(ids)
+    expect(seen.host.filter((e) => e.type === 'enter')).toMatchObject([{ player: { id: 'p3', name: 'Late' } }])
+    expect(seen.guests[0].filter((e) => e.type === 'enter')).toHaveLength(1)
+    expect(seen.guests[0].filter((e) => e.type === 'respawn' && e.playerId === 'p3').length).toBeGreaterThan(0)
+    expect(new Set(host.state.players.map((p) => p.color)).size).toBe(5)
+    expect(late.transport.state.endTick).toBe(host.state.endTick)
+    // They can play: keys have an effect.
+    const me = host.state.players[4]
+    Object.assign(me, { alive: true, health: 100, x: 600, y: FLOOR, safe: 500 })
+    play(net, host, all, 60, { keys: () => press('right') })
+    expect(me.x).toBeGreaterThan(650)
+    // And the sums are the same everywhere when the time is up.
+    play(net, host, all, host.state.endTick - host.state.tick + 200)
+    expect(host.state.phase).toBe('over')
+    for (const g of all) {
+      expect(g.transport.state.phase).toBe('over')
+      expect(tallies(g.transport)).toEqual(tallies(host))
+      expect(g.transport.state.players.map((p) => p.place)).toEqual(host.state.players.map((p) => p.place))
+    }
+    expect(late.playing).toBe(false)
+  })
+
+  it('makes a bot give up its place when the round is full, and never goes over ten', () => {
+    const { net, room, guests, host } = begin(HOME, { bots: 8 })
+    play(net, host, guests, 200)
+    const late = guest(net, room)
+    play(net, host, [...guests, late], 300)
+    const here = () => host.state.players.filter((p) => !p.left)
+    expect(here()).toHaveLength(10)
+    expect(here().map((p) => p.id)).toContain('p3')
+    expect(new Set(here().map((p) => p.color)).size).toBe(10)
+    expect(late.transport.state.players.filter((p) => p.left)).toHaveLength(1)
+  })
+
+  it('goes on when only the host is left, and can begin with the host alone', () => {
+    const { net, room, host } = begin(HOME, { guests: 0 })
+    play(net, host, [], 300)
+    const late = guest(net, room)
+    play(net, host, [late], 400)
+    expect(late.transport.state.players).toHaveLength(2)
+    late.room.leave()
+    play(net, host, [], 400)
+    expect(host.state).toMatchObject({ phase: 'playing' })
+    const another = guest(net, room)
+    play(net, host, [another], 400)
+    expect(another.transport.state.players.map((p) => p.left)).toEqual([false, true, false])
+  })
+
+  it('makes them wait for the next round when the last one standing wins', () => {
+    const { net, room, guests, host } = begin(HOME, { rules: { respawn: false } })
+    play(net, host, guests, 200)
+    const late = guest(net, room)
+    play(net, host, [...guests, late], 200)
+    expect(late).toMatchObject({ rounds: [], playing: true })
+    expect(host.state.players).toHaveLength(2)
+    guests[0].room.leave()
+    play(net, host, [late], 100)
+    expect(host.state.phase).toBe('over')
+    expect(late.playing).toBe(false)
+    const next = room.start({ bots: 0, difficulty: 'easy', seed: 5 })
+    play(net, next.transport, [late], 200)
+    expect(late.rounds).toHaveLength(1)
+  })
+
+  it('waits until their arena is ready, and lets nobody in twice', () => {
+    const { net, room, guests, host } = begin(HOME)
+    let ready = null
+    const late = guest(net, room, { onLevel: () => ({ then: (done) => { ready = done } }) })
+    play(net, host, [...guests, late], 300)
+    expect(host.state.players).toHaveLength(2)
+    ready()
+    ready()
+    play(net, host, [...guests, late], 300)
+    expect(host.state.players).toHaveLength(3)
+    expect(late.rounds).toHaveLength(1)
   })
 })
 
@@ -522,8 +633,8 @@ describe('a round over the internet', () => {
     first = seen.guests[0].filter((e) => e.type === 'stab')
     expect(pressed).not.toBeNull()
     expect(first).toHaveLength(1)
-    expect(host.state.players[0].health).toBe(60)
-    expect(guests[0].transport.state.players[0].health).toBe(60)
+    expect(host.state.players[0].health).toBe(80)
+    expect(guests[0].transport.state.players[0].health).toBe(80)
   })
 
   it('switches guns at once, and agrees with the referee about what is fired and left', () => {
@@ -540,6 +651,21 @@ describe('a round over the internet', () => {
     expect(fired(seen.guests[0])).toEqual(fired(seen.host))
     expect(fired(seen.host).filter((g) => g === 'machineGun')).toHaveLength(10)
     for (const key of ['ammo', 'machineGunRounds', 'shotgunRounds', 'gun']) expect(me()[key]).toBe(host.state.players[1][key])
+  })
+
+  it('takes a weapon tapped in the display in hand, on both sides', () => {
+    const { net, host, guests, me } = setUp(FAR)
+    Object.assign(host.state.players[1], { machineGunRounds: 5, sniperRounds: 1, shotgunRounds: 2, bazookaRounds: 1 })
+    const picks = { 300: 'bazooka', 420: 'machineGun', 540: 'knife', 660: 'shotgun' }
+    const seen = []
+    play(net, host, guests, 780, {
+      keys: (i) => {
+        if (picks[i]) chooseWeapon(picks[i])
+        return me() ? readChoice(press(), me()) : press()
+      },
+      each: (i) => { if (picks[i - 110]) seen.push([picks[i - 110], weapon(me()), weapon(host.state.players[1])]) },
+    })
+    expect(seen).toEqual(Object.values(picks).map((name) => [name, name, name]))
   })
 
   it('opens a door for you at once, with one sound', () => {
@@ -616,6 +742,7 @@ describe('a round over the internet', () => {
     const { transport: host } = room.start({ bots: 3, difficulty: 'hard', seed: 4 })
     const mine = () => guests[0].transport.state.players.find((p) => p.id === guests[0].id)
     let glides = 0
+    let recent = 0
     let last = null
     let [apart, longest, comebacks] = [0, 0, 0]
     const seen = play(net, host, guests, 5400, {
@@ -623,8 +750,11 @@ describe('a round over the internet', () => {
       each: () => {
         if (!guests[0].transport) return
         const { x, y, alive } = mine()
-        // Never drawn on the way from where they were knocked out to where they come back
-        if (last?.alive && alive && Math.abs(x - last.x) + Math.abs(y - last.y) > 40) glides++
+        // Never drawn on the way from where they were knocked out to where they come back. At other times a long
+        // break in the connection may put them right at once.
+        const p = host.state.players.find((other) => other.id === guests[0].id)
+        recent = p.safe || !p.alive ? 90 : recent - 1
+        if (recent > 0 && last?.alive && alive && Math.abs(x - last.x) + Math.abs(y - last.y) > 40) glides++
         if (last && !last.alive && alive) comebacks++
         last = { x, y, alive }
         // Knocked out and back in the game at nearly the same time as the referee says

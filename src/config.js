@@ -7,6 +7,7 @@ export const CONFIG = {
   match: {
     minPlayers: 2,
     maxPlayers: 10,
+    mostInRound: 60, // everybody who has been in one round with people coming and going, those who left included
     countdown: 120,
   },
 
@@ -68,7 +69,7 @@ export const CONFIG = {
   // The one weapon everybody always has. It reaches whoever is in front, and not through anything solid.
   knife: {
     cooldown: 30,
-    damage: 40,
+    damage: 20,
     reach: 26, // from the middle of whoever holds it to the nearest part of the other
   },
 
@@ -142,7 +143,7 @@ export const CONFIG = {
   // not counting what players leave behind when they are knocked out.
   items: {
     pickupRadius: 24,
-    gun: { amount: 20, atStart: 7, every: 360, max: 8 },
+    gun: { amount: 20, atStart: 4, every: 480, max: 5 },
     health: { amount: 25, atStart: 2, every: 1200, max: 3 },
     grenade: { amount: 2, atStart: 1, every: 1200, max: 2 },
     machineGun: { amount: 40, atStart: 1, every: 1800, max: 1 },

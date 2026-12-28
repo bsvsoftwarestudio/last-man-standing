@@ -3,7 +3,7 @@ import { CONFIG } from '../src/config.js'
 import { botInput, createBot } from '../src/bots/bot.js'
 import { createState, removePlayer, step } from '../src/sim/index.js'
 import { ITEM_KINDS } from '../src/sim/items.js'
-import { GUNS, ROUNDS, weapon, WEAPONS } from '../src/sim/weapons.js'
+import { ROUNDS, weapon, WEAPONS, weaponsOf } from '../src/sim/weapons.js'
 import { AMMO, FLOOR, makeLevel, makeState, press, run, typesOf } from './helpers.js'
 
 const { knife, gun, machineGun, sniper, shotgun, bazooka, grenade, health, items } = CONFIG
@@ -145,12 +145,12 @@ describe('items', () => {
 })
 
 describe('machine gun', () => {
-  it('fires fast from its own rounds, then hands back to the pistol', () => {
+  it('fires fast from its own rounds, then leaves the knife in hand', () => {
     const s = makeState([200, 1800])
     Object.assign(s.players[0], { machineGunRounds: 5, gun: 'machineGun' })
     const shots = run(s, machineGun.cooldown * 5 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
-    expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun'), 'gun'])
-    expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: AMMO - 1 })
+    expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun')])
+    expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: AMMO })
   })
 })
 
@@ -185,13 +185,15 @@ describe('shotgun', () => {
     expect(s.players[0].shotgunRounds).toBe(6)
   })
 
-  it('hands over to the next one down when it is empty', () => {
+  it('goes down to the knife when it is empty', () => {
     const s = makeState([200, 1800])
     s.pickups = [{ id: 999, kind: 'shotgun', point: 0, x: 200, y: FLOOR, amount: items.shotgun.amount }]
     run(s, 1)
-    expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'shotgun' })
+    expect(s.players[0]).toMatchObject({ shotgunRounds: 2, gun: 'gun' })
+    s.players[0].gun = 'shotgun'
     const shots = run(s, shotgun.cooldown * 2 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
-    expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun', 'gun'])
+    expect(shots.map((e) => e.bullet.gun)).toEqual(['shotgun', 'shotgun'])
+    expect(weapon(s.players[0])).toBe('knife')
   })
 })
 
@@ -216,33 +218,28 @@ describe('the order of the weapons', () => {
     for (const field of Object.values(ROUNDS)) expect(p[field]).toBe(0)
   })
 
-  it('puts only a better one straight into the hand', () => {
+  it('leaves what is in hand there when something is picked up, whatever its rank', () => {
     const s = bare()
-    expect(['gun', 'sniper', 'machineGun', 'bazooka', 'shotgun'].map((kind) => take(s, kind))).toEqual(['gun', 'sniper', 'sniper', 'bazooka', 'bazooka'])
-    // Also when they have it already, but had chosen another
+    expect(['gun', 'sniper', 'machineGun', 'bazooka', 'shotgun'].map((kind) => take(s, kind))).toEqual(Array(5).fill('knife'))
+    // Also when they have chosen another
     s.players[0].gun = 'gun'
-    expect(take(s, 'bazooka')).toBe('bazooka')
+    expect(take(s, 'bazooka')).toBe('gun')
+    // Nor does the chosen one come back by itself after it ran out
+    Object.assign(s.players[0], { gun: 'bazooka', bazookaRounds: 0 })
+    expect(weapon(s.players[0])).toBe('knife')
+    expect(take(s, 'bazooka')).toBe('knife')
   })
 
-  it('hands over to the next one down, and to the knife last of all', () => {
+  it.each(Object.keys(ROUNDS))('goes down to the knife when the %s runs out, whatever else there is', (kind) => {
     const s = bare()
     const [p] = s.players
-    for (const kind of GUNS) take(s, kind)
     for (const field of Object.values(ROUNDS)) p[field] = 1
-    const used = []
-    for (let i = 0; i < 7; i++) {
-      used.push(weapon(p))
-      run(s, 1, { a: press('shoot') })
-      run(s, 70)
-    }
-    expect(used).toEqual(['bazooka', 'shotgun', 'sniper', 'machineGun', 'gun', 'knife', 'knife'])
-  })
-
-  it('goes up only when there is nothing below but the knife', () => {
-    const s = bare()
-    Object.assign(s.players[0], { ammo: 1, shotgunRounds: 2, gun: 'gun' })
+    p.gun = kind
     run(s, 1, { a: press('shoot') })
-    expect(weapon(s.players[0])).toBe('shotgun')
+    expect(p[ROUNDS[kind]]).toBe(0)
+    expect(weapon(p)).toBe('knife')
+    expect(weaponsOf(p)).toHaveLength(5) // the empty one is no longer offered
+    expect(weaponsOf(p)).not.toContain(kind)
   })
 })
 
@@ -253,20 +250,20 @@ describe('the knife', () => {
     return s
   }
 
-  it('takes three stabs to knock somebody out, and does not count as a shot', () => {
+  it('takes five stabs to knock somebody out, and does not count as a shot', () => {
     const s = unarmed([200, 230])
-    const events = run(s, knife.cooldown * 3, { a: press('shoot') })
-    expect(events.filter((e) => e.type === 'hit').map((e) => [e.part, e.damage])).toEqual(Array(3).fill(['knife', knife.damage]))
+    const events = run(s, knife.cooldown * 5, { a: press('shoot') })
+    expect(events.filter((e) => e.type === 'hit').map((e) => [e.part, e.damage])).toEqual(Array(5).fill(['knife', knife.damage]))
     expect(s.players[1].alive).toBe(false)
     expect(s.players[0]).toMatchObject({ kills: 1, shots: 0, hits: 0 })
   })
 
   it('reaches only whoever is close, in front, and not behind a door', () => {
     const health = (s) => { run(s, 1, { a: press('shoot') }); return s.players[1].health }
-    expect(health(unarmed([200, 235]))).toBe(60)
+    expect(health(unarmed([200, 235]))).toBe(80)
     expect(health(unarmed([200, 245]))).toBe(100)
     expect(health(unarmed([200, 170]))).toBe(100)
-    expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: true }]))).toBe(60)
+    expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: true }]))).toBe(80)
     expect(health(unarmed([288, 324], [{ type: 'door', x: 300, y: FLOOR - 160, h: 160, open: false }]))).toBe(100)
   })
 
@@ -277,7 +274,7 @@ describe('the knife', () => {
     run(s, 20, { b: press('right') })
     expect(s.players[1].x).toBeGreaterThan(260)
     run(s, 1, { a: press('shoot') })
-    expect(s.players[1].health).toBe(60)
+    expect(s.players[1].health).toBe(80)
   })
 })
 
@@ -300,9 +297,10 @@ describe('the sniper rifle', () => {
     const s = makeState([200, 1800], [{ type: 'box', x: 300, y: FLOOR - 100, w: 50, h: 100 }])
     s.pickups = Array.from({ length: 4 }, (_, i) => ({ id: 990 + i, kind: 'sniper', point: -1, x: 200, y: FLOOR, amount: items.sniper.amount }))
     run(s, 1)
-    expect(s.players[0]).toMatchObject({ sniperRounds: 3, gun: 'sniper' })
+    expect(s.players[0]).toMatchObject({ sniperRounds: 3 })
     expect(s.pickups).toHaveLength(1)
     s.pickups = []
+    s.players[0].gun = 'sniper'
     const events = run(s, 300, { a: press('shoot') })
     expect(events.filter((e) => e.type === 'shot')).toHaveLength(1)
   })
@@ -550,7 +548,7 @@ describe('bots', () => {
     never(t)
     t.players[1].ammo = 0
     const other = createBot('b', 'normal', 3)
-    for (let i = 0; i < 600 && t.phase === 'playing'; i++) step(t, { b: botInput(other, t) })
+    for (let i = 0; i < 1200 && t.phase === 'playing'; i++) step(t, { b: botInput(other, t) })
     expect(t.winnerId).toBe('b')
   })
 

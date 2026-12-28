@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { CONFIG } from '../config.js'
 import { drawGun, NAMES } from '../game/gunArt.js'
+import { chooseWeapon } from '../game/touch.js'
 import { SHOW_TUNING } from '../game/tuning.js'
 import { view } from '../game/view.js'
 import { ROUNDS, WEAPONS } from '../sim/weapons.js'
@@ -9,7 +10,7 @@ import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
 import { clock } from './time.js'
 
-const CAUSES = { fall: 'fell too far', hazard: 'was caught by a hazard' }
+const CAUSES = { enter: 'joined', fall: 'fell too far', hazard: 'was caught by a hazard' }
 
 function Name({ id }) {
   const { name, color } = playerInfo(id)
@@ -30,14 +31,19 @@ function Picture({ weapon }) {
 }
 
 // Everything they can use, from the lowest in rank. The one in hand has its name written out.
+// Tapping one takes it in hand as soon as the finger lands. The names then move the others along, so the click that
+// follows may be on a neighbour: only clicks without a pointer count, as from a keyboard or a screen reader.
 function Weapons({ hud }) {
   return (
     <ul className="weapons" aria-label="Weapons">
       {WEAPONS.filter((weapon) => weapon === 'knife' || hud[ROUNDS[weapon]] > 0).map((weapon) => (
-        <li key={weapon} className={hud.gun === weapon ? 'selected' : ''} aria-current={hud.gun === weapon} aria-label={NAMES[weapon]}>
-          <Picture weapon={weapon} />
-          {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
-          {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
+        <li key={weapon}>
+          <button type="button" className={hud.gun === weapon ? 'selected' : ''} aria-pressed={hud.gun === weapon} aria-label={NAMES[weapon]}
+            onPointerDown={() => chooseWeapon(weapon)} onMouseDown={(e) => e.preventDefault()} onClick={press((e) => { if (!e.detail) chooseWeapon(weapon) })}>
+            <Picture weapon={weapon} />
+            {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
+            {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
+          </button>
         </li>
       ))}
     </ul>
@@ -47,7 +53,7 @@ function Weapons({ hud }) {
 // Buttons give up focus so that Space goes on shooting instead of pressing them again.
 const press = (action) => (e) => {
   e.currentTarget.blur()
-  action()
+  action(e)
 }
 
 export function Hud() {
@@ -58,7 +64,7 @@ export function Hud() {
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft } = hud
+  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft, alone } = hud
   return (
     <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -69,12 +75,13 @@ export function Hud() {
               <span>{health}</span>
             </div>
             <Weapons hud={hud} />
+            {alone && <span className="left-count">Nobody else is here yet. Others can join.</span>}
             {hud.guns === 1 && <span className="find">Find a weapon!</span>}
             {hud.guns > 1 && !view.touch && <span className="swap-key">{SWAP_KEYS} to switch</span>}
             {grenades > 0 && !view.touch && <div className="grenades"><b>{grenades}</b> {grenades === 1 ? 'grenade' : 'grenades'} (G)</div>}
           </>
         ) : respawn ? (
-          <div className="spectating" role="status">Knocked out. Back in <b>{backIn}</b></div>
+          <div className="spectating" role="status">{deaths ? 'Knocked out. Back' : 'You are in. Starting'} in <b>{backIn}</b></div>
         ) : (
           <div className="spectating">
             You are out. Watching the rest of the round.
