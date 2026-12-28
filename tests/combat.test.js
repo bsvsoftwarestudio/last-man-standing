@@ -145,12 +145,12 @@ describe('items', () => {
 })
 
 describe('machine gun', () => {
-  it('fires fast from its own rounds, then hands back to the pistol', () => {
+  it('fires fast from its own rounds, then leaves the knife in hand', () => {
     const s = makeState([200, 1800])
     Object.assign(s.players[0], { machineGunRounds: 5, gun: 'machineGun' })
     const shots = run(s, machineGun.cooldown * 5 + 1, { a: press('shoot') }).filter((e) => e.type === 'shot')
-    expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun'), 'gun'])
-    expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: AMMO - 1 })
+    expect(shots.map((e) => e.bullet.gun)).toEqual([...Array(5).fill('machineGun')])
+    expect(s.players[0]).toMatchObject({ machineGunRounds: 0, ammo: AMMO })
   })
 })
 

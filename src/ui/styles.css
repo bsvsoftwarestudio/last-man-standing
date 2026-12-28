@@ -148,10 +148,12 @@ tr.you { background: #ffffff17; }
 .find, .grenades, .left-count, .spectating { padding: 4px 10px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
 @keyframes chosen { from { background: var(--accent); } }
 .weapons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.weapons li { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; background: #0b1020cc; border-radius: 6px; white-space: nowrap; }
-.weapons li:not(.selected) { background: #1c2540d9; }
-.weapons canvas { width: 48px; height: 20px; filter: brightness(1.6); }
-.weapons .selected { outline: 2px solid var(--accent); color: var(--accent); background: #26304dee; animation: chosen 0.4s; }
+.weapons button {
+  display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; font-weight: 400; white-space: nowrap;
+  color: #fff; background: #4a5d90f2; border: 1px solid #a9b9e6; border-radius: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.weapons canvas { width: 48px; height: 20px; filter: brightness(2.1); }
+.weapons .selected { outline: 2px solid var(--accent); color: var(--accent); background: #26304dee; border-color: transparent; animation: chosen 0.4s; }
 .swap-key { color: var(--quiet); font-size: 0.85rem; }
 .time-left { font-weight: 700; font-variant-numeric: tabular-nums; }
 .time-left.low { background: #a8262b; }
@@ -211,6 +213,7 @@ tr.you { background: #ffffff17; }
   .hud { padding: var(--edge-t) var(--edge-r) 0 var(--edge-l); font-size: 0.85rem; }
   .hud-left { flex-wrap: wrap; gap: 6px 10px; }
   .health { width: 130px; }
+  .weapons button { min-height: 40px; }
   .hud button.small { min-height: 40px; background: #1a2440cc; }
   .practice { padding-right: max(16px, env(safe-area-inset-right)); width: calc(260px + env(safe-area-inset-right)); }
   .screen { padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); }

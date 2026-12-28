@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
-import { clearTouch, holdTouch, readTouch } from '../src/game/touch.js'
+import { chooseWeapon, clearTouch, holdTouch, readChoice, readTouch } from '../src/game/touch.js'
 import { frameArena, MARGIN, readStick } from '../src/game/view.js'
+import { createState, step } from '../src/sim/index.js'
 import { emptyInput } from '../src/sim/input.js'
+import { weapon } from '../src/sim/weapons.js'
+import { loadBuiltInLevel } from '../src/level/levels/index.js'
 
 const { width: W, height: H } = CONFIG.world
 
@@ -47,5 +50,31 @@ describe('on-screen controls', () => {
     expect(readTouch(emptyInput()).shoot).toBe(true)
     clearTouch()
     expect(readTouch(emptyInput()).shoot).toBe(false)
+  })
+
+  // Plays steps with these keys held, after somebody has tapped a weapon in the display.
+  function tap(name, keys = {}, steps = 12) {
+    const state = createState({ level: loadBuiltInLevel('foundry'), players: [{ id: 'a' }, { id: 'b' }], seed: 1, countdown: 0 })
+    const [me] = state.players
+    Object.assign(me, { gun: 'gun', ammo: 5, machineGunRounds: 5, sniperRounds: 1, bazookaRounds: 1 })
+    clearTouch()
+    chooseWeapon(name)
+    const shots = []
+    for (let i = 0; i < steps; i++) shots.push(...step(state, { a: readChoice({ ...emptyInput(), ...keys }, me) }).filter((e) => e.type === 'shot'))
+    return { me, shots: shots.map((e) => e.bullet.gun) }
+  }
+
+  it.each(['knife', 'gun', 'machineGun', 'sniper', 'bazooka'])('take the %s in hand when it is tapped', (name) => {
+    expect(weapon(tap(name).me)).toBe(name)
+  })
+
+  it('fire nothing on the way to the weapon that was tapped', () => {
+    expect(tap('knife', { shoot: true }).shots).toEqual([])
+    expect(tap('sniper', { shoot: true }).shots).toEqual(['sniper'])
+  })
+
+  it('ignore a tap on a weapon that has just run out, and leave the last word to the switch key', () => {
+    expect(weapon(tap('shotgun').me)).toBe('gun')
+    expect(weapon(tap('bazooka', { swap: true }).me)).toBe('machineGun')
   })
 })

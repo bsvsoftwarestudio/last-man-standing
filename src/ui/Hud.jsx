@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { CONFIG } from '../config.js'
 import { drawGun, NAMES } from '../game/gunArt.js'
+import { chooseWeapon } from '../game/touch.js'
 import { SHOW_TUNING } from '../game/tuning.js'
 import { view } from '../game/view.js'
 import { ROUNDS, WEAPONS } from '../sim/weapons.js'
@@ -30,14 +31,19 @@ function Picture({ weapon }) {
 }
 
 // Everything they can use, from the lowest in rank. The one in hand has its name written out.
+// Tapping one takes it in hand as soon as the finger lands. The names then move the others along, so the click that
+// follows may be on a neighbour: only clicks without a pointer count, as from a keyboard or a screen reader.
 function Weapons({ hud }) {
   return (
     <ul className="weapons" aria-label="Weapons">
       {WEAPONS.filter((weapon) => weapon === 'knife' || hud[ROUNDS[weapon]] > 0).map((weapon) => (
-        <li key={weapon} className={hud.gun === weapon ? 'selected' : ''} aria-current={hud.gun === weapon} aria-label={NAMES[weapon]}>
-          <Picture weapon={weapon} />
-          {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
-          {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
+        <li key={weapon}>
+          <button type="button" className={hud.gun === weapon ? 'selected' : ''} aria-pressed={hud.gun === weapon} aria-label={NAMES[weapon]}
+            onPointerDown={() => chooseWeapon(weapon)} onMouseDown={(e) => e.preventDefault()} onClick={press((e) => { if (!e.detail) chooseWeapon(weapon) })}>
+            <Picture weapon={weapon} />
+            {hud.gun === weapon && <span>{NAMES[weapon]}</span>}
+            {weapon !== 'knife' && <b>{hud[ROUNDS[weapon]]}</b>}
+          </button>
         </li>
       ))}
     </ul>
@@ -47,7 +53,7 @@ function Weapons({ hud }) {
 // Buttons give up focus so that Space goes on shooting instead of pressing them again.
 const press = (action) => (e) => {
   e.currentTarget.blur()
-  action()
+  action(e)
 }
 
 export function Hud() {

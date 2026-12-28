@@ -9,6 +9,7 @@ import { emptyInput } from '../src/sim/input.js'
 import { createState, step } from '../src/sim/index.js'
 import { random, randomInt } from '../src/sim/rng.js'
 import { secondsLeft } from '../src/sim/respawn.js'
+import { chooseWeapon, readChoice } from '../src/game/touch.js'
 import { ROUNDS, weapon } from '../src/sim/weapons.js'
 import { AMMO, FLOOR, makeLevel, press } from './helpers.js'
 
@@ -650,6 +651,21 @@ describe('a round over the internet', () => {
     expect(fired(seen.guests[0])).toEqual(fired(seen.host))
     expect(fired(seen.host).filter((g) => g === 'machineGun')).toHaveLength(10)
     for (const key of ['ammo', 'machineGunRounds', 'shotgunRounds', 'gun']) expect(me()[key]).toBe(host.state.players[1][key])
+  })
+
+  it('takes a weapon tapped in the display in hand, on both sides', () => {
+    const { net, host, guests, me } = setUp(FAR)
+    Object.assign(host.state.players[1], { machineGunRounds: 5, sniperRounds: 1, shotgunRounds: 2, bazookaRounds: 1 })
+    const picks = { 300: 'bazooka', 420: 'machineGun', 540: 'knife', 660: 'shotgun' }
+    const seen = []
+    play(net, host, guests, 780, {
+      keys: (i) => {
+        if (picks[i]) chooseWeapon(picks[i])
+        return me() ? readChoice(press(), me()) : press()
+      },
+      each: (i) => { if (picks[i - 110]) seen.push([picks[i - 110], weapon(me()), weapon(host.state.players[1])]) },
+    })
+    expect(seen).toEqual(Object.values(picks).map((name) => [name, name, name]))
   })
 
   it('opens a door for you at once, with one sound', () => {

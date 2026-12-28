@@ -10,7 +10,7 @@ import { secondsLeft } from '../sim/respawn.js'
 import { ROUNDS, weapon, weaponsOf } from '../sim/weapons.js'
 import { createSession } from './session.js'
 import { playSound } from './sounds.js'
-import { clearTouch, readTouch } from './touch.js'
+import { clearTouch, readChoice, readTouch } from './touch.js'
 import { SHARP, view } from './view.js'
 
 const OUTRO_STEPS = 100 // time to see the last hit before the results
@@ -59,10 +59,10 @@ window.addEventListener('beforeunload', (e) => {
 })
 
 // The keyboard and the on-screen controls together, so a tablet with a keyboard can use either.
-function createControls() {
+function createControls(transport) {
   const keyboard = createKeyboard()
   clearTouch()
-  return { ...keyboard, read: () => readTouch(keyboard.read()) }
+  return { ...keyboard, read: () => readChoice(readTouch(keyboard.read()), transport.state.players.find((p) => p.id === transport.playerId)) }
 }
 
 function doorNearby(state, player) {
@@ -104,7 +104,7 @@ export function startRound(transport, { online, blood, onHud, onFeed, onEnter, o
   }
   const current = createSession({
     transport,
-    keyboard: createControls(),
+    keyboard: createControls(transport),
     online,
     onEvents(events) {
       if (drawn) scene.onEvents(events)

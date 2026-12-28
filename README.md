@@ -39,7 +39,7 @@ Open the address it prints. The "Network" address works from other devices on th
 | Pause | Esc or P |
 
 ### On a phone or tablet
-Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch weapons and open doors. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
+Hold it sideways. Slide your left thumb to move, and slide down to crawl or drop off stairs. The buttons on the right fire, jump, throw grenades, switch weapons and open doors. You can also tap a weapon at the top of the screen to take it in hand. The Door button lights up when a door is in reach. "Wide view" shows the whole width of the arena, and "Close up" goes back.
 
 For full screen, install the game. Playing in a browser tab instead makes the browser show its own message about leaving full screen, which the game cannot hide. To install, choose "Install the app" on the menu. It appears only where the browser can install the game and it is not running as an app already. On an iPhone, iPad or Mac with Safari it explains the steps, because Safari does not let a page do it. An app installed before version 1.1.0 may need removing and installing again.
 
