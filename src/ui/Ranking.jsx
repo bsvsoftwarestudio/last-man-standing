@@ -51,7 +51,7 @@ function Board({ children }) {
   const listed = board?.rows.some(isMe)
   return (
     <>
-      <fieldset className="row tabs">
+      <fieldset className="row choices tabs">
         <legend className="hidden-text">Period</legend>
         {PERIODS.map(([id, label]) => (
           <label key={id} className="choice">

@@ -1,10 +1,13 @@
 // A tiny store. Components re-render only when the part they read has changed,
 // so React is not involved in drawing frames.
 import { useSyncExternalStore } from 'react'
+import { cleanKeys, cleanLetters, setKeys } from '../game/keys.js'
+import { cleanLayout } from '../game/layout.js'
 import { cleanMinutes } from '../sim/respawn.js'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 5, publicRoom: true, blood: 'none' }
+// keys, layout: null for the usual ones. letters: see keyName.
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 5, publicRoom: true, blood: 'none', keys: null, letters: {}, layout: null }
 
 export function loadSettings() {
   try {
@@ -24,6 +27,9 @@ export function loadSettings() {
     if (typeof saved.publicRoom === 'boolean') s.publicRoom = saved.publicRoom
     if (['none', 'some', 'lots'].includes(saved.blood)) s.blood = saved.blood
     if (typeof saved.fallDamage === 'boolean') s.fallDamage = saved.fallDamage
+    s.keys = cleanKeys(saved.keys)
+    s.letters = cleanLetters(saved.letters)
+    s.layout = cleanLayout(saved.layout)
     return s
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -48,6 +54,7 @@ let state = {
   settings: loadSettings(),
 }
 const listeners = new Set()
+setKeys(state.settings.keys)
 
 export const getStore = () => state
 
@@ -65,6 +72,7 @@ export function setHud(hud) {
 
 export function setSettings(changes) {
   const settings = { ...state.settings, ...changes }
+  setKeys(settings.keys)
   setStore({ settings })
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))

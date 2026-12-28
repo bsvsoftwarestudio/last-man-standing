@@ -1,59 +1,55 @@
 import { emptyInput } from '../sim/input.js'
+import { actionOf, mouseCode } from './keys.js'
+import { view } from './view.js'
 
-// Physical key positions, so WASD works on every keyboard layout.
-const KEYS = {
-  ArrowLeft: 'left', KeyA: 'left',
-  ArrowRight: 'right', KeyD: 'right',
-  ArrowDown: 'down', KeyS: 'down',
-  ArrowUp: 'jump', KeyW: 'jump',
-  Space: 'shoot',
-  KeyG: 'throw',
-  KeyQ: 'swap',
-  KeyE: 'interact', ShiftLeft: 'interact', ShiftRight: 'interact',
-}
-// Not Ctrl on a Mac: there it changes desktops together with the arrow keys.
-export const isMac = /mac/i.test(navigator.platform)
-for (const code of isMac ? ['AltLeft', 'AltRight'] : ['ControlLeft', 'ControlRight']) KEYS[code] = 'swap'
+const ELSEWHERE = 'input, select, button, .practice, [role=dialog]' // where keys and clicks are not for the game
 
+// The keys and mouse buttons of the game. A player can change them at any moment: see keys.js.
 export function createKeyboard() {
-  const held = new Set()
+  const held = new Map() // key -> what it did when it was pressed
   const tapped = new Set() // pressed since the last read, even if already let go
-  const onDown = (e) => {
-    const action = KEYS[e.code]
-    // Shift, Ctrl and Option are game keys, so the other keys have to go on working while they are held.
-    if (!action || e.metaKey || (e.altKey && !isMac)) return
-    if (e.target instanceof Element && e.target.closest('input, select, button, [role=dialog]')) return
+  const input = emptyInput()
+
+  const press = (e, code) => {
+    const action = actionOf(code)
+    if (!(action in input) || (e.target instanceof Element && e.target.closest(ELSEWHERE))) return
     e.preventDefault()
     if (e.repeat) return
-    held.add(e.code)
+    held.set(code, action)
     tapped.add(action)
+  }
+  const onDown = (e) => {
+    // Shift, Ctrl and Option can be game keys, so the other keys have to go on working while they are held.
+    if (e.metaKey || (e.altKey && !actionOf('Alt'))) return
+    press(e, e.code)
   }
   const onUp = (e) => {
     // A Mac never reports keys let go while Cmd is down, so forget them all rather than leave one stuck.
     if (e.code.startsWith('Meta')) held.clear()
     else held.delete(e.code)
   }
+  // Touch screens pretend that every tap is a click.
+  const onMouseDown = (e) => { if (!view.touch) press(e, mouseCode(e.button)) }
+  const onMouseUp = (e) => held.delete(mouseCode(e.button))
+  const onMenu = (e) => { if (actionOf(mouseCode(2)) && !e.target.closest?.(ELSEWHERE)) e.preventDefault() }
   const clear = () => {
     held.clear()
     tapped.clear()
   }
-  window.addEventListener('keydown', onDown)
-  window.addEventListener('keyup', onUp)
-  window.addEventListener('blur', clear)
+  const listeners = { keydown: onDown, keyup: onUp, mousedown: onMouseDown, mouseup: onMouseUp, contextmenu: onMenu, blur: clear }
+  for (const [type, listener] of Object.entries(listeners)) window.addEventListener(type, listener)
 
   return {
     read() {
       const input = emptyInput()
-      for (const code of held) input[KEYS[code]] = true
+      for (const action of held.values()) input[action] = true
       for (const action of tapped) input[action] = true
       tapped.clear()
       return input
     },
     clear,
     destroy() {
-      window.removeEventListener('keydown', onDown)
-      window.removeEventListener('keyup', onUp)
-      window.removeEventListener('blur', clear)
+      for (const [type, listener] of Object.entries(listeners)) window.removeEventListener(type, listener)
     },
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { actionOf } from '../game/keys.js'
 import { SHOW_TUNING } from '../game/tuning.js'
 import { unlockSound } from '../game/sounds.js'
 import { view } from '../game/view.js'
@@ -15,8 +16,9 @@ import { TouchControls } from './TouchControls.jsx'
 function onKeyDown(e) {
   unlockSound()
   if (e.repeat || e.target.closest?.('input')) return
-  if (e.code === 'KeyM') toggleMute()
-  if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!getStore().paused)
+  const action = actionOf(e.code)
+  if (action === 'mute') toggleMute()
+  if (e.code === 'Escape' || action === 'pause') setPaused(!getStore().paused)
 }
 
 export function App() {
@@ -31,6 +33,9 @@ export function App() {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('blur', onBlur)
     // Phones: switching app does not always blur, and the game is played sideways.
+    // Safari on a phone or tablet: no pinching during a round. The rest is in the styles.
+    const onPinch = (e) => { if (getStore().screen === 'playing') e.preventDefault() }
+    document.addEventListener('gesturestart', onPinch, { passive: false })
     const onHide = () => { if (document.hidden) onBlur() }
     const upright = window.matchMedia('(orientation: portrait)')
     const onTurn = () => { if (view.touch && upright.matches) onBlur() }
@@ -39,6 +44,7 @@ export function App() {
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('blur', onBlur)
+      document.removeEventListener('gesturestart', onPinch)
       document.removeEventListener('visibilitychange', onHide)
       upright.removeEventListener('change', onTurn)
     }

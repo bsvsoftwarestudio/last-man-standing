@@ -1,6 +1,8 @@
 // Offers to install the game as an app, where the browser can.
 // Chrome, Edge and others say when it is possible, and not when it is installed already. Safari never says,
 // so there the button explains how to do it by hand.
+import { ipadApp } from '../game/view.js'
+
 const { userAgent, maxTouchPoints } = navigator
 const mac = /Macintosh/.test(userAgent)
 const appleTouch = /iPhone|iPad|iPod/.test(userAgent) || (mac && maxTouchPoints > 1) // an iPad says it is a Mac
@@ -8,8 +10,8 @@ const macSafari = mac && !appleTouch && /Version\/(1[7-9]|[2-9]\d).*Safari/.test
 // Only at the start: in full screen, a browser tab looks the same as the installed app.
 const isApp = navigator.standalone === true || window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
 
-// For the styles: there the system's own bar lies over the top of the page.
-if (navigator.standalone === true && appleTouch && !/iPhone|iPod/.test(userAgent)) document.documentElement.classList.add('ipad-app')
+// For the styles.
+if (ipadApp) document.documentElement.classList.add('ipad-app')
 
 let offer = null // the browser's own question, ready to be shown
 const listeners = new Set()
