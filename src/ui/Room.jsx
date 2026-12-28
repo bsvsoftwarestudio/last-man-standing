@@ -4,7 +4,7 @@ import { BUILT_IN } from '../level/levels/index.js'
 import { changeSettings, showRoom } from './actions.js'
 import { ArenaChoice, ArenaPicture } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
-import { Blood, Dangers, Difficulty, SoundSettings } from './Settings.jsx'
+import { Blood, Difficulty, Rules, SoundSettings } from './Settings.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { describeConnection } from './connection.js'
 import { changeArena, changeRules, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
@@ -75,7 +75,7 @@ export function Room() {
             <>
               <p role="status">Waiting for {members[0].name} to start the round.</p>
               {arena && <p className="quiet arena-shown">{picture && <ArenaPicture id={picture} />}Arena: {arena}</p>}
-              <p className="quiet">Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
+              <p className="quiet">Respawn: {rules.respawn ? 'on' : 'off'}. Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
               <Quality />
             </>
           )}
@@ -97,7 +97,7 @@ export function Room() {
       </div>
       {settings && (
         <Dialog title="Settings" onClose={() => setSettings(false)}>
-          {host && <Dangers explain onChange={changeRules} />}
+          {host && <Rules explain onChange={changeRules} />}
           <Blood />
           <SoundSettings />
         </Dialog>

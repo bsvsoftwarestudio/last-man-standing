@@ -83,8 +83,8 @@ describe('fall damage', () => {
     host.connect(a)
     const heard = []
     joinHostRoom(b, { version: '1', name: 'Ben', onRoom: (_, __, rules) => heard.push(rules), onStart() {}, onEnd() {} })
-    host.setRules({ fallDamage: false, hazards: 1 })
-    expect(heard).toEqual([{ fallDamage: true, hazards: false }, { fallDamage: false, hazards: false }])
+    host.setRules({ fallDamage: false, hazards: 1, respawn: true })
+    expect(heard).toEqual([{ fallDamage: true, hazards: false, respawn: false }, { fallDamage: false, hazards: false, respawn: true }])
     expect(host.start({ bots: 0, difficulty: 'easy', seed: 1 }).transport.state.fallDamage).toBe(false)
   })
 })

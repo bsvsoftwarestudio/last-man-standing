@@ -6,14 +6,15 @@ import { moveHazards } from './hazards.js'
 import { moveGrenades, throwGrenade } from './grenades.js'
 import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
-import { createBody, fallDamage, moveBody } from './movement.js'
+import { fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
+import { bringBack, newLife, newTally } from './respawn.js'
 import { shuffled } from './rng.js'
 
 const NO_INPUT = Object.freeze(emptyInput())
 
-// players: [{ id, name, color }]. fallDamage, hazards: whether those are on. The level must already have passed the validator.
-export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false }) {
+// players: [{ id, name, color }]. fallDamage, hazards, respawn: whether those are on. The level must already have passed the validator.
+export function createState({ level, players, seed = 1, countdown = CONFIG.match.countdown, fallDamage: falls = false, hazards = false, respawn = false }) {
   const geom = getGeometry(level)
   const state = {
     tick: 0,
@@ -22,6 +23,7 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
     winnerId: null,
     fallDamage: falls,
     hazards,
+    respawn,
     rng: seed | 0,
     nextId: 1,
     level,
@@ -40,29 +42,16 @@ export function createState({ level, players, seed = 1, countdown = CONFIG.match
   state.players = players.map((p, i) => {
     const spawn = spawns[i % spawns.length]
     return {
-      ...createBody(spawn.x, spawn.y),
+      ...newLife(spawn),
       id: p.id,
       name: p.name,
       color: p.color,
-      facing: spawn.x < CONFIG.world.width / 2 ? 1 : -1,
-      alive: true,
-      ammo: CONFIG.gun.startAmmo,
-      machineGunRounds: 0,
-      shotgunRounds: 0,
-      gun: 'gun', // the chosen one; see weapon in combat.js
-      swapHeld: false,
-      grenades: 0,
-      cooldown: 0,
-      shootHeld: false,
-      interactHeld: false,
-      throwHeld: false,
-      kills: 0,
+      ...newTally(),
       shots: 0,
       hits: 0,
       place: 0,
+      left: false, // gone for good
       eliminatedBy: null,
-      highest: spawn.y, // the highest point of the current fall
-      hazardSafe: 0, // until this step no hazard hurts them again
       delay: 0, // steps behind that this player sees other people's bullets and grenades
     }
   })
@@ -77,6 +66,7 @@ export function step(state, inputsByPlayerId) {
   state.tick++
   const falls = []
   const active = state.phase === 'playing' && state.tick > state.startTick
+  if (state.respawn && active) bringBack(state, events)
 
   for (const p of state.players) {
     if (!p.alive) continue
@@ -124,8 +114,10 @@ export const moveEvent = (type, playerId, { x, y, portal }) => ({ type, playerId
 export function removePlayer(state, playerId) {
   const events = []
   const player = state.players.find((p) => p.id === playerId)
-  if (player?.alive && state.phase === 'playing') {
-    eliminate(state, player, null, events)
+  if (player && !player.left && state.phase === 'playing') {
+    player.left = true
+    if (player.alive) eliminate(state, player, null, events)
+    player.respawnAt = 0
     checkWinner(state, events)
   }
   return events

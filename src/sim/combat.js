@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js'
 import { dropItems } from './items.js'
+import { comeBackLater, countKnockout, endRound, finish } from './respawn.js'
 import { bodyHeight, lineDistance, muzzleHeight, reachHalf } from './collision.js'
 
 // What each gun uses up. 'gun' is the pistol everybody has.
@@ -32,6 +33,7 @@ export function shoot(state, player, pressed, events) {
   const gun = weapon(player)
   player[ROUNDS[gun]]--
   player.shots++
+  player.safe = 0
   player.cooldown = CONFIG[gun].cooldown
   const bullet = {
     id: state.nextId++,
@@ -55,8 +57,10 @@ export function eliminate(state, player, byId, events, cause = null) {
   dropItems(state, player)
   player.alive = false
   player.health = 0
-  player.place = state.players.filter((p) => p.alive).length + 1
+  if (!state.respawn) player.place = state.players.filter((p) => p.alive).length + 1
   player.eliminatedBy = byId
+  countKnockout(state.players, { playerId: player.id, by: byId })
+  if (state.respawn) comeBackLater(state, player)
   events.push({ type: 'eliminated', playerId: player.id, by: byId, cause, x: player.x, y: player.y })
 }
 
@@ -85,7 +89,7 @@ export function moveBullets(state, solids, events) {
     let victim = null
     let nearest = Infinity
     for (const p of state.players) {
-      if (!p.alive || p.id === b.owner) continue
+      if (!p.alive || p.safe || p.id === b.owner) continue
       if (b.y >= p.y || b.y <= p.y - bodyHeight(p)) continue
       const half = reachHalf(p)
       const edge = (p.x - b.from) * way - half // distance along its path at which it touches them
@@ -137,26 +141,24 @@ function hit(state, bullet, victim, events) {
 
 // Takes health away, whatever the cause. `about` is added to the event for drawing.
 export function damage(state, victim, byId, amount, about, events) {
+  if (victim.safe) return
   // Somebody practising alone can be hurt by their own grenade, but never out of the round.
   const least = state.players.length === 1 ? CONFIG.health.crippled : 0
   victim.health = Math.max(least, victim.health - amount)
   events.push({ type: 'hit', playerId: victim.id, by: byId, damage: amount, health: victim.health, ...about })
   if (victim.health > 0) return
-  const killer = state.players.find((p) => p.id === byId)
-  if (killer && killer !== victim) killer.kills++
   eliminate(state, victim, byId, events, ['fall', 'hazard'].includes(about.part) ? about.part : null)
   checkWinner(state, events)
 }
 
 export function checkWinner(state, events) {
   if (state.phase === 'over') return
+  if (state.respawn) {
+    if (state.players.filter((p) => !p.left).length <= 1) endRound(state, events)
+    return
+  }
   const alive = state.players.filter((p) => p.alive)
   if (alive.length > 1) return
-  state.phase = 'over'
-  state.winnerId = alive[0]?.id ?? null
   if (alive[0]) alive[0].place = 1
-  state.bullets = []
-  state.grenades = []
-  state.blasts = []
-  events.push({ type: 'over', winnerId: state.winnerId })
+  finish(state, alive[0]?.id ?? null, events)
 }

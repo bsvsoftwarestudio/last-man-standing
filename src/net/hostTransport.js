@@ -50,7 +50,7 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
   let own = 0
   let closed = false
 
-  const table = () => host.state.players.map(({ id, place, kills, shots, hits }) => ({ id, place, kills, shots, hits }))
+  const table = () => host.state.players.map(({ id, place, kills, deaths, credit, shots, hits }) => ({ id, place, kills, deaths, credit, shots, hits }))
 
   return {
     playerId,
@@ -87,6 +87,7 @@ export function createHostTransport({ playerId, links, round, ...setup }) {
       if (!remote.delete(id)) return
       host.leave(id)
     },
+    end() { host.end() },
     close() { closed = true },
   }
 }

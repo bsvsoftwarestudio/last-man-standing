@@ -2,12 +2,13 @@
 import { randomCode } from '../online/codes.js'
 import { FIREBASE } from '../online/firebaseSettings.js'
 import { createOutbox } from '../score/outbox.js'
-import { roundPoints } from '../score/points.js'
+import { asRounds, roundPoints } from '../score/points.js'
 import { getStore, setStore } from './store.js'
 
 const KEYS = { box: 'lms-rounds', who: 'lms-handle', board: 'lms-board-' }
 const CODE_LENGTH = 8
-const FRESH = 10 * 60_000 // ms that a list is kept, to stay within the free plan
+export const KEPT_FOR = 10 // minutes
+const FRESH = KEPT_FOR * 60_000 // ms that a list is kept, to stay within the free plan
 const AGAIN = 45_000 // ms until another try when the ranking will not take more just now
 
 const PROBLEMS = {
@@ -61,11 +62,10 @@ async function getService() {
   return service
 }
 
-// played: { players, you, beaten, kills, shots, hits, won }. For every round that counts, wherever it was played.
+// played: { players, you, beaten, kills, shots, hits, won, credit }. For every round that counts, wherever it was played.
 export function countRound({ won, ...played }) {
   const points = roundPoints(played)
-  const shots = Math.min(500, played.shots)
-  box.add({ points, wins: won ? 1 : 0, kills: Math.min(9, played.kills), shots, hits: Math.min(shots, played.hits) })
+  for (const round of asRounds({ ...played, points, wins: won ? 1 : 0 })) box.add(round)
   setStore({ score: { points, sent: false } })
   say({ waiting: box.waiting })
   sync()

@@ -8,6 +8,7 @@ export function createLocalTransport({ playerId, ...round }) {
     get state() { return host.state },
     sendInput: (input) => host.setInput(playerId, input),
     advance: () => host.step(),
+    end: () => host.end(),
     close: () => host.leave(playerId),
   }
 }

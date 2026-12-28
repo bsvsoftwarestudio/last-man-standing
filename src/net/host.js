@@ -3,11 +3,12 @@
 import { botInput, createBot } from '../bots/bot.js'
 import { CONFIG } from '../config.js'
 import { createState, removePlayer, step } from '../sim/index.js'
+import { endRound } from '../sim/respawn.js'
 
 export class Host {
   // players: [{ id, name, color, bot?: 'easy' | 'normal' | 'hard' }]
-  constructor({ level, players, seed, countdown, fallDamage, hazards }) {
-    this.state = createState({ level, players, seed, countdown, fallDamage, hazards })
+  constructor({ level, players, seed, countdown, fallDamage, hazards, respawn }) {
+    this.state = createState({ level, players, seed, countdown, fallDamage, hazards, respawn })
     this.bots = players.filter((p) => p.bot).map((p, i) => createBot(p.id, p.bot, seed + (i + 1) * 7919))
     this.inputs = {}
     this.pending = []
@@ -27,6 +28,11 @@ export class Host {
   leave(playerId) {
     delete this.inputs[playerId]
     this.pending.push(...removePlayer(this.state, playerId))
+  }
+
+  // Only for rounds with respawning, which have no end of their own.
+  end() {
+    endRound(this.state, this.pending)
   }
 
   step() {

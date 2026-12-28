@@ -27,7 +27,7 @@ function parse(text, limit) {
 const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, NAME_LENGTH).join('').trim() : '')
 
 // What the room's creator can turn on for everybody.
-const cleanRules = (rules) => ({ fallDamage: rules?.fallDamage === true, hazards: rules?.hazards === true })
+const cleanRules = (rules) => ({ fallDamage: rules?.fallDamage === true, hazards: rules?.hazards === true, respawn: rules?.respawn === true })
 
 // Everybody's name is different, and nobody is called "You": that is the setting's starting value.
 function uniqueName(wanted, members, number) {
@@ -116,7 +116,7 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       levelText = JSON.stringify(level)
       for (const link of links.values()) tell(link, { t: 'level', level: levelText })
     },
-    // { fallDamage, hazards }, from the next round on.
+    // { fallDamage, hazards, respawn }, from the next round on.
     setRules(next) {
       current = cleanRules(next)
       changed()

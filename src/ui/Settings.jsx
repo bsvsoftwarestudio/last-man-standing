@@ -67,10 +67,11 @@ function OnOff({ setting, label, about, onChange }) {
   )
 }
 
-// What can make a round more dangerous. In a room, whoever opened it decides for everybody.
-export function Dangers({ explain, onChange }) {
+// The rules of a round. In a room, whoever opened it decides for everybody.
+export function Rules({ explain, onChange }) {
   return (
     <>
+      <OnOff setting="respawn" label="Respawn" about={explain && 'Knocked out? You come back after 3 seconds, and the round goes on until you choose "End round" in its menu. Every time out costs points.'} onChange={onChange} />
       <OnOff setting="fallDamage" label="Fall damage" about={explain && 'Falling two floors or more hurts. From very high it is deadly.'} onChange={onChange} />
       <OnOff setting="hazards" label="Arena hazards" about={explain && 'Each arena has dangers of its own. They light up red before they strike.'} onChange={onChange} />
     </>

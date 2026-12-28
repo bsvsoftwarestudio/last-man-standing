@@ -45,6 +45,7 @@ export function createBot(id, difficulty, seed) {
 export function botInput(bot, state) {
   const input = emptyInput()
   const me = state.players.find((p) => p.id === bot.id)
+  if (me && !me.alive && bot.nodeId >= 0) Object.assign(bot, createBot(bot.id, bot.difficulty, bot.rng)) // comes back somewhere else
   if (!me?.alive || state.phase !== 'playing' || state.tick < state.startTick) return input
 
   const geom = getGeometry(state.level)
@@ -346,7 +347,7 @@ function enemyInSights(bot, state, me, solids) {
   let best = null
   let bestDistance = B.range
   for (const p of state.players) {
-    if (p.id === bot.id || !p.alive) continue
+    if (p.id === bot.id || !p.alive || p.safe) continue
     const distance = Math.abs(p.x - me.x)
     if (distance > B.range) continue
     // The stance it is already in comes first. Otherwise two bots can go on swapping stances for ever.

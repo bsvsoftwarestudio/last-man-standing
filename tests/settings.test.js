@@ -9,14 +9,14 @@ const load = (saved) => {
 describe('settings', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('start with fall damage and hazards on, and blood off', () => {
-    const defaults = { fallDamage: true, hazards: true, blood: 'none' }
+  it('start with fall damage and hazards on, and blood and respawning off', () => {
+    const defaults = { fallDamage: true, hazards: true, respawn: false, blood: 'none' }
     expect(load(null)).toMatchObject(defaults)
     expect(load({ name: 'Ann', fallDamage: 'yes', blood: 7 })).toMatchObject({ name: 'Ann', ...defaults })
   })
 
   it('keep what a player chose', () => {
-    const chosen = { fallDamage: false, hazards: false, blood: 'lots' }
+    const chosen = { fallDamage: false, hazards: false, respawn: true, blood: 'lots' }
     expect(load(chosen)).toMatchObject(chosen)
   })
 })

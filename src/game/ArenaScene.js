@@ -75,7 +75,7 @@ export class ArenaScene extends Phaser.Scene {
     this.pickups = new Map()
     this.grenades = new Map()
     this.effects = createEffects(this, this.geom, { blood: this.blood, depth: DEPTH })
-    this.findMe = this.makeFinder()
+    this.findMe = this.makeFinder(state.startTick, true)
     this.draw(0)
   }
 
@@ -165,9 +165,10 @@ export class ArenaScene extends Phaser.Scene {
     for (const p of this.session.state.players) createCharacterTexture(this, `player${p.color}`, p.color)
   }
 
-  // At the start of a round: the arena dims around this player, with a ring and an arrow.
+  // At the start of a round, and when they come back: a ring and an arrow show this player where they are.
+  // from: the step it begins at. dimmed: the arena is dark around them at first.
   // Returns what draws it, at (x, y) with `top` above the name, until it is over.
-  makeFinder() {
+  makeFinder(from, dimmed) {
     const { state, transport } = this.session
     const you = state.players.find((p) => p.id === transport.playerId)
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -191,14 +192,14 @@ export class ArenaScene extends Phaser.Scene {
     }).setOrigin(0.5, 1).setResolution(2).setDepth(DEPTH.finder)
     const parts = [dim, ring, arrow, word]
     return (x, y, top, time) => {
-      const since = time - state.startTick
+      const since = time - from
       if (since > FINDER.lasts || !you.alive) {
         for (const part of parts) part.destroy()
         this.findMe = null
         return
       }
       const fade = Math.min(1, (FINDER.lasts - since) / 30)
-      dim.setPosition(x, y - 24).setAlpha(Math.max(0, Math.min(1, 1 - since / FINDER.dimFor)))
+      dim.setPosition(x, y - 24).setVisible(dimmed).setAlpha(Math.max(0, Math.min(1, 1 - since / FINDER.dimFor)))
       const beat = calm ? 0.5 : (((time % 50) + 50) % 50) / 50
       ring.clear().setPosition(x, y - 24)
       ring.lineStyle(4, 0xffffff, 0.95 * fade).strokeCircle(0, 0, 46)
@@ -303,7 +304,17 @@ export class ArenaScene extends Phaser.Scene {
     const view = this.players.get(p.id)
     const parts = [view.sprite, view.arms, view.shadow, view.label, view.barBack, view.bar, view.marker]
     for (const part of parts) part?.setVisible(p.alive)
-    if (!p.alive) return
+    if (!p.alive) {
+      if (view.marker) this.findMe?.() // it stops
+      view.out = true
+      return
+    }
+    if (view.out && view.marker) this.findMe = this.makeFinder(time, false)
+    view.out = false
+    // Nothing can hurt them yet.
+    const solid = p.safe ? 0.55 + Math.sin(time / 4) * 0.3 : 1
+    view.sprite.setAlpha(solid)
+    view.arms.setAlpha(solid)
     const before = this.before(p)
     const x = lerp(before.x, p.x, alpha)
     const y = lerp(before.y, p.y, alpha)
@@ -450,6 +461,9 @@ export class ArenaScene extends Phaser.Scene {
         playSound('eliminated', place)
         const p = find(e.playerId)
         this.effects.out({ x: e.x, y: e.y, facing: p.facing, prone: p.prone, texture: `player${p.color}`, color: Phaser.Display.Color.HexStringToColor(p.color).color })
+      } else if (e.type === 'respawn') {
+        playSound('respawn', place)
+        this.effects.burst(e.x, e.y - 24, Phaser.Display.Color.HexStringToColor(find(e.playerId).color).color, 18)
       } else if (e.type === 'door') playSound('door', place)
       else if (e.type === 'over') playSound(e.winnerId === you ? 'win' : 'lose')
     }
