@@ -173,11 +173,15 @@ tr.you { background: #ffffff17; }
 @media (max-width: 800px) { .feed { display: none; } .hud { grid-template-columns: auto auto; } }
 #arena.beside-panel, .hud.beside-panel { right: 260px; }
 
-/* Touch screens. --edge keeps things clear of notches and rounded corners. */
+/* Touch screens. --edge keeps things clear of notches and rounded corners, and --covered is what the system draws
+   over the top of the page: the status bar, or Safari's button for leaving full screen. */
 :root {
+  --covered: max(env(safe-area-inset-top, 0px), env(fullscreen-inset-top, 0px));
   --edge-l: max(14px, env(safe-area-inset-left)); --edge-r: max(14px, env(safe-area-inset-right));
-  --edge-t: max(10px, env(safe-area-inset-top)); --edge-b: max(14px, env(safe-area-inset-bottom));
+  --edge-t: max(10px, var(--covered)); --edge-b: max(14px, env(safe-area-inset-bottom));
 }
+/* An installed game on an iPad: some versions say that nothing is covered, and none mention the buttons of a window */
+:root.ipad-app { --covered: max(44px, env(safe-area-inset-top, 0px) + 8px); }
 .touch { position: fixed; inset: 0; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stick-area { position: absolute; left: 0; bottom: 0; width: 45%; height: 72%; pointer-events: auto; touch-action: none; }
 .stick {
@@ -213,7 +217,7 @@ tr.you { background: #ffffff17; }
   .countdown { place-items: start center; padding-top: 13vh; font-size: 20vh; } /* clear of the player */
   #arena canvas { width: 100% !important; height: 100% !important; }
   /* On the left the corner is free even where a notch takes the middle of the side. */
-  .hud { padding: 8px var(--edge-r) 0 clamp(8px, env(safe-area-inset-left), 28px); font-size: 0.85rem; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .hud { padding: max(8px, var(--covered)) var(--edge-r) 0 clamp(8px, env(safe-area-inset-left), 28px); font-size: 0.85rem; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .hud-left { flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
   .hud-bar { gap: 7px; max-width: 100%; }
   .health { width: 84px; height: 22px; }
