@@ -73,6 +73,7 @@ Choose the arena on the menu, or in the room if you opened one:
 | Star Station | A one-way lift through the middle, escalators, four pairs of portals |
 | Sunken Temple | Stone stairs and many short lifts carried by bubbles |
 | Neon Sunset | Straight out of the eighties: 17 short lifts, 10 escalators, four pairs of portals and no stairs |
+| Pixel Arcade | Inside an old computer game: seven low storeys, 20 short lifts, 12 escalators and a portal at both ends of every storey |
 
 Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
 
@@ -174,7 +175,7 @@ These rounds count for the global ranking too, for what you did in them: the sco
 ## Fall damage and arena hazards
 Both are on at first. Turn them off under Settings, on the menu or in a room. In a room, whoever opened it decides for everybody.
 - **Fall damage:** dropping one floor is harmless, two floors or more hurts, and from very high it is deadly.
-- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave, loose bricks in High Rise, hornets' nests in the jungle, plasma in the station and anchors in the temple. The place lights up red for just over a second before it strikes.
+- **Arena hazards:** each arena has its own, such as flames in the Foundry, sparks in the mall, fireworks in the funfair, stalactites in the cave, loose bricks in High Rise, hornets' nests in the jungle, plasma in the station, anchors in the temple, lasers in Neon Sunset and falling blocks in the Pixel Arcade. The place lights up red for just over a second before it strikes.
 
 ## Blood
 Off at first. Under Settings, choose "Some" or "Lots". It sprays when somebody is hit, stays on the ground and fades away after about 12 seconds. Everybody chooses for their own screen, also online, and it changes nothing in play.

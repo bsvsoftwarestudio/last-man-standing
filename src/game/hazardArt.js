@@ -134,6 +134,18 @@ const THINGS = {
     c.restore()
     for (const [x, y, r] of [[13, 18, 5], [28, 30, 3.4]]) for (const [dx, dy] of [[r, 0], [0, r]]) stroke(c, 'rgba(255,255,255,0.95)', 0.9, [[x - dx, y - dy], [x + dx, y + dy]])
   },
+  arcade(c) { // three blocks out of a puzzle
+    for (const x of [10, 28]) rect(c, '#58628e', x, 0, 2, 10)
+    for (const [x, y, light, mid, dark] of [[1, 8, '#ffd98a', '#f0922c', '#a04a18'], [20, 8, '#a8f0ff', '#38a4dc', '#1c5a94'], [10.5, 26, '#ffb0c8', '#e0487c', '#8c2050']]) {
+      rect(c, EDGE, x - 1, y - 1, 20, 18)
+      rect(c, mid, x, y, 18, 16)
+      rect(c, light, x, y, 18, 3)
+      rect(c, light, x, y, 3, 16)
+      rect(c, dark, x + 3, y + 13, 15, 3)
+      rect(c, dark, x + 15, y + 3, 3, 13)
+      rect(c, light, x + 6, y + 6, 3, 3)
+    }
+  },
 }
 export const drawThing = (ctx, theme) => (THINGS[theme] ?? THINGS.foundry)(ctx)
 
@@ -205,6 +217,7 @@ const STYLES = {
   space: { jet: 'plasma', light: 0x6fe4ff },
   reef: { jet: 'vent', light: 0xffb066 },
   retro: { jet: 'lasers', light: 0xff4fae },
+  arcade: { jet: 'blocks', light: 0xffa03c },
 }
 const BEAMS = [0xff4fae, 0x40e2ff, 0xffd24a, 0xa478ff, 0x3fe0b0]
 
@@ -231,8 +244,24 @@ function electric(g, { x, y, w, h }, time, strength) {
   }
 }
 
+// Fire in square pixels, a new shape every few steps.
+function blocks(g, { x, y, w, h }, time, strength) {
+  const beat = Math.floor(time / 4)
+  const size = 5
+  const columns = Math.floor(w / size)
+  for (let i = 0; i < columns; i++) {
+    const middle = 1 - Math.abs((i + 0.5) / columns - 0.5) * 1.1
+    const tall = Math.floor((h * strength * middle * (0.7 + scatter(beat * 7 + i * 13) * 0.45)) / size)
+    for (let k = 0; k < tall && k * size < h; k++) {
+      const t = k / tall + (0.5 - middle) * 0.5
+      if (t > 0.75 && scatter(beat + i * 5 + k * 3) > 0.6) continue // sparks come loose at the top
+      g.fillStyle(t < 0.15 ? 0xfff6c8 : t < 0.4 ? 0xffd23e : t < 0.7 ? 0xff8a2c : 0xe0402c).fillRect(x + (w - columns * size) / 2 + i * size, y + h - 2 - (k + 1) * size, size, size)
+    }
+  }
+}
+
 // These are drawn with lines rather than images.
-const LINES = { electric, lasers }
+const LINES = { electric, lasers, blocks }
 
 // Returns what draws them, for the step `time` (with a fraction). Needs the images from itemArt.js and `thing`.
 export function createHazards(scene, hazards, theme, depth) {

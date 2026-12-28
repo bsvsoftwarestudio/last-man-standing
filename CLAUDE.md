@@ -63,7 +63,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Changing movement values can make levels invalid; the tests show it.
 - Derived data (geometry, route graph) is cached per level object, so never edit a level object in place; make a new one.
 
-- The jungle, space, reef and retro themes each have a file in `src/game/looks`, scenery included. A theme can draw its own stairs, lift shafts, lifts, doors and side walls: see the top of `themes.js`. One-way shafts must show that they only go up.
+- The jungle, space, reef, retro and arcade themes each have a file in `src/game/looks`, scenery included. A theme can draw its own stairs, lift shafts, lifts, doors and side walls: see the top of `themes.js`. One-way shafts must show that they only go up.
 - A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. Keep doors clear of boxes: the validator does not check that. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
 
 ## Global ranking
@@ -80,7 +80,7 @@ Raise `version` in `package.json` in every pull request that changes the game. T
 `src/pwa/update.js` applies new versions only on the menu or on the way into a rematch, never during a round, even if another tab updates first. Keep `index.html`, `sw.js` and the manifest `no-cache` in `firebase.json`.
 
 ## Iteration 1 (built)
-One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, nine built-in arenas. Decided: no time limit, except the one players can choose for rounds with respawning.
+One human against 1 to 9 bots (easy, normal, hard), keyboard or touch, installable, offline, ten built-in arenas. Decided: no time limit, except the one players can choose for rounds with respawning.
 
 ## Iteration 2 (built): online multiplayer
 - `src/net/room.js`: members, versions, the arena (the host can change it between rounds), starting rounds. `hostTransport.js` / `clientTransport.js`: a round. `wire.js`: message formats, and the checks on everything received. All pure; `tests/net.test.js` runs them over a pretend network with delay and loss.

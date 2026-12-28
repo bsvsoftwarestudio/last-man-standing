@@ -1,4 +1,5 @@
 import { parseLevel } from '../validate.js'
+import arcade from './arcade.json' with { type: 'json' }
 import cave from './cave.json' with { type: 'json' }
 import construction from './construction.json' with { type: 'json' }
 import foundry from './foundry.json' with { type: 'json' }
@@ -10,7 +11,7 @@ import retro from './retro.json' with { type: 'json' }
 import space from './space.json' with { type: 'json' }
 
 // In the order they are offered. The first is used when nothing else has been chosen.
-export const BUILT_IN = [foundry, mall, park, cave, construction, jungle, space, reef, retro].map((level) => ({ id: level.id, name: level.name, text: JSON.stringify(level) }))
+export const BUILT_IN = [foundry, mall, park, cave, construction, jungle, space, reef, retro, arcade].map((level) => ({ id: level.id, name: level.name, text: JSON.stringify(level) }))
 
 export const findBuiltIn = (id) => BUILT_IN.find((level) => level.id === id) ?? BUILT_IN[0]
 

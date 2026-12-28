@@ -49,7 +49,7 @@ export const BLOCKS = {
 }
 
 // What a level looks like. It changes nothing about how it plays.
-export const THEMES = ['foundry', 'mall', 'park', 'cave', 'construction', 'jungle', 'space', 'reef', 'retro']
+export const THEMES = ['foundry', 'mall', 'park', 'cave', 'construction', 'jungle', 'space', 'reef', 'retro', 'arcade']
 
 export const LEVEL_FIELDS = ['formatVersion', 'id', 'name', 'author', 'theme', 'blocks']
 export const TEXT_LIMITS = { id: 40, name: 40, author: 40 }
