@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js'
 const { width: W, height: H } = CONFIG.world
 const CLOSE_HEIGHT = 600 // how much of the arena's height the close view shows
 const BELOW = 150 // room under the arena, so the controls do not cover anybody on the ground floor
+const ABOVE = 120 // sky over the arena, so the display does not cover anybody on the top floor
 const BESIDE = 70
 
 const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -37,10 +38,10 @@ export function frameArena(screenW, screenH, x, y, wide) {
   return {
     zoom,
     x: clamp(x, halfW - beside, W + beside - halfW),
-    y: clamp(y, halfH, H + BELOW - halfH),
+    y: clamp(y, halfH - ABOVE, H + BELOW - halfH),
   }
 }
-export const MARGIN = { below: BELOW, beside: BESIDE }
+export const MARGIN = { above: ABOVE, below: BELOW, beside: BESIDE }
 
 // The movement stick: how far the thumb is from where it went down, in screen pixels.
 export function readStick(dx, dy) {

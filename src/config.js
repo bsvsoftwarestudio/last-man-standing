@@ -44,6 +44,7 @@ export const CONFIG = {
   respawn: {
     wait: 180, // from being knocked out until coming back
     shield: 120, // nothing can hurt somebody who has just come back, for this long or until they shoot
+    welcome: 300, // the same for somebody who joins, whose device still has to show the arena
     spawns: 3, // comes back at one of this many starting places furthest from everybody else
     streakBonus: 0.25, // each knockout without being knocked out in between counts this much more than the one before,
     bestStreak: 2, // up to this many times as much as the first

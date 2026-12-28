@@ -18,11 +18,18 @@ describe('the camera on a touch screen', () => {
       const [halfW, halfH] = [w / f.zoom / 2, h / f.zoom / 2]
       expect(f.x - halfW).toBeGreaterThanOrEqual(-MARGIN.beside - 0.01)
       expect(f.x + halfW).toBeLessThanOrEqual(W + MARGIN.beside + 0.01)
-      expect(f.y - halfH).toBeGreaterThanOrEqual(-0.01)
+      expect(f.y - halfH).toBeGreaterThanOrEqual(-MARGIN.above - 0.01)
       expect(f.y + halfH).toBeLessThanOrEqual(H + MARGIN.below + 0.01)
       // The spot being followed stays on the screen.
       expect(Math.abs(f.x - x)).toBeLessThanOrEqual(halfW)
       expect(Math.abs(f.y - y)).toBeLessThanOrEqual(halfH)
+    }
+  })
+
+  it.each(screens.slice(0, 5))('leaves room for the display over the top floor on a %i by %i screen', (w, h) => {
+    for (const wide of [true, false]) {
+      const f = frameArena(w, h, 960, 90, wide)
+      expect((60 - f.y) * f.zoom + h / 2).toBeGreaterThan(50) // where the name over somebody's head is on the screen
     }
   })
 

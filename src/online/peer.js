@@ -157,6 +157,16 @@ export async function openRoom(onLink) {
 export async function joinRoom(code, signal) {
   const [Peer, connection] = await Promise.all([loadPeer(), findServers()])
   checkSettings(connection)
+  try {
+    return await tryJoin(Peer, connection, code, signal)
+  } catch (error) {
+    // Once more, straight through the relay: a hiccup should not send people back to the menu.
+    if (error.reason !== 'blocked' || signal?.aborted || connection.iceServers.length < 2) throw error
+    return tryJoin(Peer, { ...connection, iceTransportPolicy: 'relay' }, code, signal)
+  }
+}
+
+async function tryJoin(Peer, connection, code, signal) {
   const peer = new Peer({ debug: 0, config: connection })
   try {
     const conn = await new Promise((resolve, reject) => {

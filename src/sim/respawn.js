@@ -7,7 +7,7 @@ import { createBody } from './movement.js'
 import { randomInt } from './rng.js'
 import { noRounds } from './weapons.js'
 
-const { wait, shield, spawns, streakBonus, bestStreak, setback, mostMinutes } = CONFIG.respawn
+const { wait, shield, welcome, spawns, streakBonus, bestStreak, setback, mostMinutes } = CONFIG.respawn
 
 // Everything about a player that starts afresh with each life.
 export const newLife = (spawn) => ({
@@ -59,8 +59,8 @@ export function bringBack(state, events) {
     if (p.safe > 0) p.safe--
     if (p.alive || !p.respawnAt || state.tick < p.respawnAt) continue
     const spawn = choosePlace(state, getGeometry(state.level))
-    // Keys still held from before do nothing until they are pressed again.
-    Object.assign(p, newLife(spawn), { safe: shield, throwHeld: true, swapHeld: true, interactHeld: true, jumpHeld: true })
+    // Without a knockout, they have only just joined. Keys still held from before do nothing until they are pressed again.
+    Object.assign(p, newLife(spawn), { safe: p.deaths ? shield : welcome, throwHeld: true, swapHeld: true, interactHeld: true, jumpHeld: true })
     events.push({ type: 'respawn', playerId: p.id, x: p.x, y: p.y })
   }
 }

@@ -404,6 +404,27 @@ export function drawEarth(ctx, theme, w, h) {
   grain(ctx, 0, 0, w, h, 1)
 }
 
+// What a following camera sees over the arena: its topmost line carried on upwards, blurred, into the dark.
+export function drawAbove(ctx, theme, arena, w, h) {
+  const strips = 48
+  const line = document.createElement('canvas')
+  line.width = arena.width
+  line.height = 1
+  const c = line.getContext('2d', { willReadFrequently: true })
+  c.drawImage(arena, 0, 0)
+  const { data } = c.getImageData(0, 0, arena.width, 1)
+  const size = Math.floor(arena.width / strips)
+  // The middle value of each strip, so that a star or the frame of a door makes no streak.
+  const middle = (strip, part) => Array.from({ length: size }, (_, i) => data[(strip * size + i) * 4 + part]).sort((x, y) => x - y)[size >> 1]
+  line.width = strips
+  for (let i = 0; i < strips; i++) rect(c, `rgb(${[0, 1, 2].map((part) => middle(i, part))})`, i, 0, 1, 1)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(line, 0, 0, w, h)
+  ctx.globalAlpha = 0.75
+  rect(ctx, gradient(ctx, 0, h, [LOOKS[theme].around.dark, `${LOOKS[theme].around.dark}00`]), 0, 0, w, h)
+  ctx.globalAlpha = 1
+}
+
 export function drawWall(ctx, theme, w, h) {
   const look = LOOKS[theme]
   const { wall, dark, edge } = look.around

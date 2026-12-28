@@ -8,7 +8,7 @@ import { emptyInput } from './input.js'
 import { createItems, updateItems } from './items.js'
 import { fallDamage, moveBody } from './movement.js'
 import { interactWithDoor, updateDoors } from './movers.js'
-import { bringBack, comeBackLater, endRound, newLife, newTally } from './respawn.js'
+import { bringBack, endRound, newLife, newTally } from './respawn.js'
 import { shuffled } from './rng.js'
 import { swapGun } from './weapons.js'
 
@@ -62,11 +62,11 @@ const newPlayer = ({ id, name, color }, spawn) => ({
   delay: 0, // steps behind that this player sees other people's bullets and grenades
 })
 
-// Somebody who joins a round with respawning while it goes on. They come in as if they had been knocked out just now.
+// Somebody who joins a round with respawning while it goes on. They come in with the next step.
 // Always at the end of the list: messages between computers go by its order.
 export function addPlayer(state, player) {
   const added = { ...newPlayer(player, getGeometry(state.level).spawns[0]), alive: false, health: 0 }
-  comeBackLater(state, added)
+  added.respawnAt = state.tick + 1
   state.players.push(added)
   return added
 }

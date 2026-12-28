@@ -54,11 +54,15 @@ export function addBots(players, count, difficulty) {
 // Players carry the number of their colour; the game wants the colour itself.
 export const withColors = (players) => players.map((p) => ({ ...p, color: PLAYER_COLORS[p.color] }))
 
-// The room creator's side.
+// The handle somebody is signed in with, whatever its capitals, or null.
+const cleanHandle = (handle) => (typeof handle === 'string' && /^\w{3,12}$/.test(handle) ? handle.toLowerCase() : null)
+
+// The room creator's side. handle: what they are signed in with, or null.
 // onChange(members, playing): somebody came or went, or a round began or ended.
-export function createHostRoom({ version, name, level, rules, onChange }) {
+export function createHostRoom({ version, name, handle, level, rules, onChange }) {
   const members = [{ id: HOST_ID, name: uniqueName(name, [], 1), color: 0 }]
   const links = new Map()
+  const handles = new Map([[HOST_ID, cleanHandle(handle)]]) // nobody plays against themselves on another device
   let current = cleanRules(rules)
   let levelText = JSON.stringify(level)
   let nextNumber = 2
@@ -78,6 +82,8 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       return null
     }
     if (hello.version !== version) return refuse('version')
+    const theirs = cleanHandle(hello.handle)
+    if (theirs && [...handles.values()].includes(theirs)) return refuse('twice')
     if (members.length >= maxPlayers) return refuse('full')
     const number = nextNumber++
     const id = `p${number}`
@@ -87,6 +93,7 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       color: PLAYER_COLORS.findIndex((_, c) => !members.some((m) => m.color === c)),
     })
     links.set(id, link)
+    handles.set(id, theirs)
     tell(link, { t: 'welcome', id, level: levelText })
     changed()
     return id
@@ -125,6 +132,7 @@ export function createHostRoom({ version, name, level, rules, onChange }) {
       link.onClose = () => {
         if (!id) return
         links.delete(id)
+        handles.delete(id)
         members.splice(members.findIndex((m) => m.id === id), 1)
         transport?.drop(id)
         id = null
@@ -189,8 +197,8 @@ function cleanSoFar(soFar, count) {
 // onRoom(members, playerId, rules, playing), onStart({ transport, players }) once the round can be drawn,
 // onLevel(level): the arena of the next round. May return a promise: until then they are not let into a round that is going on.
 // checkLevel(text, done): calls done with what parseLevel says of the text, now or later.
-// onEnd(reason): 'version' | 'full' | 'level' | 'gone', with the room's version.
-export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLevel = () => {}, checkLevel = (text, done) => done(parseLevel(text)) }) {
+// onEnd(reason): 'version' | 'full' | 'twice' | 'level' | 'gone', with the room's version.
+export function joinHostRoom(link, { version, name, handle = null, onRoom, onStart, onEnd, onLevel = () => {}, checkLevel = (text, done) => done(parseLevel(text)) }) {
   let playerId = null
   let level = null
   let transport = null
@@ -225,7 +233,7 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLe
   }
 
   const handlers = {
-    no: ({ reason, version: theirs }) => end(reason === 'version' || reason === 'full' ? reason : 'gone', theirs),
+    no: ({ reason, version: theirs }) => end(['version', 'full', 'twice'].includes(reason) ? reason : 'gone', theirs),
     welcome(message) {
       if (playerId || typeof message.id !== 'string') return
       playerId = message.id
@@ -279,7 +287,7 @@ export function joinHostRoom(link, { version, name, onRoom, onStart, onEnd, onLe
     onStart(ready)
   }
   link.onClose = () => end('gone')
-  link.send(JSON.stringify({ t: 'hello', version, name }))
+  link.send(JSON.stringify({ t: 'hello', version, name, handle }))
 
   return {
     // How steady the connection has been in this round, or was in the last one.
