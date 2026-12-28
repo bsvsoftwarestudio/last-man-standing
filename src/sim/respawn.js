@@ -1,12 +1,12 @@
 // Coming back after a knockout, for rounds that have it turned on. Such a round has no last one standing: it goes
-// on until somebody ends it, or everybody else has left. Who did best is told by `credit`: every knockout counts, more
+// on until its time is up, somebody ends it, or everybody else has left. Who did best is told by `credit`: every knockout counts, more
 // so for each one since the last time out, and being knocked out costs something.
 import { CONFIG } from '../config.js'
 import { getGeometry } from './collision.js'
 import { createBody } from './movement.js'
 import { randomInt } from './rng.js'
 
-const { wait, shield, spawns, streakBonus, bestStreak, setback } = CONFIG.respawn
+const { wait, shield, spawns, streakBonus, bestStreak, setback, mostMinutes } = CONFIG.respawn
 
 // Everything about a player that starts afresh with each life.
 export const newLife = (spawn) => ({
@@ -66,6 +66,13 @@ export function bringBack(state, events) {
 }
 
 export const comeBackLater = (state, player) => { player.respawnAt = state.tick + wait }
+
+// minutes: the time limit from the settings; 0 for none.
+export const cleanMinutes = (minutes) => (Number.isInteger(minutes) && minutes >= 0 && minutes <= mostMinutes ? minutes : 0)
+
+// Whole seconds still to play, or null when there is no limit.
+export const secondsLeft = ({ endTick, startTick, tick }) =>
+  (endTick ? Math.max(0, Math.ceil((endTick - Math.max(tick, startTick)) / CONFIG.stepsPerSecond)) : null)
 
 export function finish(state, winnerId, events) {
   state.phase = 'over'

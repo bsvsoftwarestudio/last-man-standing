@@ -70,7 +70,7 @@ export function Menu() {
       </div>
       <Version />
       {dialog === 'ranking' && <Ranking onClose={close} />}
-      {dialog === 'settings' && <Dialog title="Settings" onClose={close}><Rules explain /><Blood /><SoundSettings /></Dialog>}
+      {dialog === 'settings' && <Dialog title="Settings" columns onClose={close}><Rules explain /><Blood /><SoundSettings /></Dialog>}
       {dialog === 'controls' && <Dialog title="Controls" onClose={close}><Controls /></Dialog>}
       {dialog === 'install' && way in BY_HAND && (
         <Dialog title="Install the app" onClose={close}>

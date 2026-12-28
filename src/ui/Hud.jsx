@@ -4,6 +4,7 @@ import { view } from '../game/view.js'
 import { backToMenu, playerInfo, setPaused, toggleMute, toggleView } from './actions.js'
 import { SWAP_KEYS } from './Settings.jsx'
 import { getStore, setStore, useStore } from './store.js'
+import { clock } from './time.js'
 
 const GUNS = [
   { gun: 'gun', name: 'Pistol', field: 'ammo' },
@@ -32,7 +33,7 @@ export function Hud() {
   const wide = useStore((s) => s.settings.wide)
   const room = useStore((s) => s.room)
   if (!hud) return null
-  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn } = hud
+  const { health, grenades, alive, playersLeft, countdown, stalled, respawn, kills, deaths, backIn, timeLeft } = hud
   return (
     <div className={`hud ${practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''}`}>
       <div className="hud-left">
@@ -65,6 +66,7 @@ export function Hud() {
         ))}
       </ul>
       <div className="hud-right">
+        {timeLeft !== null && <span className={`left-count time-left ${timeLeft <= 10 ? 'low' : ''}`} role="timer" aria-label="Time left">{clock(timeLeft)}</span>}
         {!practice && (respawn
           ? <span className="left-count" title="Knockouts, and times out"><b>{kills}</b> KO, <b>{deaths}</b> out</span>
           : <span className="left-count"><b>{playersLeft}</b> left</span>)}

@@ -1,9 +1,10 @@
 // A tiny store. Components re-render only when the part they read has changed,
 // so React is not involved in drawing frames.
 import { useSyncExternalStore } from 'react'
+import { cleanMinutes } from '../sim/respawn.js'
 
 const SETTINGS_KEY = 'lms-settings'
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, blood: 'none' }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 0, blood: 'none' }
 
 export function loadSettings() {
   try {
@@ -19,6 +20,7 @@ export function loadSettings() {
     s.wide = saved.wide === true
     if (typeof saved.hazards === 'boolean') s.hazards = saved.hazards
     if (typeof saved.respawn === 'boolean') s.respawn = saved.respawn
+    s.minutes = cleanMinutes(saved.minutes)
     if (['none', 'some', 'lots'].includes(saved.blood)) s.blood = saved.blood
     if (typeof saved.fallDamage === 'boolean') s.fallDamage = saved.fallDamage
     return s

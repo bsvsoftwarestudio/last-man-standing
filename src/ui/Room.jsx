@@ -9,6 +9,7 @@ import { ShareButton } from './ShareButton.jsx'
 import { describeConnection } from './connection.js'
 import { changeArena, changeRules, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
 import { useStore } from './store.js'
+import { minutesText } from './time.js'
 
 const { maxPlayers, minPlayers } = CONFIG.match
 
@@ -75,7 +76,7 @@ export function Room() {
             <>
               <p role="status">Waiting for {members[0].name} to start the round.</p>
               {arena && <p className="quiet arena-shown">{picture && <ArenaPicture id={picture} />}Arena: {arena}</p>}
-              <p className="quiet">Respawn: {rules.respawn ? 'on' : 'off'}. Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
+              <p className="quiet">Respawn: {rules.respawn ? `on, ${minutesText(rules.minutes).toLowerCase()}` : 'off'}. Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
               <Quality />
             </>
           )}
@@ -96,7 +97,7 @@ export function Room() {
         </section>
       </div>
       {settings && (
-        <Dialog title="Settings" onClose={() => setSettings(false)}>
+        <Dialog title="Settings" columns onClose={() => setSettings(false)}>
           {host && <Rules explain onChange={changeRules} />}
           <Blood />
           <SoundSettings />

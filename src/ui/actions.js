@@ -58,12 +58,12 @@ async function start(practice) {
   const level = await loadBuiltIn(getStore().settings.arena)
   if (mine !== latest) return
   resetTuning()
-  const { bots, difficulty, fallDamage, hazards, respawn } = getStore().settings
+  const { bots, difficulty, fallDamage, hazards, respawn, minutes } = getStore().settings
   const you = { id: PLAYER_ID, name: playerName().trim() || 'You', color: 0 }
   const players = withColors(addBots([you], practice ? 0 : bots, difficulty))
   return playRound({
     transport: createLocalTransport({
-      playerId: PLAYER_ID, level, players, fallDamage, hazards, respawn: respawn && !practice, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
+      playerId: PLAYER_ID, level, players, fallDamage, hazards, respawn: respawn && !practice, minutes, countdown: practice ? 0 : undefined, seed: Math.floor(Math.random() * 2 ** 31),
     }),
     players,
     practice,
@@ -121,7 +121,7 @@ export function resume() {
   setPaused(false)
 }
 
-// A round with respawning goes on until somebody ends it.
+// A round with respawning can be ended before its time is up. Without a time limit this is the only end it has.
 export function endRound() {
   game.endRound()
   resume()

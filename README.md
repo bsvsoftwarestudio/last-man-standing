@@ -138,7 +138,7 @@ To remove a cheater or a rude handle, delete their entry in Firestore under `pla
 ## Respawning
 Off at first. Turn it on under Settings, on the menu or in a room. Whoever is knocked out then comes back after 3 seconds, far from the others, with full health, 20 bullets and no other weapons. For 2 seconds nothing can hurt them, unless they shoot first.
 
-The round has no end of its own: it goes on until you choose "End round" in its menu (online, only whoever opened the room can), or until everybody else has left.
+Under "Play for", choose how long the round lasts: 1 to 10 minutes, or "Endless". The time left is shown during the round, and whoever did best when it is up comes first. With or without a limit you can choose "End round" in the menu of the round. In a room, only whoever opened it can do that and set the time. The round also ends when everybody else has left.
 
 Being knocked out costs points, so living long pays:
 - Each knockout scores 100. Each further one without being knocked out in between scores 25 more than the one before, up to 200.

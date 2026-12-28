@@ -52,6 +52,7 @@ h2 { margin: 0; font-size: 1.6rem; }
 .on-off { display: grid; gap: 6px; }
 .on-off legend { width: 120px; }
 .row output { width: 1.5ch; font-weight: 700; }
+.row output.wide { width: 11ch; }
 input[type='text'], select {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
   background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
@@ -141,6 +142,8 @@ tr.you { background: #ffffff17; }
 @keyframes chosen { from { background: var(--accent); } }
 .ammo.selected { outline: 2px solid var(--accent); color: var(--accent); animation: chosen 0.4s; }
 .swap-key { color: var(--quiet); font-size: 0.85rem; }
+.time-left { font-weight: 700; font-variant-numeric: tabular-nums; }
+.time-left.low { background: #a8262b; }
 .ammo.special { color: var(--accent); }
 .ammo.low { color: #a6f08a; font-weight: 700; }
 .spectating { display: flex; align-items: center; gap: 12px; }
@@ -224,4 +227,11 @@ tr.you { background: #ffffff17; }
   .controls { gap: 6px; font-size: 0.9rem; }
   .overlay .panel { width: min(520px, 90vw); }
   th, td { padding: 2px 8px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .overlay .panel.columns { width: min(820px, 96vw); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; align-items: start; }
+  .panel.columns .on-off { gap: 3px; }
+  .panel.columns fieldset.row { flex-wrap: nowrap; }
+  .panel.columns .quiet { font-size: 0.8rem; line-height: 1.25; }
+  .panel.columns > h2, .panel.columns > .buttons { grid-column: 1 / -1; }
 }

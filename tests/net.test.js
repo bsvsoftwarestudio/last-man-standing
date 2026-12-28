@@ -8,6 +8,7 @@ import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 import { emptyInput } from '../src/sim/input.js'
 import { createState, step } from '../src/sim/index.js'
 import { random, randomInt } from '../src/sim/rng.js'
+import { secondsLeft } from '../src/sim/respawn.js'
 import { FLOOR, makeLevel, press } from './helpers.js'
 
 // Two ends of a connection. Time is counted in steps; `deliver` moves it on.
@@ -597,6 +598,20 @@ describe('a round over the internet', () => {
     // The same without the final table, from the events alone
     const counted = seen.host.filter((e) => e.type === 'eliminated').length
     for (const list of seen.guests) expect(Math.abs(list.filter((e) => e.type === 'eliminated').length - counted)).toBeLessThan(3)
+  })
+
+  it.each([['near', HOME], ['far', FAR]])('ends for everybody when the time is up (%s)', (_, conditions) => {
+    const net = createNetwork(conditions)
+    const { room, guests } = openRoom(net, 2)
+    room.setRules({ respawn: true, minutes: 1 })
+    settle(net)
+    const { transport: host } = room.start({ bots: 2, difficulty: 'easy', seed: 4 })
+    play(net, host, guests, 1200)
+    for (const g of guests) expect(Math.abs(secondsLeft(g.transport.state) - secondsLeft(host.state))).toBeLessThan(2)
+    play(net, host, guests, 3600 + 180 - 1200 - 10)
+    expect(host.state.phase).toBe('playing')
+    play(net, host, guests, 120)
+    for (const { state } of [host, ...guests.map((g) => g.transport)]) expect(state).toMatchObject({ phase: 'over', winnerId: host.state.winnerId })
   })
 
   // Every grenade comes from a press of the player's own, however bad the connection.
