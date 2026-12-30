@@ -80,7 +80,7 @@ A grenade or a rocket kills anybody within about a body length of it, and hurts 
 | Neon Sunset | Straight out of the eighties: 17 short lifts, 10 escalators, four pairs of portals and no stairs |
 | Pixel Arcade | Inside an old computer game: seven low storeys, 20 short lifts, 12 escalators and a portal at both ends of every storey |
 
-Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs or drop. Short lifts go up and down.
+Long lifts only go up. Several platforms follow each other, and each one starts again from the bottom. To come down, use the stairs, or step off the side: nobody falls through a lift. Short lifts go up and down.
 
 Portals are glowing doorways in the arena's side walls. Walk into one and you come out of the other one in the same colour. Step out of it before going back. Bullets and grenades do not go through.
 

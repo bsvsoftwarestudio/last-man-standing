@@ -26,7 +26,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 
 - Practice mode (one player, no ending) can change `CONFIG.player` live through `src/game/tuning.js`. The button for it and its sliders are hidden from players by `SHOW_TUNING`; keep the code. That is the only place allowed to alter config; it resets before every real round.
 
-- Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
+- Down means crawl on floors and lifts, and drop through on stairs and escalators. Nobody ever falls through a lift. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
 - Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
 
 - Items (health, grenades and every gun) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.

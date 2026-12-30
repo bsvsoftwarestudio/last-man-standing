@@ -287,7 +287,7 @@ function travel(bot, state, me, geom, graph, input) {
 
   if (!me.grounded) {
     if (!link) return
-    // Hold down in the air to fall past slopes and lifts that are not the destination.
+    // Hold down in the air to fall past slopes that are not the destination. A lift in between catches them all the same.
     input.down = next.kind === 'floor' && (link.down || link.type === 'walk' || link.type === 'alight')
     const way = steer(me, link.type === 'portal' ? link.x : link.toX)
     input.left = way < 0

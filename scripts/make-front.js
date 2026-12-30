@@ -36,16 +36,21 @@ async function draw() {
     ctx.drawImage(small, 0, 0)
     ctx.restore()
   }
-  ctx.save()
-  ctx.translate(120, FLOOR)
-  ctx.scale(2.6, 2.6)
-  look.floor(ctx, { x: 0, y: 0, w: 512, h: 22 })
-  ctx.restore()
+  const ledge = (x, y, size, w) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(size, size)
+    look.floor(ctx, { x: 0, y: 0, w, h: 22 })
+    ctx.restore()
+  }
+  // Nobody may hide the face of somebody else: one on a ledge, one in the air, and one lying down behind the two in front.
+  ledge(120, FLOOR, 2.6, 512)
+  ledge(208, 352, 1.5, 158)
+  soldier({ x: 338, y: 352, size: 6, left: true, back: true, gun: 'bazooka', color: '#4fd67a' })
   soldier({ x: 1262, y: 372, size: 5.8, back: true, turn: -0.12, stance: 'jump', gun: 'stab', color: '#ffd23f' })
-  soldier({ x: 368, size: 8.2, left: true, back: true, gun: 'bazooka', color: '#4fd67a' })
-  soldier({ x: 1146, size: 8.4, back: true, gun: 'sniper', color: '#c77dff' })
+  soldier({ x: 1137, size: 8, back: true, stance: 'prone', ahead: 6, gun: 'sniper', color: '#c77dff' })
   soldier({ x: 560, size: 10.6, left: true, stance: 'run0_8', gun: 'machineGun', color: '#4da3ff' })
-  soldier({ x: 896, size: 11.4, stance: 'run0_7', gun: 'shotgun', color: '#ff5d5d' })
+  soldier({ x: 860, size: 11.4, stance: 'run0_7', gun: 'shotgun', color: '#ff5d5d' })
   return { scene: scene.toDataURL('image/webp', 0.8), team: team.toDataURL('image/webp', 0.86) }
 }
 

@@ -83,7 +83,8 @@ export function createCharacterTexture(scene, key, color) {
 
 // One soldier with a weapon, for pictures outside the arena. The origin is between the feet; they face right.
 // stance: the name of a frame, 'prone', or a pose of its own, such as { feet, bob, lean, limp }.
-export function drawSoldier(ctx, { stance = 'idle0_0', gun, color }) {
+// ahead: how much further forward they hold the weapon than in the game, to keep it clear of the face.
+export function drawSoldier(ctx, { stance = 'idle0_0', gun, color, ahead = 0 }) {
   const look = outfit(color)
   const prone = stance === 'prone'
   const pose = prone ? null : stance.feet ? stance : Object.fromEntries(POSES)[stance]
@@ -92,7 +93,7 @@ export function drawSoldier(ctx, { stance = 'idle0_0', gun, color }) {
   if (!gun) return
   ctx.save()
   if (!prone) ctx.translate(0, pose.bob)
-  drawArms(ctx, { gun, prone }, look)
+  drawArms(ctx, { gun, prone, ahead }, look)
   ctx.restore()
 }
 
@@ -355,9 +356,9 @@ const HOLDS = { // where the hands go, measured from the middle of the weapon
   shotgun: { at: 12, near: [-2.6, 2.6], far: [14, 2.2] },
 }
 
-function drawArms(ctx, { gun, prone }, { uniform, far, color }) {
+function drawArms(ctx, { gun, prone, ahead = 0 }, { uniform, far, color }) {
   const hold = HOLDS[gun]
-  const [gx, gy] = prone ? [hold.at + 4, PRONE_GUN_Y] : [hold.at, GUN_Y]
+  const [gx, gy] = prone ? [hold.at + 4 + ahead, PRONE_GUN_Y] : [hold.at + ahead, GUN_Y]
   const hand = ([x, y]) => [gx + x, gy + y]
   const shoulder = prone ? [6, -9.4] : [1, -33.6]
   const reach = (to, side) => bend(shoulder, to, 9.5, 9.5, side)

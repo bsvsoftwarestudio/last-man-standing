@@ -101,12 +101,13 @@ function findFooting(body, geom, solids, down, tick) {
       const y = liftY(l, tick)
       if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && y >= body.y - P.stepUp && (!best || y < best.y - EPS)) offer(y, SUPPORT.LIFT, body.supportIndex)
     }
-    return best
+    if (best) return best // otherwise they are leaving what they were on, perhaps for a lift
+  } else {
+    geom.slopes.forEach((s, i) => {
+      const y = slopeY(s, body.x)
+      if (y !== null && y >= body.y - P.slopeCatch) offer(y, SUPPORT.SLOPE, i)
+    })
   }
-  geom.slopes.forEach((s, i) => {
-    const y = slopeY(s, body.x)
-    if (y !== null && y >= body.y - P.slopeCatch) offer(y, SUPPORT.SLOPE, i)
-  })
   geom.lifts.forEach((l, i) => {
     const y = liftY(l, tick)
     if (body.x + HALF > l.x && body.x - HALF < l.x + l.w && y >= body.y - P.stepUp) offer(y, SUPPORT.LIFT, i)
@@ -133,23 +134,23 @@ function fall(body, geom, solids, down, tick, before) {
       landing = { y: s.y, support: SUPPORT.SOLID, index: i }
     }
   })
-  // Slopes and lifts only catch feet that cross them from above.
+  // Slopes and lifts only catch feet that cross them from above. Down falls past slopes, but never through a lift.
+  const offer = (was, now, support, index) => {
+    if (before.y > was + EPS || body.y < now || (landing && now >= landing.y)) return
+    if (bodyIsClear(solids, body.x, now, height)) landing = { y: now, support, index }
+  }
   if (!down) {
-    const offer = (was, now, support, index) => {
-      if (before.y > was + EPS || body.y < now || (landing && now >= landing.y)) return
-      if (bodyIsClear(solids, body.x, now, height)) landing = { y: now, support, index }
-    }
     geom.slopes.forEach((s, i) => {
       const now = slopeY(s, body.x)
       if (now !== null) offer(slopeY(s, before.x) ?? now, now, SUPPORT.SLOPE, i)
     })
-    geom.lifts.forEach((l, i) => {
-      if (body.x + HALF > l.x && body.x - HALF < l.x + l.w) {
-        const now = liftY(l, tick)
-        offer(now - liftMove(l, tick), now, SUPPORT.LIFT, i)
-      }
-    })
   }
+  geom.lifts.forEach((l, i) => {
+    if (body.x + HALF > l.x && body.x - HALF < l.x + l.w) {
+      const now = liftY(l, tick)
+      offer(now - liftMove(l, tick), now, SUPPORT.LIFT, i)
+    }
+  })
   if (landing && bodyIsClear(solids, body.x, landing.y, height)) {
     stand(body, landing.y, landing.support, landing.index)
     return true

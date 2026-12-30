@@ -142,7 +142,7 @@ details[open]::details-content { display: grid; gap: 12px; }
   .home:not(:has(.error-box)) h1 { margin-bottom: 1.2vh; }
 }
 @media (min-width: 1100px) and (min-height: 700px) {
-  .ways { max-width: 520px; gap: 14px; }
+  .ways { max-width: min(520px, 38vw); gap: 14px; }
   .play { min-height: 84px; font-size: 2rem; }
   .play small { font-size: 1rem; }
   .ways .buttons > button { min-height: 54px; font-size: 1.05rem; }
@@ -152,8 +152,9 @@ details[open]::details-content { display: grid; gap: 12px; }
 @media (max-height: 460px) and (min-aspect-ratio: 1/1) {
   .home { gap: 7px 0; grid-template-rows: 14px minmax(0, 1fr) auto auto minmax(0, 1fr) auto; }
   .home .top { align-items: flex-start; }
+  .team { width: min(60vw, 145vh, 101vw - max(var(--edge-l), 4vw) - 306px); } /* beside the buttons */
   .home h1 { font-size: min(6.6vw, 14vh); }
-  .ways { gap: 7px; max-width: 400px; }
+  .ways { gap: 7px; max-width: clamp(300px, 40vw, 400px); }
   .play { min-height: 54px; padding-block: 6px; font-size: 1.3rem; }
   .play small { font-size: 0.8rem; }
   .ways .buttons { gap: 7px; }

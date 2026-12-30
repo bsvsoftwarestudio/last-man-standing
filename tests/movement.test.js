@@ -163,3 +163,43 @@ describe('stairs and escalators', () => {
     expect(s.players[0].y).toBe(FLOOR - 180)
   })
 })
+
+describe('lifts with down held', () => {
+  const alone = { type: 'lift', x: 400, w: 100, y: 400, travel: 390, speed: 1, pause: 90, direction: 'up', cars: 1 }
+  const chain = { type: 'lift', x: 400, w: 100, y: 300, travel: 700, speed: 1, pause: 90, direction: 'up', cars: 4 }
+
+  it('catch whoever falls on them, who then lies down on them', () => {
+    for (const lift of [alone, chain]) {
+      const s = makeState([450, 1800], [lift])
+      Object.assign(s.players[0], { y: 250, vy: 0, grounded: false, support: SUPPORT.NONE })
+      let steps = 0
+      while (!s.players[0].grounded && steps++ < 200) run(s, 1, { a: press('down') })
+      expect(s.players[0].support).toBe(SUPPORT.LIFT)
+      expect(s.players[0].y).toBeLessThan(FLOOR - 200)
+      const { supportIndex } = s.players[0]
+      run(s, 60, { a: press('down') })
+      expect(s.players[0]).toMatchObject({ support: SUPPORT.LIFT, supportIndex, prone: true })
+    }
+  })
+
+  it('catch whoever drops off the stairs above them', () => {
+    const s = makeState([250, 1800], [
+      { type: 'stairs', x: 380, y: 420, w: 160, h: 120, direction: 'right' },
+      { ...alone, y: FLOOR - 200, travel: 100 },
+    ])
+    Object.assign(s.players[0], { x: 450, y: 300, vy: 0, grounded: false, support: SUPPORT.NONE })
+    run(s, 40)
+    expect(s.players[0].support).toBe(SUPPORT.SLOPE)
+    run(s, 120, { a: press('down') })
+    expect(s.players[0].support).toBe(SUPPORT.LIFT)
+  })
+
+  it('take whoever crawls onto them from a floor', () => {
+    const floor = { type: 'platform', x: 200, y: 600, w: 200, h: 20 }
+    const s = makeState([250, 1800], [floor, { ...alone, y: 598, travel: 100 }])
+    Object.assign(s.players[0], { x: 340, y: 600 })
+    let seen = false
+    run(s, 600, { a: press('right', 'down') }, (now) => { seen ||= now.players[0].support === SUPPORT.LIFT })
+    expect(seen).toBe(true)
+  })
+})
