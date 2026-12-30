@@ -26,7 +26,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 
 - Practice mode (one player, no ending) can change `CONFIG.player` live through `src/game/tuning.js`. The button for it and its sliders are hidden from players by `SHOW_TUNING`; keep the code. That is the only place allowed to alter config; it resets before every real round.
 
-- Down means crawl on floors and lifts, and drop through on stairs and escalators. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
+- Down means crawl on floors and lifts, and drop through on stairs and escalators. Nobody ever falls through a lift. `chooseStance` in `src/sim/movement.js` decides; lying down changes the height bullets, doors and ceilings see (`bodyHeight`), never the walking width.
 - Hits are to the `legs` or `body`. Leg wounds count extra in `mobility`, which sets speed and jump height; nobody ever moves worse than at `CONFIG.health.crippled`.
 
 - Items (health, grenades and every gun) appear at the level's `ammo` points; what a knocked out player leaves behind (`dropItems`) lies anywhere and has `point: -1`. Use a pickup's `x`, `y` and `amount`. `src/sim/items.js` places them at random, with the timings in `CONFIG.items`.
@@ -49,6 +49,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - The front page (`src/ui/Home.jsx`): "Play now" is the main way to play, online; "Play offline" stays small. `playNow` in `online.js` joins an open public game, or else opens a public room and starts it at once (`openOwn`); `prepareQuick` gets an arena ready before that. A name comes first: put anything that starts playing inside `withName` (`src/ui/ranking.js`), which asks for one (`AskName` in `PlayerName.jsx`) and then goes on. It can only be put off when names cannot be reached.
 - Players read "player name", never "handle"; the code still says handle. They read "front page", since "Menu" is the one during a round.
 - `src/ui/menu.css` styles the pages and pop-ups, `styles.css` the round. Every pop-up is a `Dialog`: a title with a cross, a `.body` that scrolls, and buttons (`action`) that always stay in view. Check changes at 568x320, 390x844, a tablet both ways, and a computer.
+- Safari lays out differently from Chrome: a picture with a height in % inside a grid row can become as tall as the page. Put it in a frame, as `.team` does. Playwright's WebKit, installed outside the project, shows this on Windows.
 - To change a starting value in `DEFAULT_SETTINGS` for those who have played before as well, add it to `RENEWED` and raise `EDITION` (`store.js`).
 
 - Players can change the controls, on their own device only (`keys`, `letters`, `layout` in the settings; `null` means the usual ones). `src/game/keys.js`: which key or mouse button does what; ask `actionOf`, and show keys with `keyNames`, never fixed text. `src/game/layout.js`: places and sizes of the on-screen controls, used by both `TouchControls.jsx` and `ButtonEditor.jsx`. A new action or button needs a place in both files.

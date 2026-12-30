@@ -87,13 +87,14 @@ const besideLift = (f, l) => f.y >= l.y - P.stepUp && f.y <= l.y + l.travel + P.
   f.x1 >= l.x - JOIN_GAP && f.x0 <= l.x + l.w + JOIN_GAP
 
 // A one-way lift only leads onwards. So it is one place to stand for every floor it passes, each
-// lasting from just before that floor to just before the next: from `top` to `bottom`.
+// lasting until it is too late to step off there: from `top` to `bottom`. Somebody badly hurt needs all of the
+// way to the next floor to get to the right side of the lift.
 function partsOf(l, floors) {
   const levels = []
   for (const y of floors.filter((f) => besideLift(f, l)).map((f) => f.y).sort((a, b) => b - a)) {
     if (!levels.length || Math.abs(levels[levels.length - 1] - y) > 40) levels.push(y)
   }
-  const starts = levels.map((y) => y + P.stepUp)
+  const starts = levels.map((y, k) => Math.max(y + P.stepUp, k ? levels[k - 1] - LEAVE_ABOVE : 0))
   return levels.map((y, k) => ({ y, part: k, top: starts[k + 1] ?? 0, bottom: k ? starts[k] : CONFIG.world.height }))
 }
 

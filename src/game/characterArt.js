@@ -82,17 +82,18 @@ export function createCharacterTexture(scene, key, color) {
 }
 
 // One soldier with a weapon, for pictures outside the arena. The origin is between the feet; they face right.
-// stance: the name of a frame, or 'prone'.
-export function drawSoldier(ctx, { stance = 'idle0_0', gun, color }) {
+// stance: the name of a frame, 'prone', or a pose of its own, such as { feet, bob, lean, limp }.
+// ahead: how much further forward they hold the weapon than in the game, to keep it clear of the face.
+export function drawSoldier(ctx, { stance = 'idle0_0', gun, color, ahead = 0 }) {
   const look = outfit(color)
   const prone = stance === 'prone'
-  const pose = prone ? null : Object.fromEntries(POSES)[stance]
+  const pose = prone ? null : stance.feet ? stance : Object.fromEntries(POSES)[stance]
   if (prone) drawCrawl(ctx, 0.3, look)
   else drawPose(ctx, pose, look)
   if (!gun) return
   ctx.save()
   if (!prone) ctx.translate(0, pose.bob)
-  drawArms(ctx, { gun, prone }, look)
+  drawArms(ctx, { gun, prone, ahead }, look)
   ctx.restore()
 }
 
@@ -142,12 +143,12 @@ function bend(a, b, first, second, side) {
   return [a[0] + ux * along + uy * out, a[1] + uy * along - ux * out]
 }
 
-function drawBoot(ctx, x, y, pitch, dark) {
+// Turns around the ankle, so that it always stays on the leg.
+function drawBoot(ctx, ankle, pitch, dark) {
   ctx.save()
-  // Turns over the toe as the heel comes up.
-  ctx.translate(x + 4, y)
+  ctx.translate(...ankle)
   ctx.rotate(pitch)
-  ctx.translate(-4, 0)
+  ctx.translate(0.2, 5)
   ctx.fillStyle = gradient(ctx, -6, 0, dark ? ['#1d1b17', '#0f0e0c'] : ['#4a4133', '#221d17'])
   ctx.strokeStyle = '#0a0a08'
   ctx.lineWidth = 0.8
@@ -169,7 +170,9 @@ function drawBoot(ctx, x, y, pitch, dark) {
 }
 
 function drawLeg(ctx, foot, hip, tone, near, limp) {
-  const ankle = [foot.x - 0.2 - Math.sin(foot.pitch) * 3, foot.y - 5 - Math.sin(Math.max(0, foot.pitch)) * 3.4]
+  // The heel comes up over the toe, which stays where it is.
+  const [sin, cos] = [Math.sin(foot.pitch), Math.cos(foot.pitch)]
+  const ankle = [foot.x + 6.8 - cos * 7 + sin * 5, foot.y - cos * 5 - sin * 7]
   // A foot out of reach is brought closer rather than the leg stretched.
   const far = Math.hypot(ankle[0] - hip[0], ankle[1] - hip[1])
   const most = THIGH + SHIN - 0.3
@@ -178,7 +181,10 @@ function drawLeg(ctx, foot, hip, tone, near, limp) {
     ankle[1] = hip[1] + ((ankle[1] - hip[1]) * most) / far
   }
   const knee = bend(hip, ankle, THIGH, SHIN, 1)
-  drawBoot(ctx, ankle[0] + 0.2, ankle[1] + 5, foot.pitch, !near)
+  // In the air a foot hangs from the shin, with the toes a little down.
+  const shin = Math.atan2(knee[0] - ankle[0], ankle[1] - knee[1])
+  const lifted = Math.min(1, -foot.y / 3)
+  drawBoot(ctx, ankle, foot.pitch + (shin + 0.12 - foot.pitch) * lifted, !near)
   limb(ctx, tone, [knee, ankle], [5.6, 4.4])
   limb(ctx, tone, [hip, knee], [7.4, 5.7])
   // Creases, a cargo pocket and a knee pad
@@ -350,14 +356,15 @@ const HOLDS = { // where the hands go, measured from the middle of the weapon
   shotgun: { at: 12, near: [-2.6, 2.6], far: [14, 2.2] },
 }
 
-function drawArms(ctx, { gun, prone }, { uniform, far, color }) {
+function drawArms(ctx, { gun, prone, ahead = 0 }, { uniform, far, color }) {
   const hold = HOLDS[gun]
-  const [gx, gy] = prone ? [hold.at + 4, PRONE_GUN_Y] : [hold.at, GUN_Y]
+  const [gx, gy] = prone ? [hold.at + 4 + ahead, PRONE_GUN_Y] : [hold.at + ahead, GUN_Y]
   const hand = ([x, y]) => [gx + x, gy + y]
-  const shoulder = prone ? [6, -9.4] : [1, -33.6]
-  const reach = (to, side) => bend(shoulder, to, 9.5, 9.5, side)
+  const shoulder = prone ? [4.4, -7.6] : [1, -33.6]
+  // Lying down, they lean on their elbows: down from the shoulder, and up again to the weapon.
+  const reach = (to) => (prone ? [(shoulder[0] + to[0]) / 2 + 0.4, -3.2] : bend(shoulder, to, 9.5, 9.5, -1))
   const farHand = hand(hold.far)
-  limb(ctx, far, [shoulder, reach(farHand, prone ? 0.2 : -1), farHand], [5, 4.4, 3.4])
+  limb(ctx, far, [shoulder, reach(farHand), farHand], [5, 4.4, 3.4])
   ctx.save()
   if (prone) { // the magazine stops at the ground
     ctx.beginPath()
@@ -369,7 +376,7 @@ function drawArms(ctx, { gun, prone }, { uniform, far, color }) {
   ctx.restore()
   drawHand(ctx, ...farHand)
   const nearHand = hand(hold.near)
-  const elbow = reach(nearHand, prone ? 0.2 : -1)
+  const elbow = reach(nearHand)
   limb(ctx, shade(uniform, 0.05), [shoulder, elbow, nearHand], [6, 5, 3.6])
   // Shoulder patch, elbow pad and glove
   const patch = [shoulder[0] + (elbow[0] - shoulder[0]) * 0.32, shoulder[1] + (elbow[1] - shoulder[1]) * 0.32]

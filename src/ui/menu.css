@@ -104,14 +104,16 @@ details[open]::details-content { display: grid; gap: 12px; }
   text-shadow: 0 0.05em 0 #1a0b2e, 0 0.1em 0.12em #000c, 0 0 0.6em #ff4faea0;
 }
 .home h1 span { display: block; }
-.team { grid-row: 3; width: 112%; height: 100%; margin-left: -6%; min-height: 0; object-fit: contain; object-position: 50% 100%; pointer-events: none; -webkit-user-select: none; user-select: none; }
+/* The picture lies in a frame that takes the room left over. Without it, Safari makes the picture as tall as the page. */
+.team { grid-row: 3; margin: 0 -14px; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.team img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
 .ways { grid-row: 4; display: grid; gap: 10px; width: 100%; max-width: 460px; justify-self: center; }
 .play { min-height: 64px; padding: 10px 22px; border-radius: 14px; font-size: 1.5rem; font-weight: 900; box-shadow: 0 4px 0 #8a4a08, 0 8px 26px #ff8a3c66; text-shadow: none; }
 .play span { display: grid; text-align: left; line-height: 1.15; }
 .play small { font-size: 0.85rem; font-weight: 600; opacity: 0.85; }
 .play .icon { width: 1.5em; height: 1.5em; }
 .ways .buttons > button { flex: 1 1 0; padding-inline: 8px; white-space: nowrap; background: #22305ae6; }
-.ways nav.buttons > button { flex-direction: column; gap: 3px; font-size: 0.85rem; background: #141b38b3; border-color: #ffffff2e; }
+.ways nav.buttons > button { flex-direction: column; gap: 3px; font-size: 0.85rem; background: #141b38e6; border-color: #ffffff3d; }
 .home footer { grid-row: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; font-size: 0.88rem; color: #d5dcef; }
 .version { font-size: 0.78rem; color: #d5dcef; opacity: 0.75; }
 .player { padding: 3px 14px 3px 4px; min-height: 48px; border-radius: 26px; background: #141b38cc; border-color: #ffffff2e; }
@@ -122,6 +124,13 @@ details[open]::details-content { display: grid; gap: 12px; }
 .error-box p { flex: 1; }
 .error-box .round { background: none; border: 0; }
 
+@media (max-width: 359px) {
+  .play { padding-inline: 12px; }
+  .play small { font-size: 0.78rem; }
+  .ways .buttons { gap: 8px; }
+  .ways .buttons > button { font-size: 0.85rem; padding-inline: 2px; gap: 5px; }
+  .ways nav.buttons > button { font-size: 0.76rem; }
+}
 @media (min-aspect-ratio: 1/1) {
   .home { grid-template-columns: minmax(300px, 44%) minmax(0, 1fr); grid-template-rows: auto minmax(8px, 1fr) auto auto minmax(8px, 1fr) auto; column-gap: 0; padding-left: max(var(--edge-l), 4vw); }
   .home::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #0b0a24d0, #0b0a2480 38%, transparent 62%); }
@@ -129,11 +138,11 @@ details[open]::details-content { display: grid; gap: 12px; }
   .home h1 { grid-area: 3 / 1; text-align: left; font-size: clamp(1.9rem, min(6.4vw, 13vh), 6.6rem); }
   .ways { grid-area: 4 / 1; justify-self: start; }
   .home footer { grid-area: 6 / 1 / 7 / 3; justify-content: flex-start; margin-left: -10px; }
-  .team { position: fixed; right: -1vw; bottom: 0; width: min(60vw, 142vh); height: auto; margin: 0; }
+  .team { position: fixed; right: -1vw; bottom: 0; width: min(60vw, 145vh); aspect-ratio: 157 / 90; margin: 0; }
   .home:not(:has(.error-box)) h1 { margin-bottom: 1.2vh; }
 }
 @media (min-width: 1100px) and (min-height: 700px) {
-  .ways { max-width: 520px; gap: 14px; }
+  .ways { max-width: min(520px, 38vw); gap: 14px; }
   .play { min-height: 84px; font-size: 2rem; }
   .play small { font-size: 1rem; }
   .ways .buttons > button { min-height: 54px; font-size: 1.05rem; }
@@ -143,8 +152,9 @@ details[open]::details-content { display: grid; gap: 12px; }
 @media (max-height: 460px) and (min-aspect-ratio: 1/1) {
   .home { gap: 7px 0; grid-template-rows: 14px minmax(0, 1fr) auto auto minmax(0, 1fr) auto; }
   .home .top { align-items: flex-start; }
+  .team { width: min(60vw, 145vh, 101vw - max(var(--edge-l), 4vw) - 306px); } /* beside the buttons */
   .home h1 { font-size: min(6.6vw, 14vh); }
-  .ways { gap: 7px; max-width: 400px; }
+  .ways { gap: 7px; max-width: clamp(300px, 40vw, 400px); }
   .play { min-height: 54px; padding-block: 6px; font-size: 1.3rem; }
   .play small { font-size: 0.8rem; }
   .ways .buttons { gap: 7px; }

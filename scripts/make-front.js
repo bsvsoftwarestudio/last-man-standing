@@ -17,12 +17,12 @@ async function draw() {
   back.scale(1.32, 1.32)
   look.backdrop(back, getGeometry(loadBuiltInLevel('retro')))
 
-  const team = canvas(1500, 900)
+  const team = canvas(1570, 900)
   const ctx = team.getContext('2d')
   const FLOOR = 790
   // x and y: where they stand; size: times as large as in the game; back: not as brightly lit.
   const soldier = ({ x, y = FLOOR, size, left, back, turn = 0, ...who }) => {
-    const small = canvas(1500, 900)
+    const small = canvas(1570, 900)
     const c = small.getContext('2d')
     c.translate(x, y)
     c.scale(left ? -size : size, size)
@@ -36,16 +36,21 @@ async function draw() {
     ctx.drawImage(small, 0, 0)
     ctx.restore()
   }
-  ctx.save()
-  ctx.translate(120, FLOOR)
-  ctx.scale(2.6, 2.6)
-  look.floor(ctx, { x: 0, y: 0, w: 490, h: 22 })
-  ctx.restore()
-  soldier({ x: 1130, y: 372, size: 5.8, back: true, turn: -0.12, stance: 'jump', gun: 'stab', color: '#ffd23f' })
-  soldier({ x: 395, size: 8.2, left: true, back: true, gun: 'bazooka', color: '#4fd67a' })
-  soldier({ x: 1050, size: 8.4, back: true, gun: 'sniper', color: '#c77dff' })
-  soldier({ x: 565, size: 10.4, left: true, stance: 'run0_1', gun: 'machineGun', color: '#4da3ff' })
-  soldier({ x: 790, size: 11.6, stance: 'run0_7', gun: 'shotgun', color: '#ff5d5d' })
+  const ledge = (x, y, size, w) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(size, size)
+    look.floor(ctx, { x: 0, y: 0, w, h: 22 })
+    ctx.restore()
+  }
+  // Nobody may hide the face of somebody else: one on a ledge, one in the air, and one lying down behind the two in front.
+  ledge(120, FLOOR, 2.6, 512)
+  ledge(208, 352, 1.5, 158)
+  soldier({ x: 338, y: 352, size: 6, left: true, back: true, gun: 'bazooka', color: '#4fd67a' })
+  soldier({ x: 1262, y: 372, size: 5.8, back: true, turn: -0.12, stance: 'jump', gun: 'stab', color: '#ffd23f' })
+  soldier({ x: 1137, size: 8, back: true, stance: 'prone', ahead: 6, gun: 'sniper', color: '#c77dff' })
+  soldier({ x: 560, size: 10.6, left: true, stance: 'run0_8', gun: 'machineGun', color: '#4da3ff' })
+  soldier({ x: 860, size: 11.4, stance: 'run0_7', gun: 'shotgun', color: '#ff5d5d' })
   return { scene: scene.toDataURL('image/webp', 0.8), team: team.toDataURL('image/webp', 0.86) }
 }
 
