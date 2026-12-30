@@ -72,7 +72,7 @@ export function Home() {
   })
   return (
     <main className="home">
-      <img className="team" src="/front/team.webp" alt="" width="1500" height="900" draggable="false" />
+      <div className="team"><img src="/front/team.webp" alt="" draggable="false" /></div>
       <div className="top"><Version /><Player onOpen={() => setDialog('account')} /></div>
       <h1>Last Man <span>Standing</span></h1>
       <div className="ways">

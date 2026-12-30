@@ -82,11 +82,11 @@ export function createCharacterTexture(scene, key, color) {
 }
 
 // One soldier with a weapon, for pictures outside the arena. The origin is between the feet; they face right.
-// stance: the name of a frame, or 'prone'.
+// stance: the name of a frame, 'prone', or a pose of its own, such as { feet, bob, lean, limp }.
 export function drawSoldier(ctx, { stance = 'idle0_0', gun, color }) {
   const look = outfit(color)
   const prone = stance === 'prone'
-  const pose = prone ? null : Object.fromEntries(POSES)[stance]
+  const pose = prone ? null : stance.feet ? stance : Object.fromEntries(POSES)[stance]
   if (prone) drawCrawl(ctx, 0.3, look)
   else drawPose(ctx, pose, look)
   if (!gun) return
@@ -142,12 +142,12 @@ function bend(a, b, first, second, side) {
   return [a[0] + ux * along + uy * out, a[1] + uy * along - ux * out]
 }
 
-function drawBoot(ctx, x, y, pitch, dark) {
+// Turns around the ankle, so that it always stays on the leg.
+function drawBoot(ctx, ankle, pitch, dark) {
   ctx.save()
-  // Turns over the toe as the heel comes up.
-  ctx.translate(x + 4, y)
+  ctx.translate(...ankle)
   ctx.rotate(pitch)
-  ctx.translate(-4, 0)
+  ctx.translate(0.2, 5)
   ctx.fillStyle = gradient(ctx, -6, 0, dark ? ['#1d1b17', '#0f0e0c'] : ['#4a4133', '#221d17'])
   ctx.strokeStyle = '#0a0a08'
   ctx.lineWidth = 0.8
@@ -169,7 +169,9 @@ function drawBoot(ctx, x, y, pitch, dark) {
 }
 
 function drawLeg(ctx, foot, hip, tone, near, limp) {
-  const ankle = [foot.x - 0.2 - Math.sin(foot.pitch) * 3, foot.y - 5 - Math.sin(Math.max(0, foot.pitch)) * 3.4]
+  // The heel comes up over the toe, which stays where it is.
+  const [sin, cos] = [Math.sin(foot.pitch), Math.cos(foot.pitch)]
+  const ankle = [foot.x + 6.8 - cos * 7 + sin * 5, foot.y - cos * 5 - sin * 7]
   // A foot out of reach is brought closer rather than the leg stretched.
   const far = Math.hypot(ankle[0] - hip[0], ankle[1] - hip[1])
   const most = THIGH + SHIN - 0.3
@@ -178,7 +180,10 @@ function drawLeg(ctx, foot, hip, tone, near, limp) {
     ankle[1] = hip[1] + ((ankle[1] - hip[1]) * most) / far
   }
   const knee = bend(hip, ankle, THIGH, SHIN, 1)
-  drawBoot(ctx, ankle[0] + 0.2, ankle[1] + 5, foot.pitch, !near)
+  // In the air a foot hangs from the shin, with the toes a little down.
+  const shin = Math.atan2(knee[0] - ankle[0], ankle[1] - knee[1])
+  const lifted = Math.min(1, -foot.y / 3)
+  drawBoot(ctx, ankle, foot.pitch + (shin + 0.12 - foot.pitch) * lifted, !near)
   limb(ctx, tone, [knee, ankle], [5.6, 4.4])
   limb(ctx, tone, [hip, knee], [7.4, 5.7])
   // Creases, a cargo pocket and a knee pad
