@@ -19,6 +19,9 @@ export function roundPoints({ players, you, beaten, kills, shots, hits, credit =
   return Math.round((outlasted + knockouts) * (1 + hitting * accuracy))
 }
 
+// Whether this player won: the last one standing or, with respawning, whoever did best. Nobody wins a round alone.
+export const hasWon = ({ phase, winnerId, players }, you) => phase === 'over' && winnerId === you && players.length > 1
+
 // The most anybody can get in one round. firestore.rules has the same number.
 export const MOST_POINTS = Math.round((CONFIG.match.maxPlayers - 1) * worth.person * (1 + knockout) * (1 + accuracy))
 

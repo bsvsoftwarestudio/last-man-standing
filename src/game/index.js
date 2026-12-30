@@ -5,6 +5,7 @@ import { whileHidden } from '../online/awake.js'
 import { ArenaScene } from './ArenaScene.js'
 import { createKeyboard } from './keyboard.js'
 import { getGeometry } from '../sim/collision.js'
+import { hasWon } from '../score/points.js'
 import { doorInReach } from '../sim/movers.js'
 import { secondsLeft } from '../sim/respawn.js'
 import { ROUNDS, weapon, weaponsOf } from '../sim/weapons.js'
@@ -90,14 +91,15 @@ export function startRound(transport, { online, blood, onHud, onFeed, onEnter, o
   let overFor = 0
   let beaten = null // who was out before this player, once this player is
   count = () => {
-    const { players, winnerId, phase, respawn } = transport.state
+    const { players, phase, respawn } = transport.state
     const over = phase === 'over'
     if (!over && !beaten && !respawn) return // left while still in it
     const me = players.find((p) => p.id === transport.playerId)
     count = null
-    if (respawn && !me.shots && !me.kills) return // only looked in
+    const won = hasWon(transport.state, me.id)
+    if (respawn && !won && !me.shots && !me.kills) return // only looked in
     onCounted({
-      won: over && !respawn && winnerId === me.id, // nobody is the last one standing when everybody comes back
+      won,
       beaten: over ? players.filter((p) => p.place > me.place).map((p) => p.id) : beaten,
       kills: me.kills, shots: me.shots, hits: me.hits, credit: respawn ? me.credit : null,
     })

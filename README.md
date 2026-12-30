@@ -183,7 +183,7 @@ Being knocked out costs points, so living long pays:
 
 So 4 knockouts in one life score 550. The same 4, with 3 times out in between, score 250.
 
-These rounds count for the global ranking too, for what you did in them: the score (never below 0), times half of what the average opponent is worth, with the same bonus for accuracy. There are no points for outlasting others, and no wins. You may leave at any time and keep your points. A long round counts there as several.
+These rounds count for the global ranking too, for what you did in them: the score (never below 0), times half of what the average opponent is worth, with the same bonus for accuracy. There are no points for outlasting others. Whoever comes first when the round ends gets a win; a shared first place or a round alone gives none. You may leave at any time and keep your points, but then you cannot win. A long round counts there as several.
 
 ## Fall damage and arena hazards
 Both are on at first. Turn them off before playing offline, or in a room under "More rules". In a room, whoever opened it decides for everybody.

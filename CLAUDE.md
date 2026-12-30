@@ -78,7 +78,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - A new built-in arena needs its JSON file, a place in `src/level/levels/index.js`, a theme in `THEMES` (`schema.js`) and `LOOKS` (`src/game/themes.js`), a backdrop (`src/game/backdrops.js`), a hazard style and falling thing (`hazardArt.js`), a picture (`npm run thumbnails`), and a `tests/arena-*.test.js`. Themes only change looks. Keep doors clear of boxes: the validator does not check that. The arena picker (`src/ui/ArenaPicker.jsx`) shows whatever is in `BUILT_IN`.
 
 ## Global ranking
-- Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count. Rounds with respawning count by `credit`, never as a win, and `asRounds` splits long ones to stay within the limits of `firestore.rules`.
+- Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count. Rounds with respawning count by `credit`, with a win for whoever did best at the end (`hasWon`), and `asRounds` splits long ones to stay within the limits of `firestore.rules`.
 - Rounds wait in `src/score/outbox.js` (in the browser's storage) until sent, never lost or counted twice. `src/ui/ranking.js` ties it to the screens.
 - `src/online/firebase.js`, `ranking.js` and `lobby.js` are the only files that know Firebase's libraries; they are loaded only when needed. Settings: `firebaseSettings.js`; `null` means the ranking is not open yet.
 - A handle is a Firebase account with a made-up address (unique), and the private code is its password. Never add real e-mail addresses.
