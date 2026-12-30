@@ -41,8 +41,8 @@ describe('blood', () => {
     return { effects, count }
   }
 
-  it('is off until somebody asks for it', () => {
-    expect(DEFAULT_SETTINGS.blood).toBe('none')
+  it('is some at first, and can be switched off', () => {
+    expect(DEFAULT_SETTINGS.blood).toBe('some')
     const { effects, count } = hit('none')
     run(effects, 1000)
     expect(count('drop') + count('stain')).toBe(0)

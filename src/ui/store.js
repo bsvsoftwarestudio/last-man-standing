@@ -7,11 +7,17 @@ import { cleanMinutes } from '../sim/respawn.js'
 
 const SETTINGS_KEY = 'lms-settings'
 // keys, layout: null for the usual ones. letters: see keyName.
-export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 0, arena: '', fallDamage: true, hazards: true, respawn: false, minutes: 5, publicRoom: true, blood: 'none', keys: null, letters: {}, layout: null }
+export const DEFAULT_SETTINGS = { name: 'You', bots: 5, difficulty: 'normal', volume: 0.6, muted: false, wide: false, onlineBots: 5, arena: '', fallDamage: true, hazards: true, respawn: true, minutes: 5, publicRoom: true, blood: 'some', keys: null, letters: {}, layout: null }
+
+// Raised when a starting value changes for everybody, also for those who have played before: a saved value does not
+// say whether somebody chose it. RENEWED: the ones that changed.
+const EDITION = 2
+const RENEWED = ['respawn', 'onlineBots', 'blood']
 
 export function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}
+    if (saved.edition !== EDITION) for (const name of RENEWED) delete saved[name]
     const s = { ...DEFAULT_SETTINGS }
     if (typeof saved.name === 'string') s.name = saved.name.slice(0, 12)
     if (Number.isInteger(saved.bots) && saved.bots >= 1 && saved.bots <= 9) s.bots = saved.bots
@@ -46,6 +52,7 @@ let state = {
   paused: false,
   tuning: false, // practice settings shown, on a touch screen
   error: null,
+  asking: null, // what goes on once the player has a name: see withName in ranking.js
   hud: null,
   feed: [],
   results: null,
@@ -75,7 +82,7 @@ export function setSettings(changes) {
   setKeys(settings.keys)
   setStore({ settings })
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, edition: EDITION }))
   } catch {
     // Storage can be blocked; settings then last until the tab closes.
   }

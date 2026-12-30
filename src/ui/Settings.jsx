@@ -36,10 +36,25 @@ function Choice({ setting, label, options }) {
   )
 }
 
-export const Difficulty = () => <Choice setting="difficulty" label="Difficulty" options={['easy', 'normal', 'hard']} />
+const Difficulty = () => <Choice setting="difficulty" label="Bot skill" options={['easy', 'normal', 'hard']} />
+
+// How many bots, and how good they are. setting: 'bots' offline, 'onlineBots' in a room, where people take their places.
+export function Bots({ setting = 'bots', least = 1, most = 9 }) {
+  const bots = Math.min(useStore((s) => s.settings[setting]), Math.max(least, most))
+  return (
+    <>
+      <div className="row">
+        <label htmlFor="bots">Bots</label>
+        <input id="bots" type="range" min={least} max={Math.max(most, 1)} value={bots} disabled={!most} onChange={(e) => changeSettings({ [setting]: Number(e.target.value) })} />
+        <output htmlFor="bots">{bots}</output>
+      </div>
+      {bots > 0 && <Difficulty />}
+    </>
+  )
+}
 
 // Only what this player sees: everybody chooses for themselves, also in a room.
-export const Blood = () => <Choice setting="blood" label="Blood" options={['none', 'some', 'lots']} />
+const Blood = () => <Choice setting="blood" label="Blood" options={['none', 'some', 'lots']} />
 
 // One of two, with an explanation. options: [[value, text], [value, text]].
 function Either({ setting, label, options, about, onChange }) {
@@ -82,14 +97,12 @@ function TimeLimit({ onChange }) {
 }
 
 // Whether people come back after a knockout, which also decides how the game ends.
-export function GameType({ explain, onChange }) {
+export function GameType({ alone, onChange }) {
   const timed = useStore((s) => s.settings.respawn)
   return (
     <div className="either">
-      <Either setting="respawn" label="Game" options={[[false, 'Last man standing'], [true, 'Timed']]} onChange={onChange}
-        about={explain && (timed
-          ? 'Knocked out? You come back after 3 seconds, but it costs points. The best score wins when the time is up. Online, others can join at any time.'
-          : 'One life each: the last one left wins. Online, others can only join before it starts.')} />
+      <Either setting="respawn" label="Game" options={[[true, 'Timed'], [false, 'Last man standing']]} onChange={onChange}
+        about={`${timed ? 'You come back after a knockout, and the best score wins.' : 'One life each: the last one left wins.'}${alone ? '' : timed ? ' Others can join at any time.' : ' Others can only join between rounds.'}`} />
       {timed && <TimeLimit onChange={onChange} />}
     </div>
   )
@@ -100,17 +113,16 @@ export function Visibility({ onChange }) {
   const shown = useStore((s) => s.settings.publicRoom)
   return (
     <Either setting="publicRoom" label="Room" options={[[true, 'Public'], [false, 'Private']]} onChange={onChange}
-      about={shown ? 'Everybody sees it under "Open rooms", with your name, and can join.' : 'Only people with the code or the link can join.'} />
+      about={shown ? 'Everybody finds it under "Find a room" and can join.' : 'Only people with the code or the link can join.'} />
   )
 }
 
-// The rules of a round. In a room, whoever opened it decides for everybody.
-export function Rules({ explain, onChange }) {
+// In a room, whoever opened it decides for everybody.
+export function Dangers({ onChange }) {
   return (
     <>
-      <GameType explain={explain} onChange={onChange} />
-      <OnOff setting="fallDamage" label="Fall damage" about={explain && 'Falling two floors or more hurts. From very high it is deadly.'} onChange={onChange} />
-      <OnOff setting="hazards" label="Arena hazards" about={explain && 'Each arena has dangers of its own. They light up red before they strike.'} onChange={onChange} />
+      <OnOff setting="fallDamage" label="Fall damage" about="Falling two floors or more hurts." onChange={onChange} />
+      <OnOff setting="hazards" label="Hazards" about="Each arena strikes in its own way, with a red light as a warning." onChange={onChange} />
     </>
   )
 }
@@ -129,11 +141,21 @@ export function SoundSettings() {
   )
 }
 
+// Opens the editor for the keys, or for the buttons on a touch screen.
+export function ChangeControls() {
+  const [editing, setEditing] = useState(false)
+  const Editor = view.touch ? ButtonEditor : KeyEditor
+  return (
+    <>
+      <button type="button" className="small change" onClick={() => setEditing(true)}>{view.touch ? 'Move or resize the buttons' : 'Change keys'}</button>
+      {editing && <Editor onClose={() => setEditing(false)} />}
+    </>
+  )
+}
+
 export function Controls() {
   const keys = useStore((s) => s.settings.keys) ?? DEFAULT_KEYS
   const letters = useStore((s) => s.settings.letters)
-  const [editing, setEditing] = useState(false)
-  const Editor = view.touch ? ButtonEditor : KeyEditor
   const list = view.touch ? TOUCH_CONTROLS : Object.entries(ACTIONS).map(([action, label]) => [label, [action === 'pause' && 'Esc', keyNames(keys, action, letters)].filter(Boolean).join(' or ') || 'No key'])
   return (
     <>
@@ -142,8 +164,16 @@ export function Controls() {
           <div key={action}><dt>{action}</dt><dd>{how}</dd></div>
         ))}
       </dl>
-      <button type="button" className="small" onClick={() => setEditing(true)}>{view.touch ? 'Move or resize the buttons' : 'Change keys'}</button>
-      {editing && <Editor onClose={() => setEditing(false)} />}
+      <ChangeControls />
     </>
   )
 }
+
+// What everybody chooses for themselves, on their own device.
+export const PersonalSettings = () => (
+  <>
+    <SoundSettings />
+    <Blood />
+    <div className="row"><span className="label">Controls</span><ChangeControls /></div>
+  </>
+)

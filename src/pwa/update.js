@@ -62,7 +62,7 @@ export function enterMenu() {
 }
 
 // Call before a round. Returns true if the page is about to reload into a new version,
-// in which case it carries on by itself afterwards: `resume` says with what ('play', 'create' or 'join:CODE').
+// in which case it carries on by itself afterwards: `resume` says with what ('play', 'now', 'create' or 'join:CODE').
 export function updateBeforeRound(resume) {
   if (applyWaiting()) {
     menu = true

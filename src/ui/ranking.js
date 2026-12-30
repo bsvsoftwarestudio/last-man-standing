@@ -12,8 +12,8 @@ const FRESH = KEPT_FOR * 60_000 // ms that a list is kept, to stay within the fr
 const AGAIN = 45_000 // ms until another try when the ranking will not take more just now
 
 const PROBLEMS = {
-  taken: 'That handle is taken. Try another one.',
-  wrong: 'That handle and code do not belong together.',
+  taken: 'That name is taken. Try another one.',
+  wrong: 'That name and code do not belong together.',
   busy: 'The ranking is busy. Your rounds are safe on this device: try again later.',
   offline: 'The ranking cannot be reached. Your rounds are safe on this device until it can.',
   refused: 'The ranking did not accept this. Try again in a few minutes.',
@@ -56,6 +56,13 @@ export const myCode = () => who?.code ?? ''
 export const myHandle = () => who?.handle ?? null
 // What others see in a round.
 export const playerName = () => who?.handle ?? getStore().settings.name
+
+// Nobody plays without a name, so that everybody is in the ranking. Asks for one first if need be, except where it
+// cannot be had: without a connection, or before the ranking is open.
+export function withName(action) {
+  if (who || !isOpen || navigator.onLine === false) action()
+  else setStore({ asking: action })
+}
 
 async function getService() {
   if (!isOpen) throw Object.assign(new Error('Not open yet'), { reason: 'closed' })

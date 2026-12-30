@@ -5,8 +5,9 @@ import { unlockSound } from '../game/sounds.js'
 import { view } from '../game/view.js'
 import { setPaused, toggleMute } from './actions.js'
 import { Hud } from './Hud.jsx'
-import { Menu } from './Menu.jsx'
+import { Home } from './Home.jsx'
 import { PauseMenu } from './PauseMenu.jsx'
+import { AskName } from './PlayerName.jsx'
 import { Practice } from './Practice.jsx'
 import { Results } from './Results.jsx'
 import { Connecting, Room } from './Room.jsx'
@@ -26,6 +27,7 @@ export function App() {
   const paused = useStore((s) => s.paused)
   const practice = useStore((s) => s.practice)
   const tuning = useStore((s) => s.tuning)
+  const asking = useStore((s) => !!s.asking)
 
   useEffect(() => {
     // Online, nothing waits for you, so looking away does not bring up the menu.
@@ -53,7 +55,7 @@ export function App() {
   return (
     <>
       <div id="arena" className={['menu', 'connecting', 'room'].includes(screen) ? 'hidden' : practice && SHOW_TUNING && !view.touch ? 'beside-panel' : ''} />
-      {screen === 'menu' && <Menu />}
+      {screen === 'menu' && <Home />}
       {screen === 'connecting' && <Connecting />}
       {screen === 'room' && <Room />}
       {screen === 'loading' && <p className="loading" role="status">Loading arena…</p>}
@@ -62,6 +64,7 @@ export function App() {
       {screen === 'playing' && practice && SHOW_TUNING && (!view.touch || tuning) && <Practice />}
       {screen === 'playing' && paused && <PauseMenu />}
       {screen === 'results' && <Results />}
+      {asking && <AskName />}
       {screen === 'playing' && view.touch && <p className="turn">Turn your phone sideways to play</p>}
     </>
   )

@@ -1,21 +1,24 @@
 // Creating, joining and leaving rooms: the link between the interface and src/net/room.js.
-import { findBuiltIn } from '../level/levels/index.js'
+import { BUILT_IN, findBuiltIn } from '../level/levels/index.js'
 import { checkLevel, loadBuiltIn } from '../game/levels.js'
 import { cleanRooms } from '../net/lobby.js'
 import { createHostRoom, joinHostRoom } from '../net/room.js'
 import { keepScreenOn } from '../online/awake.js'
 import { isCode, joinRoom as connect, openRoom, tidyCode } from '../online/peer.js'
 import { updateBeforeRound } from '../pwa/update.js'
-import { backToMenu, showRoom, playRound, prepareGame, readyToPlay, showLoading } from './actions.js'
+import { backToMenu, changeSettings, showRoom, playRound, prepareGame, readyToPlay, showLoading } from './actions.js'
 import { myHandle, playerName } from './ranking.js'
 import { getStore, setStore } from './store.js'
 
 const ENTER_WAIT = 25_000 // ms: a slow phone needs a while to check and draw the arena
+const QUICK_WAIT = 12_000 // ms for a room to let somebody in who only wants to play, before looking further
+const QUICK_TRIES = 2
+const QUICK_BOTS = 5
 
 /* global __VERSION__ */
 
 const PROBLEMS = {
-  service: 'The service that connects players cannot be reached. Check your connection and try again.',
+  service: 'Other players cannot be reached. Check your connection and try again, or choose "Play offline" below.',
   missing: 'There is no room with that code. Check the code, and that the room is still open.',
   silent: 'The room exists, but the device that opened it is not answering. The game must be open on its screen: ask them to go back to it, then try again.',
   blocked: 'The room was found, but there is no route between the two networks.',
@@ -32,9 +35,10 @@ let current = null // { room, close, cancel }
 function begin(connecting) {
   readyToPlay()
   const stopLock = keepScreenOn()
-  const attempt = { over: false, room: null, cancel: new AbortController() }
+  const attempt = { over: false, room: null, cancel: new AbortController(), onEnd: null }
   attempt.end = () => {
     attempt.over = true
+    attempt.onEnd?.()
     attempt.cancel.abort()
     attempt.room?.leave?.()
     attempt.room?.close?.()
@@ -91,9 +95,35 @@ export async function findRooms() {
 
 export const changeVisibility = () => { if (current) announce(current) }
 
+// The arena of the next room that "Play now" opens. Made ready ahead of time, so that it can start at once.
+let next = null
+export function prepareQuick() {
+  next = BUILT_IN[Math.floor(Math.random() * BUILT_IN.length)].id
+  loadBuiltIn(next)
+}
+
+// Straight into a game: a public one that is being played and can be joined, or else one of our own that others can join.
+export async function playNow() {
+  if (updateBeforeRound('now')) return
+  const looking = begin('Looking for a game…')
+  const rooms = await findRooms().catch(() => [])
+  if (looking.over) return
+  for (const { code } of rooms.filter((r) => !r.problem && r.playing && r.respawn).slice(0, QUICK_TRIES)) {
+    if (await enterRoom(code, true) !== false) return // in, or called off
+  }
+  if (!next) prepareQuick()
+  changeSettings({ arena: next, respawn: true, publicRoom: true, onlineBots: getStore().settings.onlineBots || QUICK_BOTS })
+  await openOwn(true)
+  prepareQuick()
+}
+
 export async function createRoom() {
-  if (updateBeforeRound('create')) return
-  const attempt = begin('Opening a room…')
+  if (!updateBeforeRound('create')) await openOwn(false)
+}
+
+// quick: starts the first round at once.
+async function openOwn(quick) {
+  const attempt = begin(quick ? 'Starting a game…' : 'Opening a room…')
   try {
     const level = await loadBuiltIn(getStore().settings.arena)
     if (attempt.over) return
@@ -113,8 +143,9 @@ export async function createRoom() {
     const service = await openRoom((link) => { if (!attempt.over) room.connect(link) })
     if (attempt.over) return service.close()
     Object.assign(attempt, { room, service })
-    setStore({ screen: 'room', room: { code: service.code, host: true, playerId: room.playerId, members: room.members(), playing: false, listed: null } })
+    setStore({ ...(!quick && { screen: 'room' }), room: { code: service.code, host: true, playerId: room.playerId, members: room.members(), playing: false, listed: null } })
     announce(attempt)
+    if (quick) await startOnline()
   } catch (error) {
     fail(attempt, explain(error))
   }
@@ -137,8 +168,32 @@ export const changeRules = () => current?.room?.setRules?.(getStore().settings)
 export async function joinRoom(typed) {
   const code = tidyCode(typed)
   if (!isCode(code)) return setStore({ error: 'A room code has 5 letters and numbers.' })
-  if (updateBeforeRound(`join:${code}`)) return
-  const attempt = begin(`Joining room ${code}…`)
+  if (!updateBeforeRound(`join:${code}`)) await enterRoom(code, false)
+}
+
+// Resolves to true once in the room, or to null when the player calls it off. When it does not work out it says why
+// on the front page, or if quick, it only resolves to false.
+async function enterRoom(code, quick) {
+  const attempt = begin(quick ? 'Joining a game…' : `Joining room ${code}…`)
+  let inside = false
+  let settle = null
+  const result = new Promise((resolve) => { settle = resolve })
+  attempt.onEnd = () => settle(null)
+  const giveUp = (message) => {
+    if (attempt.over) return
+    if (!quick || inside) return fail(attempt, message)
+    settle(false)
+    attempt.end()
+  }
+  if (quick) setTimeout(() => { if (!inside) giveUp() }, QUICK_WAIT)
+  connectTo(attempt, code, giveUp, () => {
+    inside = true
+    settle(true)
+  })
+  return result
+}
+
+async function connectTo(attempt, code, giveUp, onInside) {
   try {
     const link = await connect(code, attempt.cancel.signal)
     if (attempt.over) return link.close()
@@ -150,6 +205,7 @@ export async function joinRoom(typed) {
       checkLevel: (text, done) => checkLevel(text).then(done),
       onRoom(members, playerId, rules, playing) {
         if (attempt.over) return
+        onInside()
         setStore({ room: { code, host: false, playerId, members, playing, arena: attempt.arena, rules } })
         if (getStore().screen !== 'connecting') return
         // Straight into a game that can be joined. The room is for waiting, or for when they are not let in after all.
@@ -165,10 +221,10 @@ export async function joinRoom(typed) {
         return prepareGame(level)
       },
       onStart: ({ transport, players }) => { if (!attempt.over) playRound({ transport, players }) },
-      onEnd: (reason, theirs) => fail(attempt, reason === 'version' ? differentVersion(theirs) : PROBLEMS[reason]),
+      onEnd: (reason, theirs) => giveUp(reason === 'version' ? differentVersion(theirs) : PROBLEMS[reason]),
     })
   } catch (error) {
-    fail(attempt, explain(error))
+    giveUp(explain(error))
   }
 }
 
