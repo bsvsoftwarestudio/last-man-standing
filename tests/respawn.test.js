@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.js'
 import { loadBuiltInLevel } from '../src/level/levels/index.js'
 import { Host } from '../src/net/host.js'
-import { asRounds, MOST_POINTS, roundPoints } from '../src/score/points.js'
+import { asRounds, hasWon, MOST_POINTS, roundPoints } from '../src/score/points.js'
 import { bodyHeight, bodyOverlaps, getGeometry } from '../src/sim/collision.js'
 import { damage } from '../src/sim/combat.js'
 import { createState, removePlayer, step } from '../src/sim/index.js'
@@ -157,6 +157,22 @@ describe('points with respawning', () => {
   it('are never below nothing, and go up with every knockout', () => {
     expect(play('dddd')).toBe(0)
     for (let n = 1; n < 12; n++) expect(play('k'.repeat(n + 1))).toBeGreaterThan(play('k'.repeat(n)))
+  })
+
+  it('come with a win for whoever did best when the time is up', () => {
+    const s = start()
+    knockOut(s, 1, 'a')
+    expect(hasWon(s, 'a')).toBe(false) // still going on
+    endRound(s, [])
+    expect(s.players.map((p) => hasWon(s, p.id))).toEqual([true, false, false])
+    const draw = start()
+    endRound(draw, [])
+    expect(draw.players.some((p) => hasWon(draw, p.id))).toBe(false)
+    const alone = start([300])
+    endRound(alone, [])
+    expect(hasWon(alone, 'a')).toBe(false)
+    const parts = asRounds({ points: 2345, wins: 1, kills: 100, shots: 3210, hits: 3000 })
+    expect(parts.reduce((n, r) => n + r.wins, 0)).toBe(1)
   })
 
   it('of a long round stay within what the ranking accepts for each', () => {
