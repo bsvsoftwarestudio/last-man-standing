@@ -360,10 +360,11 @@ function drawArms(ctx, { gun, prone, ahead = 0 }, { uniform, far, color }) {
   const hold = HOLDS[gun]
   const [gx, gy] = prone ? [hold.at + 4 + ahead, PRONE_GUN_Y] : [hold.at + ahead, GUN_Y]
   const hand = ([x, y]) => [gx + x, gy + y]
-  const shoulder = prone ? [6, -9.4] : [1, -33.6]
-  const reach = (to, side) => bend(shoulder, to, 9.5, 9.5, side)
+  const shoulder = prone ? [4.4, -7.6] : [1, -33.6]
+  // Lying down, they lean on their elbows: down from the shoulder, and up again to the weapon.
+  const reach = (to) => (prone ? [(shoulder[0] + to[0]) / 2 + 0.4, -3.2] : bend(shoulder, to, 9.5, 9.5, -1))
   const farHand = hand(hold.far)
-  limb(ctx, far, [shoulder, reach(farHand, prone ? 0.2 : -1), farHand], [5, 4.4, 3.4])
+  limb(ctx, far, [shoulder, reach(farHand), farHand], [5, 4.4, 3.4])
   ctx.save()
   if (prone) { // the magazine stops at the ground
     ctx.beginPath()
@@ -375,7 +376,7 @@ function drawArms(ctx, { gun, prone, ahead = 0 }, { uniform, far, color }) {
   ctx.restore()
   drawHand(ctx, ...farHand)
   const nearHand = hand(hold.near)
-  const elbow = reach(nearHand, prone ? 0.2 : -1)
+  const elbow = reach(nearHand)
   limb(ctx, shade(uniform, 0.05), [shoulder, elbow, nearHand], [6, 5, 3.6])
   // Shoulder patch, elbow pad and glove
   const patch = [shoulder[0] + (elbow[0] - shoulder[0]) * 0.32, shoulder[1] + (elbow[1] - shoulder[1]) * 0.32]
