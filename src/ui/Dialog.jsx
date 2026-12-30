@@ -1,22 +1,22 @@
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Icon } from './Icon.jsx'
 
-// A pop-up over the menu or the room. Whatever is in an element with the class "scroll" scrolls, so the
-// title and the button stay in sight. focusClose: false when something inside takes the focus.
-// action: buttons before the one that closes it.
+// A pop-up over the page. The title with its cross and the buttons below stay in sight while the rest scrolls.
+// Escape and a click beside it close it too. action: the buttons below. wide: room for a list or a grid.
+// columns: two of them where there is little height.
 // Keys pressed in it do nothing elsewhere, as in the pause menu or another pop-up underneath.
-// columns: two of them on a phone on its side, so that nothing has to scroll.
-export function Dialog({ title, wide, columns, focusClose = true, action, closeLabel = 'Close', onClose, children }) {
+export function Dialog({ title, wide, columns, action, onClose, children }) {
+  const panel = useRef(null)
+  useEffect(() => { if (!panel.current.contains(document.activeElement)) panel.current.focus() }, [])
   // Outside the page's own forms, which must not react to what is pressed or typed here.
   return createPortal(
-    <div className="screen overlay" role="dialog" aria-modal="true" aria-label={title}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onClose() }} onSubmit={(e) => e.stopPropagation()}>
-      <div className={`panel ${wide ? 'wide' : ''} ${columns ? 'columns' : ''}`}>
-        <h2>{title}</h2>
-        {children}
-        <div className="buttons">
-          {action}
-          <button type="button" className={focusClose ? 'primary' : ''} autoFocus={focusClose} onClick={onClose}>{closeLabel}</button>
-        </div>
+    <div className="overlay" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onClose() }} onSubmit={(e) => e.stopPropagation()}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
+        <header><h2>{title}</h2><button type="button" className="round" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>
+        <div className={`body ${columns ? 'columns' : ''}`}>{children}</div>
+        {action && <footer className="buttons">{action}</footer>}
       </div>
     </div>,
     document.body,

@@ -69,7 +69,7 @@ export function createListing(onState) {
     try {
       await write()
       onState(!!entry)
-      if (wanted) plan(BEAT)
+      if (wanted) plan(wanted === last ? BEAT : PAUSE) // it may have changed while this was on its way
     } catch {
       // Perhaps it did arrive, and only the answer got lost. Then the key has changed, so start a new entry; the old one goes stale.
       entry = null

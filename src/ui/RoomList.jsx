@@ -2,21 +2,28 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CONFIG } from '../config.js'
 import { BUILT_IN } from '../level/levels/index.js'
+import { isCode, tidyCode } from '../online/peer.js'
+import { changeSettings } from './actions.js'
 import { ArenaPicture } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
+import { Icon } from './Icon.jsx'
 import { createRoom, findRooms, joinRoom } from './online.js'
-import { GameType, Visibility } from './Settings.jsx'
+import { withName } from './ranking.js'
 import { gameText } from './time.js'
 
 const REFRESH = 20_000 // ms
 const LONGEST = 15 // times it refreshes by itself, so that a forgotten window does not go on for ever
 
+// One question; everything else is chosen in the room itself.
 export function CreateRoom({ onClose }) {
+  const create = (publicRoom) => withName(() => {
+    changeSettings({ publicRoom })
+    createRoom()
+  })
   return (
-    <Dialog title="Create a room" columns focusClose={false} closeLabel="Cancel" onClose={onClose}
-      action={<button type="button" className="primary" autoFocus onClick={createRoom}>Create room</button>}>
-      <Visibility />
-      <GameType explain />
+    <Dialog title="Who can join your room?" onClose={onClose}>
+      <button type="button" className="option" onClick={() => create(true)}><Icon name="public" /><span><b>Everybody</b><small>Others find it under "Find a room" and can join.</small></span></button>
+      <button type="button" className="option" onClick={() => create(false)}><Icon name="private" /><span><b>Only people I invite</b><small>With a link, or the code of the room.</small></span></button>
     </Dialog>
   )
 }
@@ -39,13 +46,14 @@ function Entry({ room }) {
         <span>{gameText(room)}{arena && `, ${arena.name}`}</span>
         <span className="quiet">{room.players} of {CONFIG.match.maxPlayers} players{note && `. ${note}`}</span>
       </div>
-      <button type="button" disabled={!!room.problem} aria-label={`Join the room of ${room.host}`} onClick={() => joinRoom(room.code)}>Join</button>
+      <button type="button" className="primary" disabled={!!room.problem} aria-label={`Join the room of ${room.host}`} onClick={() => withName(() => joinRoom(room.code))}>Join</button>
     </li>
   )
 }
 
 export function RoomList({ onClose, onCreate }) {
   const [found, setFound] = useState({ rooms: null, error: null })
+  const [code, setCode] = useState('')
   const look = useCallback(() => {
     findRooms().then((rooms) => setFound({ rooms, error: null }), (error) => setFound({ rooms: null, error: error.message }))
   }, [])
@@ -61,16 +69,22 @@ export function RoomList({ onClose, onCreate }) {
   }, [look])
   const { rooms, error } = found
   return (
-    <Dialog title="Open rooms" wide onClose={onClose} action={(
+    <Dialog title="Find a room" wide onClose={onClose} action={(
       <>
         <button type="button" onClick={() => { setFound({ rooms: null, error: null }); look() }}>Refresh</button>
-        <button type="button" onClick={onCreate}>Create a room</button>
+        <button type="button" onClick={onCreate}><Icon name="plus" />Create a room</button>
       </>
     )}>
-      <div className="scroll" role="status">
+      <form className="have-code" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) withName(() => joinRoom(code)) }}>
+        <label htmlFor="code">Have a code?</label>
+        <input id="code" type="text" className="code" value={code} placeholder="ABC12" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="go"
+          onChange={(e) => setCode(tidyCode(e.target.value))} />
+        <button type="submit" className={isCode(code) ? 'primary' : ''} disabled={!isCode(code)}>Join</button>
+      </form>
+      <div role="status">
         {error ? <p className="error">{error}</p>
           : !rooms ? <p className="quiet">Looking for rooms…</p>
-            : !rooms.length ? <p className="quiet">No public rooms are open right now. Create one, and others will find it here.</p>
+            : !rooms.length ? <p className="quiet empty">No public rooms are open right now. Create one, and others will find it here.</p>
               : <ul className="open-rooms">{rooms.map((room) => <Entry key={room.code} room={room} />)}</ul>}
       </div>
     </Dialog>

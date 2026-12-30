@@ -2,7 +2,7 @@ import { emptyInput } from '../sim/input.js'
 import { actionOf, mouseCode } from './keys.js'
 import { view } from './view.js'
 
-const ELSEWHERE = 'input, select, button, .practice, [role=dialog]' // where keys and clicks are not for the game
+const ELSEWHERE = 'input, select, button, .practice, .overlay, [role=dialog]' // where keys and clicks are not for the game
 
 // The keys and mouse buttons of the game. A player can change them at any moment: see keys.js.
 export function createKeyboard() {

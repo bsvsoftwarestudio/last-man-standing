@@ -81,6 +81,21 @@ export function createCharacterTexture(scene, key, color) {
   texture.refresh()
 }
 
+// One soldier with a weapon, for pictures outside the arena. The origin is between the feet; they face right.
+// stance: the name of a frame, or 'prone'.
+export function drawSoldier(ctx, { stance = 'idle0_0', gun, color }) {
+  const look = outfit(color)
+  const prone = stance === 'prone'
+  const pose = prone ? null : Object.fromEntries(POSES)[stance]
+  if (prone) drawCrawl(ctx, 0.3, look)
+  else drawPose(ctx, pose, look)
+  if (!gun) return
+  ctx.save()
+  if (!prone) ctx.translate(0, pose.bob)
+  drawArms(ctx, { gun, prone }, look)
+  ctx.restore()
+}
+
 const INK = '#12150f'
 const WEB = '#3a4029' // straps and vest
 const SKINS = ['#e0ad85', '#c98e63', '#a56f48', '#7b4e33']

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { CONFIG, PLAYER_COLORS } from '../config.js'
 import { BUILT_IN } from '../level/levels/index.js'
-import { changeSettings, showRoom } from './actions.js'
+import { showRoom } from './actions.js'
 import { ArenaChoice, ArenaPicture } from './ArenaPicker.jsx'
 import { Dialog } from './Dialog.jsx'
-import { Blood, Difficulty, Rules, SoundSettings, Visibility } from './Settings.jsx'
+import { Icon } from './Icon.jsx'
+import { Portrait } from './Portrait.jsx'
+import { Bots, Dangers, GameType, PersonalSettings, Visibility } from './Settings.jsx'
 import { ShareButton } from './ShareButton.jsx'
 import { describeConnection } from './connection.js'
 import { changeArena, changeRules, changeVisibility, connectionQuality, inviteLink, leaveRoom, startOnline } from './online.js'
@@ -37,88 +39,86 @@ export function Quality() {
 export function Connecting() {
   const text = useStore((s) => s.connecting)
   return (
-    <main className="screen">
-      <p role="status">{text}</p>
+    <main className="screen waiting">
+      <p className="spinning" role="status">{text}</p>
       <button type="button" onClick={leaveRoom}>Cancel</button>
     </main>
   )
 }
 
-// Who can find this room, for whoever opened it.
-function Listed() {
-  const listed = useStore((s) => s.room.listed)
-  const shown = useStore((s) => s.settings.publicRoom)
+// What the host has chosen, for everybody else.
+function Chosen() {
+  const { arena, rules } = useStore((s) => s.room)
+  const picture = BUILT_IN.find((level) => level.name === arena)?.id
   return (
-    <p className="quiet" role="status">{!shown ? 'Private: others need this code or the link to join.'
-      : listed === false ? 'The list of open rooms cannot be reached, so others need this code or the link for now.'
-        : 'Public: everybody can find it under "Open rooms". The code and the link work too.'}</p>
+    <>
+      {picture && <ArenaPicture id={picture} />}
+      <dl className="controls">
+        {arena && <div><dt>Arena</dt><dd>{arena}</dd></div>}
+        <div><dt>Game</dt><dd>{gameText(rules)}</dd></div>
+        <div><dt>Fall damage</dt><dd>{rules.fallDamage ? 'On' : 'Off'}</dd></div>
+        <div><dt>Hazards</dt><dd>{rules.hazards ? 'On' : 'Off'}</dd></div>
+      </dl>
+      <Quality />
+    </>
+  )
+}
+
+function Players({ bots }) {
+  const { host, playerId, members } = useStore((s) => s.room)
+  return (
+    <section className="panel" aria-label="Players">
+      <h2>Players <small>{members.length} of {maxPlayers}</small></h2>
+      <ul className="members">
+        {members.map((m, i) => (
+          <li key={m.id}><Portrait color={PLAYER_COLORS[m.color]} /><b style={{ color: PLAYER_COLORS[m.color] }}>{m.name}</b><small>{[m.id === playerId && 'you', i === 0 && 'host'].filter(Boolean).join(', ')}</small></li>
+        ))}
+        {bots > 0 && <li className="quiet">and {bots} {bots === 1 ? 'bot' : 'bots'}</li>}
+      </ul>
+      {host && <p className="quiet">The game runs on this device. If you leave, the room closes for everybody.</p>}
+    </section>
   )
 }
 
 export function Room() {
-  const { code, host, playerId, members, playing, arena, rules } = useStore((s) => s.room)
-  const timed = useStore((s) => s.settings.respawn)
-  const onlineBots = useStore((s) => s.settings.onlineBots)
+  const { code, host, members, playing, listed, rules } = useStore((s) => s.room)
+  const { respawn: timed, onlineBots, publicRoom } = useStore((s) => s.settings)
   const [settings, setSettings] = useState(false)
-  const picture = BUILT_IN.find((level) => level.name === arena)?.id
   const space = maxPlayers - members.length
-  const bots = Math.min(onlineBots, space)
-  const total = members.length + bots
-  const fewest = fewestFor({ respawn: timed })
+  const bots = host ? Math.min(onlineBots, space) : 0
+  const enough = members.length + bots >= fewestFor({ respawn: timed })
   return (
-    <main className="screen">
+    <main className="screen lobby">
+      <header>
+        <button type="button" className="leave" onClick={leaveRoom}><Icon name="back" />{host ? <span>Close<i> room</i></span> : 'Leave'}</button>
+        <h1><i>Room </i><span className="code">{code}</span></h1>
+        <ShareButton label="Invite" text={`Join my room: ${code}`} url={inviteLink(code)}><Icon name="share" /></ShareButton>
+        <button type="button" className="round" aria-label="Settings" title="Settings" onClick={() => setSettings(true)}><Icon name="settings" /></button>
+      </header>
       <div className="panels">
-        <section className="panel" aria-label="Room">
-          <h2>Room <span className="code">{code}</span></h2>
-          {host && <Listed />}
-          <div className="buttons extra">
-            <ShareButton label="Invite with a link" text={`Join my room: ${code}`} url={inviteLink(code)} />
-            <button type="button" onClick={() => setSettings(true)}>Settings</button>
-          </div>
+        <section className="panel" aria-label="Game">
           {host ? (
             <>
               <ArenaChoice onChange={changeArena} />
-              <div className="row">
-                <label htmlFor="online-bots">Bots</label>
-                <input id="online-bots" type="range" min="0" max={Math.max(space, 1)} value={bots} disabled={!space}
-                  onChange={(e) => changeSettings({ onlineBots: Number(e.target.value) })} />
-                <output htmlFor="online-bots">{bots}</output>
-              </div>
-              {bots > 0 && <Difficulty />}
+              <GameType onChange={changeRules} />
+              <Bots setting="onlineBots" least={0} most={space} />
+              <Visibility onChange={changeVisibility} />
+              {publicRoom && listed === false && <p className="quiet" role="status">The list of rooms cannot be reached, so others need the code or your invitation for now.</p>}
+              <details><summary>More rules</summary><Dangers onChange={changeRules} /></details>
             </>
-          ) : (
-            <>
-              <p role="status">{!playing ? `Waiting for ${members[0].name} to start the round.` : rules.respawn ? 'The round is going on. You are about to join it…' : 'A round is going on. You join the next one.'}</p>
-              {arena && <p className="quiet arena-shown">{picture && <ArenaPicture id={picture} />}Arena: {arena}</p>}
-              <p className="quiet">{gameText(rules)}. Fall damage: {rules.fallDamage ? 'on' : 'off'}. Arena hazards: {rules.hazards ? 'on' : 'off'}.</p>
-              <Quality />
-            </>
-          )}
-          <div className="buttons">
-            {host && <button type="button" className="primary" disabled={total < fewest} onClick={startOnline}>Start round</button>}
-            <button type="button" onClick={leaveRoom}>{host ? 'Close room' : 'Leave room'}</button>
-          </div>
+          ) : <Chosen />}
         </section>
-        <section className="panel" aria-label="Players">
-          <h2>{members.length} of {maxPlayers} players</h2>
-          <ul className="members">
-            {members.map((m, i) => (
-              <li key={m.id}><b style={{ color: PLAYER_COLORS[m.color] }}>{m.name}</b>{m.id === playerId ? ' (you)' : i === 0 ? ' (host)' : ''}</li>
-            ))}
-          </ul>
-          {host && <p className="quiet">The game runs on this device, so keep this page open. If you leave, the room closes.</p>}
-          {host && total < fewest && <p className="quiet">Waiting for at least one more player.</p>}
-          {host && timed && total === 1 && <p className="quiet">You can start alone: others can join while you play.</p>}
-        </section>
+        <Players bots={bots} />
       </div>
-      {settings && (
-        <Dialog title="Settings" columns onClose={() => setSettings(false)}>
-          {host && <Visibility onChange={changeVisibility} />}
-          {host && <Rules explain onChange={changeRules} />}
-          <Blood />
-          <SoundSettings />
-        </Dialog>
-      )}
+      <footer>
+        {host ? (
+          <>
+            {!enough && <p role="status">Add a bot, or wait for another player.</p>}
+            <button type="button" className="primary play" disabled={!enough} onClick={startOnline}><Icon name="play" /><span>Start</span></button>
+          </>
+        ) : <p role="status">{!playing ? `Waiting for ${members[0].name} to start…` : rules.respawn ? 'You are about to join the game…' : 'A round is going on. You join the next one.'}</p>}
+      </footer>
+      {settings && <Dialog title="Settings" onClose={() => setSettings(false)}><PersonalSettings /></Dialog>}
     </main>
   )
 }
@@ -128,13 +128,13 @@ export function RoomButtons() {
   const host = useStore((s) => s.room.host)
   const enough = useStore((s) => s.room.members.length + s.settings.onlineBots >= fewestFor(s.settings))
   return (
-    <>
+    <footer>
       {!host && <p className="quiet" role="status">The next round starts when the host is ready.</p>}
       <div className="buttons">
         {host && <button type="button" className="primary" disabled={!enough} onClick={startOnline}>Next round</button>}
-        <button type="button" onClick={showRoom}>Room</button>
+        <button type="button" onClick={showRoom}>{host ? 'Change the game' : 'Room'}</button>
         <button type="button" onClick={leaveRoom}>{host ? 'Close room' : 'Leave'}</button>
       </div>
-    </>
+    </footer>
   )
 }

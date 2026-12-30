@@ -27,8 +27,8 @@ export function ArenaChoice({ onChange }) {
         <span id="arena-name">{chosen.name}</span>
       </button>
       {open && (
-        <Dialog title="Choose an arena" wide focusClose={false} onClose={() => setOpen(false)}>
-          <ul className="arenas scroll">
+        <Dialog title="Choose an arena" wide onClose={() => setOpen(false)}>
+          <ul className="arenas">
             {BUILT_IN.map(({ id, name }) => (
               <li key={id}>
                 <button type="button" className="arena-card" aria-pressed={id === chosen.id} autoFocus={id === chosen.id} onClick={() => choose(id)}>

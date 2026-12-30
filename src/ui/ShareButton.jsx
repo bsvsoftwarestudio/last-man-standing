@@ -18,12 +18,12 @@ async function share(text, url) {
 
 // Without a url, it is about the text itself; `done` is what to say once that is copied.
 // Says for a moment what happened, in place of its own label.
-export function ShareButton({ label, text, url, done = NOTES.copied }) {
+export function ShareButton({ label, text, url, done = NOTES.copied, className, children }) {
   const [note, setNote] = useState('')
   const press = async () => {
     const result = await share(text, url)
     setNote(result === 'copied' ? done : NOTES[result] ?? '')
     setTimeout(() => setNote(''), 2500)
   }
-  return <button type="button" onClick={press}><span role="status">{note || label}</span></button>
+  return <button type="button" className={className} onClick={press}>{children}<span role="status">{note || label}</span></button>
 }

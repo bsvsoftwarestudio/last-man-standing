@@ -1,17 +1,4 @@
-:root {
-  color-scheme: dark;
-  font-family: system-ui, 'Segoe UI', sans-serif;
-  --ink: #0e1424;
-  --panel: #1a2440;
-  --line: #34446e;
-  --text: #e8edf5;
-  --quiet: #a9b7d3;
-  --accent: #ffb648;
-}
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
-body { background: var(--ink); color: var(--text); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-
+/* The round itself: the display, the on-screen controls and their editor. Everything around it is in menu.css. */
 #arena { position: fixed; inset: 0; }
 /* During a round two thumbs on the glass must never zoom the page, also not when the controls have just gone because of a knockout */
 :root:has(#arena:not(.hidden)), :root:has(#arena:not(.hidden)) :is(body, #root, #arena, .hud) { touch-action: none; }
@@ -29,127 +16,11 @@ body { background: var(--ink); color: var(--text); overflow: hidden; overscroll-
 .slider output { font-weight: 700; font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
 
-.screen {
-  position: fixed; inset: 0; overflow: auto; padding: 24px;
-  display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 28px;
-  background: linear-gradient(#24365c, var(--ink));
-}
-.overlay { background: rgb(8 12 24 / 0.72); }
-h1 { margin: 0; font-size: clamp(2.2rem, 7vw, 4.6rem); line-height: 1; font-weight: 900; text-transform: uppercase; text-shadow: 0 4px 0 #0009; }
-h1 span { color: var(--accent); }
-h2 { margin: 0; font-size: 1.6rem; }
-
-.panels { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
-.panel {
-  display: flex; flex-direction: column; gap: 18px; width: min(380px, 90vw); padding: 24px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-}
-.results { width: min(480px, 90vw); }
-.panel.wide { width: min(760px, 94vw); max-height: calc(100dvh - 48px); min-height: 0; overflow: auto; }
-.scroll { overflow: auto; min-height: 90px; overscroll-behavior: contain; }
-
-.row { display: flex; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; }
-.row > label:first-child, .row > .label { width: 84px; flex: none; color: var(--quiet); }
-.row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-.either { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-/* In a pop-up the choices stand in line on the right */
-.overlay .choices { gap: 8px; }
-.overlay .choices > .label { width: auto; margin-right: auto; }
-.open-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.open-room { display: flex; align-items: center; gap: 14px; padding: 8px; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
-.open-room .arena-picture { width: 96px; flex: none; }
-.open-room div { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.open-room b { color: var(--accent); }
-.row output { width: 1.5ch; font-weight: 700; }
-.row output.wide { width: 10ch; text-align: right; flex: none; white-space: nowrap; }
-input[type='text'], select {
-  flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit;
-  background: var(--ink); border: 1px solid var(--line); border-radius: 6px;
-}
-.choice input { position: absolute; opacity: 0; }
-.choice span { display: block; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
-.choice input:checked + span { background: var(--accent); border-color: var(--accent); color: #221500; font-weight: 700; }
-.choice input:focus-visible + span, button:focus-visible, input:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
-
-button {
-  padding: 11px 20px; font: inherit; font-weight: 700; color: var(--text); cursor: pointer;
-  background: #2b3a62; border: 1px solid var(--line); border-radius: 8px;
-}
-button:hover { background: #37497a; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #221500; }
-button.primary:hover { background: #ffc978; }
-button.small { padding: 5px 11px; font-size: 0.85rem; }
-.buttons { display: flex; gap: 12px; }
-.buttons button { flex: 1; }
-.extra { flex-wrap: wrap; justify-content: center; }
-.extra button { white-space: nowrap; }
-.error { margin: 0; color: #ff9d92; }
-.quiet { margin: 0; color: var(--quiet); font-size: 0.9rem; }
-.code { color: var(--accent); font-weight: 800; letter-spacing: 0.14em; }
-.panel h2 .code { user-select: all; -webkit-user-select: all; }
-.members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-button:disabled { opacity: 0.45; cursor: default; }
-.stalled { position: fixed; left: 50%; top: 40%; translate: -50% 0; margin: 0; padding: 10px 18px; background: #0b1020e6; border-radius: 8px; }
-.loading {
-  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-  margin: 0; font-size: 1.3rem; background: linear-gradient(#24365c, var(--ink));
-}
-.loading::after {
-  content: ''; width: 34px; height: 34px; border-radius: 50%;
-  border: 4px solid var(--line); border-top-color: var(--accent); animation: turn 0.9s linear infinite;
-}
-@keyframes turn { to { rotate: 1turn; } }
-
-.version { margin: 0; color: var(--quiet); font-size: 0.85rem; }
-.steps { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; }
-.controls { margin: 0; display: grid; gap: 10px; }
-.controls div { display: flex; justify-content: space-between; gap: 16px; }
-.controls dt { color: var(--quiet); }
-.controls dd { margin: 0; font-weight: 700; text-align: right; }
-.controls + button { align-self: flex-end; }
-.panel:has(> .keys) { width: min(520px, 94vw); max-height: calc(100dvh - 20px); gap: 14px; }
-.keys { display: grid; gap: 6px; }
-.keys div { display: grid; grid-template-columns: 1fr 118px 118px; align-items: center; gap: 8px; }
-.keys button { min-height: 32px; padding-inline: 4px; white-space: nowrap; }
-.keys button:focus-visible { outline-offset: -3px; }
-.keys .waiting { background: var(--accent); color: #221500; }
-.keys .missing { color: #ff9d92; }
-.message { margin: 0; min-height: 1.3em; color: var(--accent); font-size: 0.9rem; }
-
-.arena-picture { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: var(--ink); }
-.panel .arena-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px; text-align: left; }
-.arena-choice .arena-picture { width: 84px; flex: none; }
-.arena-shown { display: flex; align-items: center; gap: 12px; }
-.arena-shown .arena-picture { width: 84px; flex: none; }
-.arenas { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.panel .arena-card { width: 100%; padding: 6px 6px 9px; display: grid; gap: 8px; text-align: center; }
-.arena-card[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-
-.join, .score { display: grid; gap: 10px; }
-.join p, .score p { margin: 0; }
-.join > button { justify-self: start; }
-.score { grid-template-columns: 1fr auto; align-items: center; }
-.private { user-select: all; -webkit-user-select: all; white-space: nowrap; }
-.place { color: var(--accent); }
-.tabs { flex: none; }
-.tabs .account { margin-left: auto; }
-.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ranking thead th { position: sticky; top: 0; background: var(--panel); }
-.ranking tfoot td { position: sticky; bottom: 0; background: #33446f; }
-.ranking tr.you { background: #ffb64826; }
-@media (max-width: 560px) { .ranking .more { display: none; } }
-
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th { color: var(--quiet); font-weight: 400; font-size: 0.85rem; }
-th, td { text-align: right; padding: 5px 8px; }
-th:nth-child(2), td:nth-child(2) { text-align: left; font-weight: 700; }
-tr.you { background: #ffffff17; }
-
 .hud {
   position: fixed; inset: 0; padding: 14px 18px; pointer-events: none;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; align-content: start; gap: 16px;
 }
-.hud button { pointer-events: auto; }
+.hud button { pointer-events: auto; min-height: 0; }
 .hud-left { display: flex; align-items: center; gap: 14px; }
 .hud-right { display: flex; align-items: center; justify-content: end; gap: 10px; }
 .hud-bar { display: flex; align-items: center; gap: 10px; min-width: 0; } /* always one line */
@@ -184,16 +55,7 @@ tr.you { background: #ffffff17; }
 @media (max-width: 800px) { .feed { display: none; } .hud { grid-template-columns: auto auto; } }
 #arena.beside-panel, .hud.beside-panel { right: 260px; }
 
-/* Touch screens. --edge keeps things clear of notches and rounded corners, and --covered is what the system draws
-   over the top of the page: the status bar, or Safari's button for leaving full screen. */
-:root {
-  --covered: max(env(safe-area-inset-top, 0px), env(fullscreen-inset-top, 0px));
-  --edge-l: max(14px, env(safe-area-inset-left)); --edge-r: max(14px, env(safe-area-inset-right));
-  --edge-t: max(10px, var(--covered)); --edge-b: max(14px, env(safe-area-inset-bottom));
-}
-/* An installed game on an iPad: some versions say that nothing is covered, and none mention the buttons of a window.
-   Under the status bar a blur fades out over some 32 more pixels. */
-:root.ipad-app { --covered: max(68px, env(safe-area-inset-top, 0px) + 40px); }
+/* Touch screens. For --edge and --covered see menu.css. */
 .touch { position: fixed; inset: 0; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stick-area { position: absolute; bottom: 0; pointer-events: auto; touch-action: none; }
 /* Everything a player can move is in here, below the top row. Places and sizes come from layout.js. */
@@ -253,44 +115,9 @@ tr.you { background: #ffffff17; }
   .hud-right { gap: 6px; }
   .hud button.small { min-height: 36px; padding-inline: 9px; background: #1a2440cc; }
   .practice { padding-right: max(16px, env(safe-area-inset-right)); width: calc(260px + env(safe-area-inset-right)); }
-  .screen { padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); }
-  .choice span { padding: 10px 14px; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
   .turn { position: fixed; inset: 0; margin: 0; padding: 24px; display: grid; place-items: center; text-align: center; font-size: 1.4rem; font-weight: 800; background: var(--ink); }
 }
 /* Small phones: the counts go below the buttons, which leaves the weapons their room */
 @media (pointer: coarse) and (max-width: 760px) { .hud-right { flex-wrap: wrap-reverse; max-width: 170px; } }
-/* A phone on its side: little height, plenty of width */
-@media (max-height: 500px) {
-  .screen { gap: 8px; }
-  h1 { font-size: 1.6rem; }
-  h2 { font-size: 1.15rem; }
-  .hint { display: none; }
-  .members { grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-  h1 span { display: inline; }
-  .panels { width: 100%; max-width: 860px; gap: 12px; }
-  .panels .panel { flex: 1 1 290px; min-width: 0; }
-  .choices { gap: 6px; flex-wrap: wrap; }
-  .choice span { padding: 9px 11px; }
-  .panel { gap: 8px; padding: 10px 14px; }
-  .panel button { padding-block: 9px; }
-  .row > label:first-child, .row > .label { width: 70px; }
-  .screen.overlay { padding: 10px; }
-  .panel.wide, .overlay .panel.wide { width: min(820px, 96vw); max-height: calc(100dvh - 20px); }
-  .arena-choice .arena-picture { width: 58px; }
-  .arenas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  .controls { gap: 6px; font-size: 0.9rem; }
-  .overlay .panel { width: min(520px, 90vw); }
-  th, td { padding: 2px 8px; }
-}
-/* Also in a low window on a computer, so that nothing has to scroll */
-@media (max-height: 800px) and (min-width: 600px) {
-  .overlay .panel.columns { width: min(820px, 96vw); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; align-items: start; }
-  .panel.columns .either { gap: 3px; }
-  .panel.columns .choices { flex-wrap: nowrap; }
-  .panel.columns .quiet { font-size: 0.8rem; line-height: 1.25; }
-  .panel.columns > h2, .panel.columns > .buttons { grid-column: 1 / -1; }
-}
-@media (min-height: 501px) and (max-height: 800px) and (min-width: 600px) { .overlay .panel.columns { gap: 16px 28px; } }
-@media (max-width: 420px) { .choices { gap: 6px; } }

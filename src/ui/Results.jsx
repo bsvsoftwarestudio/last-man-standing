@@ -10,9 +10,10 @@ export function Results() {
   const best = isYou(winnerId) ? 'You did best!' : winner ? `${winner.name} did best` : 'A draw'
   const last = isYou(winnerId) ? 'You are the last one standing!' : winner ? `${winner.name} wins` : 'Nobody wins'
   return (
-    <div className="screen overlay" role="dialog" aria-modal="true" aria-label="Results">
-      <div className="panel results">
-        <h2 style={{ color: winner?.color }}>{respawn ? best : last}</h2>
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Results">
+      <div className="dialog results">
+        <header><h2 style={{ color: winner?.color }}>{respawn ? best : last}</h2></header>
+        <div className="body">
         <table>
           <thead><tr><th>Place</th><th>Player</th>{respawn && <th>Score</th>}<th>Knockouts</th>{respawn && <th>Times out</th>}<th>Accuracy</th></tr></thead>
           <tbody>
@@ -29,11 +30,12 @@ export function Results() {
           </tbody>
         </table>
         <ScoreLine />
+        </div>
         {room ? <RoomButtons /> : (
-          <div className="buttons">
-            <button type="button" className="primary" onClick={play}>Rematch</button>
-            <button type="button" onClick={backToMenu}>Menu</button>
-          </div>
+          <footer className="buttons">
+            <button type="button" className="primary" onClick={play}>Play again</button>
+            <button type="button" onClick={backToMenu}>Front page</button>
+          </footer>
         )}
       </div>
     </div>

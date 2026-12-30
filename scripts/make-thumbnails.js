@@ -1,27 +1,7 @@
 // Draws a small picture of every built-in arena for the arena picker, with the game's own art.
 // Uses an installed Edge or Chrome. Run after adding or changing an arena: npm run thumbnails
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { extname, normalize } from 'node:path'
-import { finish, run, send } from './browser.js'
-
-const root = new URL('../', import.meta.url)
-const TYPES = { '.js': 'text/javascript', '.json': 'application/json' }
-
-const server = createServer((request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname)).replaceAll('\\', '/')
-  if (path === '/') return response.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Arenas</title>')
-  try {
-    if (!path.startsWith('/src/')) throw new Error('Only the source')
-    const file = readFileSync(new URL(`.${path}`, root))
-    response.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(file)
-  } catch {
-    response.writeHead(404).end()
-  }
-})
-await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve) })
-await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` })
-await new Promise((resolve) => { setTimeout(resolve, 500) })
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { done, inPage, root } from './pictures.js'
 
 // Runs in the page.
 async function draw(size) {
@@ -56,9 +36,8 @@ async function draw(size) {
 }
 
 mkdirSync(new URL('public/arenas/', root), { recursive: true })
-for (const { id, data } of await run(`(${draw})({ w: 480, h: 270 })`)) {
+for (const { id, data } of await inPage(draw, { w: 480, h: 270 })) {
   writeFileSync(new URL(`public/arenas/${id}.webp`, root), Buffer.from(data, 'base64'))
   console.log(`public/arenas/${id}.webp`)
 }
-server.close()
-await finish()
+await done()

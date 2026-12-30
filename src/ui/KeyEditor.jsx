@@ -51,7 +51,7 @@ export function KeyEditor({ onClose }) {
   return (
     <Dialog title="Change keys" onClose={onClose} action={<button type="button" disabled={!saved} onClick={reset}>Reset</button>}>
       <p className="quiet">Click a place, then press a key, or click it again with a mouse button. Delete empties it. Esc always opens the menu.</p>
-      <div className="keys scroll">
+      <div className="keys">
         {Object.entries(ACTIONS).map(([action, label]) => (
           <div key={action}>
             <span className={keys[action].some(Boolean) || action === 'pause' ? '' : 'missing'}>{label}</span>
