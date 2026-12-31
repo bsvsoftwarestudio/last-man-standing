@@ -17,6 +17,7 @@ const PROBLEMS = {
   busy: 'The ranking is busy. Your rounds are safe on this device: try again later.',
   offline: 'The ranking cannot be reached. Your rounds are safe on this device until it can.',
   refused: 'The ranking did not accept this. Try again in a few minutes.',
+  fixed: 'Names cannot be changed at the moment.',
   closed: 'The global ranking is not open yet. Your rounds are counted on this device until it is.',
 }
 export const explain = (error) => PROBLEMS[error.reason] ?? PROBLEMS.offline
@@ -43,9 +44,10 @@ function write(key, value) {
 }
 
 const box = createOutbox({ load: () => read(KEYS.box), save: (v) => write(KEYS.box, v), now: Date.now, newId: () => randomCode(16) })
-let who = read(KEYS.who) // { handle, code }
+let who = read(KEYS.who) // { handle, code, next? }. next: a new handle that was asked for, until the answer is known
 if (!isHandle(who?.handle ?? '') || typeof who.code !== 'string') who = null
 let trying = null // a handle being taken, until the answer is known
+let changing = false // a change of name is on its way
 let service = null
 let timer = 0
 
@@ -70,6 +72,29 @@ async function getService() {
   return service
 }
 
+function become(handle) {
+  who = { handle, code: who.code }
+  write(KEYS.who, who)
+  forgetBoards()
+  say({ handle, me: null, problem: null })
+}
+
+// Signs in again if need be. If only the answer to a change of name got lost, the new one is already ours.
+async function signedIn(service) {
+  const { handle, code, next } = who
+  if (next) {
+    const changed = await service.signIn(next, code).then(() => true, (error) => {
+      if (error.reason !== 'wrong') throw error
+      return false
+    })
+    if (who?.next !== next) return
+    if (changed) return become(next)
+    who = { handle, code }
+    write(KEYS.who, who)
+  }
+  await service.resume(handle, code)
+}
+
 // played: { players, you, beaten, kills, shots, hits, won, credit }. For every round that counts, wherever it was played.
 export function countRound({ won, ...played }) {
   const points = roundPoints(played)
@@ -82,11 +107,14 @@ export function countRound({ won, ...played }) {
 // Sends what is waiting, and finds out this player's place. Quietly: whatever fails is tried again later.
 export async function sync() {
   clearTimeout(timer)
-  if (!who || !isOpen) return
-  const { handle, code } = who
+  if (!who || !isOpen || changing) return
+  let { handle } = who
   try {
-    const { resume, mine, add, placeOf } = await getService()
-    await resume(handle, code)
+    const service = await getService()
+    const { mine, add, placeOf } = service
+    await signedIn(service)
+    if (!who) return
+    handle = who.handle
     const before = box.waiting
     const done = await box.send({ mine: () => mine('all'), add: (batch) => add(handle, batch) })
     if (who?.handle !== handle) return
@@ -102,6 +130,7 @@ export async function sync() {
     say({ waiting: box.waiting, problem: null })
     if (!done) timer = setTimeout(sync, AGAIN)
   } catch (error) {
+    if (who?.handle !== handle) return // changed meanwhile, which starts this anew
     say({ waiting: box.waiting, problem: explain(error) })
     if (error.reason !== 'wrong') timer = setTimeout(sync, AGAIN * 2)
   }
@@ -144,6 +173,33 @@ export async function signIn(typed, typedCode) {
   enter(known?.name ?? typed, code)
 }
 
+// The score and the code stay the same.
+export async function changeName(next) {
+  changing = true // nothing else signs in or sends meanwhile
+  try {
+    const service = await getService()
+    await signedIn(service)
+    if (!who || who.handle === next) return
+    const { handle, code } = who
+    who = { handle, code, next }
+    write(KEYS.who, who)
+    try {
+      await service.rename(handle, code, next)
+    } catch (error) {
+      // Without an answer it may have been changed after all: signedIn finds out.
+      if (error.reason !== 'offline' && who?.next === next) {
+        who = { handle, code }
+        write(KEYS.who, who)
+      }
+      throw error
+    }
+    if (who?.next === next) become(next) // not signed out meanwhile
+  } finally {
+    changing = false
+    sync()
+  }
+}
+
 function forget() {
   who = null
   write(KEYS.who, null)
@@ -171,7 +227,8 @@ export async function getBoard(period) {
   const usable = Array.isArray(saved?.rows) && saved.month === new Date().toISOString().slice(0, 7)
   if (usable && Date.now() - saved.at < FRESH) return saved
   try {
-    const { best, mine, placeOf, resume } = await getService()
+    const service = await getService()
+    const { best, mine, placeOf } = service
     const rows = await best(period)
     rows.forEach((row, i) => { row.place = i && rows[i - 1].points === row.points ? rows[i - 1].place : i + 1 })
     let me = null
@@ -179,7 +236,7 @@ export async function getBoard(period) {
       const { handle } = who
       me = rows.find((r) => r.name.toLowerCase() === handle.toLowerCase()) ?? null
       if (!me) {
-        await resume(handle, who.code)
+        await signedIn(service)
         me = await mine(period)
         if (me) me.place = await placeOf(period, me.points)
       }

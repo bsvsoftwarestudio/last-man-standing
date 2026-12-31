@@ -50,6 +50,12 @@ service cloud.firestore {
         && request.time >= resource.data.time + duration.value(20 * n, 's');
     }
 
+    // Another handle for the same account, and nothing else.
+    function isRenamed() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && isHandle(request.resource.data.name);
+    }
+
     function thisMonth() {
       let m = request.time.month();
       return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m);
@@ -58,14 +64,14 @@ service cloud.firestore {
     match /players/{uid} {
       allow read: if true;
       allow create: if isOwn(uid) && isFirst();
-      allow update: if isOwn(uid) && isNext();
+      allow update: if isOwn(uid) && (isNext() || isRenamed());
       allow delete: if isOwn(uid);
     }
 
     match /months/{month}/players/{uid} {
       allow read: if true;
       allow create: if isOwn(uid) && month == thisMonth() && isFirst();
-      allow update: if isOwn(uid) && month == thisMonth() && isNext();
+      allow update: if isOwn(uid) && month == thisMonth() && (isNext() || isRenamed());
       allow delete: if isOwn(uid);
     }
 

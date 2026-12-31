@@ -85,7 +85,8 @@
 .touch-button.ready { background: var(--accent); border-color: #fff; color: #221500; }
 .touch-button.locked { background: #7a2c1cb3; }
 .turn { display: none; }
-.button-editor { position: fixed; inset: 0; background: linear-gradient(#24365c, var(--ink)); touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Above the pop-up it was opened from: see .overlay */
+.button-editor { position: fixed; inset: 0; z-index: 6; background: linear-gradient(#24365c, var(--ink)); touch-action: none; user-select: none; -webkit-user-select: none; }
 .button-editor .stick, .button-editor .touch-button { pointer-events: auto; touch-action: none; opacity: 1; }
 .button-editor .crowded { border-color: #ff9d92; }
 .button-editor .chosen { outline: 3px solid var(--accent); outline-offset: 2px; }

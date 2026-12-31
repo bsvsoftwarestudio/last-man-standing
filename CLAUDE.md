@@ -48,7 +48,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 
 - The front page (`src/ui/Home.jsx`): "Play now" is the main way to play, online; "Play offline" stays small. `playNow` in `online.js` joins an open public game, or else opens a public room and starts it at once (`openOwn`); `prepareQuick` gets an arena ready before that. A name comes first: put anything that starts playing inside `withName` (`src/ui/ranking.js`), which asks for one (`AskName` in `PlayerName.jsx`) and then goes on. It can only be put off when names cannot be reached.
 - Players read "player name", never "handle"; the code still says handle. They read "front page", since "Menu" is the one during a round.
-- `src/ui/menu.css` styles the pages and pop-ups, `styles.css` the round. Every pop-up is a `Dialog`: a title with a cross, a `.body` that scrolls, and buttons (`action`) that always stay in view. Check changes at 568x320, 390x844, a tablet both ways, and a computer.
+- `src/ui/menu.css` styles the pages and pop-ups, `styles.css` the round. Every pop-up is a `Dialog`: a title with a cross, a `.body` that scrolls, and buttons (`action`) that always stay in view. Anything opened from one that covers the page needs a higher `z-index` than `.overlay`. Check changes at 568x320, 390x844, a tablet both ways, and a computer.
 - Safari lays out differently from Chrome: a picture with a height in % inside a grid row can become as tall as the page. Put it in a frame, as `.team` does. Playwright's WebKit, installed outside the project, shows this on Windows.
 - To change a starting value in `DEFAULT_SETTINGS` for those who have played before as well, add it to `RENEWED` and raise `EDITION` (`store.js`).
 
@@ -81,7 +81,7 @@ Create a Firebase project, deploy, push to GitHub, or use anything needing Fireb
 - Points: `src/score/points.js`, values in `CONFIG.points`. `startRound` calls `onCounted` once per round; practice does not count. Rounds with respawning count by `credit`, with a win for whoever did best at the end (`hasWon`), and `asRounds` splits long ones to stay within the limits of `firestore.rules`.
 - Rounds wait in `src/score/outbox.js` (in the browser's storage) until sent, never lost or counted twice. `src/ui/ranking.js` ties it to the screens.
 - `src/online/firebase.js`, `ranking.js` and `lobby.js` are the only files that know Firebase's libraries; they are loaded only when needed. Settings: `firebaseSettings.js`; `null` means the ranking is not open yet.
-- A handle is a Firebase account with a made-up address (unique), and the private code is its password. Never add real e-mail addresses.
+- A handle is a Firebase account with a made-up address (unique), and the private code is its password. Changing it (`changeName`) changes the address, so the account, score and code stay; Firebase refuses that while the project's e-mail enumeration protection is on. Never add real e-mail addresses.
 - No server: `firestore.rules` is the only referee. Its numbers (405 points and 20 seconds a round, 50 rounds at once) must match `points.js` and `outbox.js`. Test changes to it in Firebase's emulator (needs Java 25), with a build made with `VITE_RANKING_EMULATOR=1`.
 - Stay inside the free Spark plan: a list is kept for 10 minutes, and a round costs 2 writes and a few reads.
 - `Dialog` is drawn outside the page's forms (a portal).
