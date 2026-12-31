@@ -192,7 +192,8 @@ details[open]::details-content { display: grid; gap: 12px; }
   .dialog > footer { padding: 7px 18px 8px; }
   .dialog > footer button { min-height: 40px; }
   h2 { font-size: 1.15rem; }
-  .overlay:has(input[type='text']:focus) { place-items: start center; } /* the keyboard takes the lower half */
+  /* The keyboard takes the lower half. Not only while typing: moving as the focus goes makes a tap on a button miss it. */
+  .overlay:has(input[type='text']) { place-items: start center; }
 }
 /* Two columns where a pop-up would otherwise have to scroll */
 @media (max-height: 820px) and (min-width: 640px) {

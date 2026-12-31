@@ -8,12 +8,13 @@ import { FIREBASE } from './firebaseSettings.js'
 export const pretend = !!import.meta.env.VITE_RANKING_EMULATOR
 const settings = pretend ? { projectId: 'demo-lms', apiKey: 'none' } : FIREBASE
 
-// reason: 'taken' | 'wrong' | 'busy' | 'offline' | 'refused' | 'closed'
+// reason: 'taken' | 'wrong' | 'busy' | 'offline' | 'refused' | 'closed' | 'fixed'
 export const problem = (reason, cause) => Object.assign(new Error(`Firebase: ${reason}`, { cause }), { reason, refused: reason === 'refused' })
 const REASONS = {
   'auth/email-already-in-use': 'taken',
   'auth/invalid-credential': 'wrong', 'auth/wrong-password': 'wrong', 'auth/user-not-found': 'wrong', 'auth/user-disabled': 'wrong',
   'auth/too-many-requests': 'busy', 'resource-exhausted': 'busy',
+  'auth/operation-not-allowed': 'fixed', // changing a name, while the project protects against looking up addresses
   'permission-denied': 'refused',
 }
 

@@ -1,9 +1,14 @@
 // Everybody plays under a name of their own, which is also their place in the ranking. In the code it is called a handle.
 import { useState } from 'react'
 import { Dialog } from './Dialog.jsx'
-import { explain, isHandle, myCode, removeMe, showCode, signIn, signOut, signUp } from './ranking.js'
+import { changeName, explain, isHandle, myCode, removeMe, showCode, signIn, signOut, signUp } from './ranking.js'
 import { ShareButton } from './ShareButton.jsx'
 import { getStore, setStore, useStore } from './store.js'
+
+const NameInput = ({ value, onChange, enterKeyHint = 'go' }) => (
+  <input type="text" autoFocus maxLength={12} value={value} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint={enterKeyHint}
+    onChange={(e) => onChange(e.target.value.replace(/[^A-Za-z0-9_]/g, ''))} />
+)
 
 function Code() {
   const handle = useStore((s) => s.ranking.handle)
@@ -69,8 +74,7 @@ export function AskName() {
             : `Others see it in the game and in the ranking.${waiting ? ` The ${waiting} ${waiting === 1 ? 'round' : 'rounds'} you have already played will count for it.` : ''}`}
         </p>
         <label>Player name
-          <input type="text" autoFocus maxLength={12} value={name} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint={known ? 'next' : 'go'}
-            onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, ''))} />
+          <NameInput value={name} onChange={setName} enterKeyHint={known ? 'next' : 'go'} />
         </label>
         {known ? (
           <label>Private code
@@ -87,9 +91,36 @@ export function AskName() {
   )
 }
 
+function ChangeName({ onDone }) {
+  const handle = useStore((s) => s.ranking.handle)
+  const [name, setName] = useState(handle)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setProblem('')
+    try {
+      await changeName(name)
+      onDone()
+    } catch (error) {
+      setProblem(explain(error))
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="ask" onSubmit={submit}>
+      <label>New player name<NameInput value={name} onChange={setName} /></label>
+      <p className="quiet">3 to 12 letters, digits or _. Your score and private code stay the same. On your other devices, sign out and then in again with the new name. Others can then take the old one.</p>
+      {problem && <p className="error" role="alert">{problem}</p>}
+      <button type="submit" className="primary" disabled={busy || !isHandle(name) || name === handle}>{busy ? 'One moment…' : 'Save new name'}</button>
+    </form>
+  )
+}
+
 export function Account({ onClose }) {
   const handle = useStore((s) => s.ranking.handle)
-  const [shown, setShown] = useState('') // 'out' | 'delete'
+  const [shown, setShown] = useState('') // 'name' | 'out' | 'delete'
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const erase = async () => {
@@ -106,9 +137,11 @@ export function Account({ onClose }) {
     <Dialog title="Your player name" onClose={onClose}>
       <Code />
       <div className="buttons">
+        <button type="button" className="small" aria-expanded={shown === 'name'} onClick={() => setShown('name')}>Change my name</button>
         <button type="button" className="small" aria-expanded={shown === 'out'} onClick={() => setShown('out')}>Sign out</button>
         <button type="button" className="small" aria-expanded={shown === 'delete'} onClick={() => setShown('delete')}>Delete my name and score</button>
       </div>
+      {shown === 'name' && <ChangeName onDone={() => setShown('')} />}
       {shown === 'out' && <button type="button" className="primary" onClick={() => { signOut(); onClose() }}>I have kept my code: sign out {handle}</button>}
       {shown === 'delete' && (
         <>

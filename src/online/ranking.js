@@ -2,9 +2,9 @@
 // can be only one of each, and the private code is its password.
 import {
   browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, initializeAuth,
-  signInWithEmailAndPassword, signOut as leave,
+  signInWithEmailAndPassword, signOut as leave, updateEmail,
 } from 'firebase/auth'
-import { collection, doc, getCount, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore/lite'
+import { collection, doc, getCount, getDoc, getDocs, increment, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore/lite'
 import { connect, guarded as guard, pretend } from './firebase.js'
 import { HANDLE_DOMAIN } from './firebaseSettings.js'
 
@@ -54,6 +54,16 @@ export const add = guarded(async (handle, { id, ...counts }) => {
   const values = Object.fromEntries(Object.entries(counts).map(([key, n]) => [key, increment(n)]))
   for (const period of ['all', 'month']) batch.set(entry(period), { ...values, name: handle, last: id, time: serverTimestamp() }, { merge: true })
   await batch.commit()
+})
+
+// Another handle for the same account, so its scores and code stay. Lists that cannot be changed now follow with the next round.
+export const rename = guarded(async (handle, code, next) => {
+  await signIn(handle, code) // only possible soon after signing in
+  if (address(next) !== address(handle)) {
+    await updateEmail(auth.currentUser, address(next))
+    await auth.currentUser.getIdToken(true).catch(() => {}) // firestore.rules look at the address in it
+  }
+  await Promise.allSettled(['all', 'month'].map((period) => updateDoc(entry(period), { name: next })))
 })
 
 export const best = guarded(async (period) => (await getDocs(query(list(period), orderBy('points', 'desc'), limit(TOP)))).docs.map(tidy))

@@ -151,7 +151,7 @@ Every round against bots or people earns points, also offline. Practising alone 
 - You may leave once you have been knocked out: the round still counts. Leaving earlier gives nothing.
 - Timed games have other rules: see [Timed games](#timed-games).
 
-"Ranking" on the front page shows the best 50 of this month and of all time, and your own place. To play, you choose a player name that nobody else has. The game gives you a private code with it: with both, you can go on with your score on another device or after installing the game again. There is no e-mail address and no password, so **a lost code cannot be replaced**. To see the code again, tap your name at the top of the front page. Rounds played before choosing a name, or offline, wait on the device and are sent later. They count for the month in which they arrive.
+"Ranking" on the front page shows the best 50 of this month and of all time, and your own place. To play, you choose a player name that nobody else has. The game gives you a private code with it: with both, you can go on with your score on another device or after installing the game again. There is no e-mail address and no password, so **a lost code cannot be replaced**. To see the code again, or to change your name, tap your name at the top of the front page. A new name keeps your score and code; the old one becomes free for others. Rounds played before choosing a name, or offline, wait on the device and are sent later. They count for the month in which they arrive.
 
 Under the list you can see when it was last updated. It is kept for up to 10 minutes, so new scores may take that long to show.
 
@@ -160,7 +160,7 @@ Browsers report their own scores. The rules in `firestore.rules` refuse impossib
 ### Setting it up
 It uses Firebase's free Spark plan (50,000 reads and 20,000 writes a day; about 10,000 rounds). When a day's share is used up, rounds wait on the devices. Nothing is ever billed on this plan. Until it is set up, rounds are only counted on each device.
 
-1. In the [Firebase console](https://console.firebase.google.com), open your project. Under Authentication > Sign-in method, switch on "Email/Password". Leave "Email link" off. The game uses it behind the scenes, without real addresses.
+1. In the [Firebase console](https://console.firebase.google.com), open your project. Under Authentication > Sign-in method, switch on "Email/Password". Leave "Email link" off. The game uses it behind the scenes, without real addresses. Under Authentication > Settings > User actions, switch off "Email enumeration protection": with it on, players cannot change their names. It would protect nothing here, since the addresses are made up from names that everybody can see.
 2. Under Firestore Database, create a database: Standard edition, production mode. Its location cannot be changed later.
 3. Under Project settings > General > Your apps, add a web app. Copy the `firebaseConfig` it shows into `src/online/firebaseSettings.js`. These values are not secret.
 4. If your project is not `last-man-standing-2026`, change the address in `firebaseSettings.js` and in `firestore.rules`: both must be the same.
